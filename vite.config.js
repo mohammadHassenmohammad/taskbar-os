@@ -56,7 +56,7 @@ function aiDevServerPlugin() {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // Load server-side environment variables into process.env
   const env = loadEnv(mode, process.cwd(), '');
   Object.assign(process.env, env);
@@ -80,6 +80,6 @@ export default defineConfig(({ mode }) => {
         'react-hot-toast'
       ]
     },
-    base: './',
+    base: command === 'serve' ? '/' : './',
   };
 });
