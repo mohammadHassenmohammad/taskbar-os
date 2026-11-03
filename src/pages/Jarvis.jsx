@@ -7,7 +7,6 @@ import {
 import { useAI } from '../ai/hooks/useAI';
 import AIChat from '../ai/components/AIChat';
 import AIStatus from '../ai/components/AIStatus';
-import JARVISVoiceOverlay from '../ai/voice/components/JARVISVoiceOverlay';
 import VoiceSettingsPanel from '../ai/voice/components/VoiceSettingsPanel';
 import { voiceManager } from '../ai/voice/voiceStateManager';
 
@@ -211,17 +210,6 @@ export default function Jarvis() {
           );
         })}
       </motion.div>
-
-      {/* Voice Activity Overlay (Visible when listening, transcribing, or speaking) */}
-      <JARVISVoiceOverlay
-        voiceState={voiceState}
-        onSend={(text) => {
-          voiceManager.stopListening();
-          ai.sendMessage(text);
-        }}
-        onCancel={() => voiceManager.stopListening()}
-        onStopSpeaking={() => voiceManager.stopSpeaking()}
-      />
 
       {/* Main Full-Height Conversational Workspace */}
       <div style={{ flex: 1, minHeight: 0 }}>

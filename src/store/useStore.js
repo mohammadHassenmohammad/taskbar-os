@@ -432,7 +432,7 @@ const defaultState = {
     talkbackEnabled: false,
     selectedVoice: 'bm_george',
     language: 'en-US',
-    speed: 1.0,
+    speed: 1.2,
     volume: 1.0,
     pitch: 1.0,
     autoEmotionEnabled: true,

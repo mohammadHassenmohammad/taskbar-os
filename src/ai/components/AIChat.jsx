@@ -65,6 +65,11 @@ export default function AIChat({ ai }) {
   useEffect(() => {
     const unsub = voiceManager.subscribe(snapshot => {
       setVoiceState(snapshot);
+      if (snapshot.isListening && snapshot.interimTranscript) {
+        setInputText(snapshot.interimTranscript);
+      } else if (snapshot.isProcessing) {
+        setInputText('');
+      }
     });
     return unsub;
   }, []);
@@ -76,10 +81,11 @@ export default function AIChat({ ai }) {
     if (isListening) {
       voiceManager.stopListening();
     } else {
+      setInputText('');
       voiceManager.startListening({
         onFinalTranscript: (transcript) => {
           if (transcript) {
-            setInputText(prev => prev ? `${prev} ${transcript}` : transcript);
+            setInputText(transcript);
           }
         }
       });
@@ -586,13 +592,13 @@ export default function AIChat({ ai }) {
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask JARVIS anything... (Shift+Enter for newline)"
+            placeholder={isListening ? "🎙️ Transcribing live into textbox... (Speak now)" : "Ask JARVIS anything... (Shift+Enter for newline)"}
             rows={1}
             disabled={loading || isStreaming}
             style={{
               flex: 1,
-              background: 'rgba(0, 0, 0, 0.3)',
-              border: '1px solid var(--border-subtle)',
+              background: isListening ? 'rgba(239, 68, 68, 0.08)' : 'rgba(0, 0, 0, 0.3)',
+              border: isListening ? '1px solid rgba(239, 68, 68, 0.6)' : '1px solid var(--border-subtle)',
               borderRadius: 12,
               padding: '10px 14px',
               color: 'var(--text-primary)',
@@ -601,7 +607,9 @@ export default function AIChat({ ai }) {
               outline: 'none',
               minHeight: '42px',
               maxHeight: '120px',
-              fontFamily: 'inherit'
+              fontFamily: 'inherit',
+              transition: 'all 0.15s ease',
+              boxShadow: isListening ? '0 0 10px rgba(239, 68, 68, 0.25)' : 'none'
             }}
           />
 

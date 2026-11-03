@@ -267,71 +267,115 @@ export class KokoroTTSProvider {
     }
 
     // 2. High-reliability fallback using browser Web Speech API
-    this.speakViaWebSpeech(clean, { ...options, speed, volume });
+    return await this.speakViaWebSpeech(clean, { ...options, speed, volume });
   }
 
   /**
    * Browser SpeechSynthesis fallback implementation
    */
   speakViaWebSpeech(text, options = {}) {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
-
-    try {
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
+    return new Promise((resolve) => {
+      if (typeof window === 'undefined' || !window.speechSynthesis) {
+        resolve();
+        return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = Math.max(0.6, Math.min(1.8, Number(options.speed) || 1.0));
-      utterance.pitch = Math.max(0.6, Math.min(1.6, Number(options.pitch) || 1.0));
-      utterance.volume = Math.max(0, Math.min(1.0, Number(options.volume) ?? 1.0));
-      utterance.lang = options.lang || 'en-US';
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        window.speechSynthesis.cancel();
 
-      const assignVoice = () => {
-        try {
-          const voices = window.speechSynthesis.getVoices() || [];
-          if (voices.length > 0) {
-            const preferred = voices.find(v => (v.lang === 'en-GB' || v.lang.startsWith('en_GB')) && (v.name.includes('George') || v.name.includes('Daniel') || v.name.includes('Natural') || v.name.includes('Male'))) ||
-                              voices.find(v => v.lang.startsWith('en-GB') || v.lang.startsWith('en_GB')) ||
-                              voices.find(v => v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Online'))) ||
-                              voices.find(v => v.lang.startsWith('en'));
-            if (preferred) utterance.voice = preferred;
+        const utterance = new SpeechSynthesisUtterance(text);
+        // CRITICAL CHROMIUM BUGFIX: Pin to window to prevent V8 GC mid-speech
+        window._activeJARVISUtterance = utterance;
+
+        const reqSpeed = Number(options.speed) || 1.2;
+        utterance.rate = Math.max(0.7, Math.min(2.0, reqSpeed));
+        utterance.pitch = Math.max(0.6, Math.min(1.6, Number(options.pitch) || 1.0));
+        utterance.volume = Math.max(0, Math.min(1.0, Number(options.volume) ?? 1.0));
+
+        const targetVoiceId = options.voice || this.selectedVoice || 'bm_george';
+        const isFemale = targetVoiceId.startsWith('af_') || targetVoiceId.startsWith('bf_');
+        const isBritish = targetVoiceId.startsWith('bm_') || targetVoiceId.startsWith('bf_');
+
+        const assignVoice = () => {
+          try {
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (!voices.length) return false;
+
+            let match = null;
+            if (isBritish) {
+              match = voices.find(v => (v.lang === 'en-GB' || v.lang.startsWith('en_GB') || v.lang === 'en-UK') &&
+                                       (isFemale ? /female|woman|zira|hazel|susan|libby|sonia/i.test(v.name) : /male|man|george|daniel|oliver|ryan/i.test(v.name)));
+            } else {
+              match = voices.find(v => (v.lang === 'en-US' || v.lang.startsWith('en_US')) &&
+                                       (isFemale ? /female|woman|zira|samantha|victoria|jenny|aria/i.test(v.name) : /male|man|david|guy|mark|christopher/i.test(v.name)));
+            }
+
+            if (!match) {
+              match = voices.find(v => isBritish ? (v.lang.startsWith('en-GB') || v.lang.startsWith('en_GB')) : (v.lang.startsWith('en-US') || v.lang.startsWith('en_US'))) ||
+                      voices.find(v => v.lang.startsWith('en'));
+            }
+
+            if (match) {
+              utterance.voice = match;
+              utterance.lang = match.lang;
+              return true;
+            }
+          } catch {}
+          return false;
+        };
+
+        assignVoice();
+        utterance.lang = utterance.lang || (isBritish ? 'en-GB' : 'en-US');
+
+        if (!utterance.voice && window.speechSynthesis.onvoiceschanged !== undefined) {
+          window.speechSynthesis.onvoiceschanged = () => assignVoice();
+        }
+
+        let isCompleted = false;
+        const finalize = () => {
+          if (isCompleted) return;
+          isCompleted = true;
+          this.isPlaying = false;
+          window._activeJARVISUtterance = null;
+          if (this.onPlaybackEnd) this.onPlaybackEnd();
+          resolve();
+        };
+
+        utterance.onstart = () => {
+          this.isPlaying = true;
+          if (this.onPlaybackStart) this.onPlaybackStart();
+        };
+
+        utterance.onend = finalize;
+        utterance.onerror = (e) => {
+          if (e && e.error !== 'canceled' && e.error !== 'interrupted') {
+            console.warn('[KokoroTTSProvider] Speech synthesis error:', e.error);
           }
-        } catch {}
-      };
+          finalize();
+        };
 
-      assignVoice();
-      if (!utterance.voice && window.speechSynthesis.onvoiceschanged !== undefined) {
-        window.speechSynthesis.onvoiceschanged = () => assignVoice();
-      }
-
-      utterance.onstart = () => {
         this.isPlaying = true;
         if (this.onPlaybackStart) this.onPlaybackStart();
-      };
 
-      utterance.onend = () => {
+        setTimeout(() => {
+          try {
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utterance);
+          } catch (e) {
+            console.warn('[KokoroTTSProvider] Speak call exception:', e);
+            finalize();
+          }
+        }, 20);
+      } catch (e) {
+        console.warn('[KokoroTTSProvider] WebSpeech failed:', e);
         this.isPlaying = false;
         if (this.onPlaybackEnd) this.onPlaybackEnd();
-      };
-
-      utterance.onerror = (e) => {
-        if (e && e.error !== 'canceled' && e.error !== 'interrupted') {
-          console.warn('[KokoroTTSProvider] Speech synthesis error:', e.error);
-        }
-        this.isPlaying = false;
-        if (this.onPlaybackEnd) this.onPlaybackEnd();
-      };
-
-      this.isPlaying = true;
-      if (this.onPlaybackStart) this.onPlaybackStart();
-
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      console.warn('[KokoroTTSProvider] WebSpeech failed:', e);
-      this.isPlaying = false;
-      if (this.onPlaybackEnd) this.onPlaybackEnd();
-    }
+        resolve();
+      }
+    });
   }
 
   /**
@@ -443,7 +487,7 @@ export class KokoroTTSProvider {
   async previewVoice(voiceId) {
     const voiceMeta = KOKORO_VOICES.find(v => v.id === voiceId);
     const sampleText = `Greetings. I am JARVIS, synthesized via ${voiceMeta?.name || 'Kokoro'}. All systems nominal.`;
-    await this.speak(sampleText, { voice: voiceId, speed: 1.0 });
+    return await this.speak(sampleText, { voice: voiceId, speed: 1.2 });
   }
 }
 
