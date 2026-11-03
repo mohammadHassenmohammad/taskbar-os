@@ -198,10 +198,13 @@ export class KokoroTTSProvider {
    * Synthesizes and speaks text with Kokoro TTS or high-fidelity Web Speech fallback
    */
   async speak(text, options = {}) {
-    this.stop(); // Stop any active speech immediately (barge-in guarantee)
+    this.stop(false); // Clear previous buffer
 
     const clean = this.sanitizeTextForSpeech(text);
-    if (!clean) return;
+    if (!clean) {
+      if (this.onPlaybackEnd) this.onPlaybackEnd();
+      return;
+    }
 
     const voice = options.voice || this.selectedVoice;
     const speed = Math.max(0.5, Math.min(2.0, Number(options.speed) || 1.0));
@@ -274,17 +277,33 @@ export class KokoroTTSProvider {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
 
     try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = options.speed || 1.0;
-      utterance.pitch = options.pitch || 1.0;
-      utterance.volume = options.volume ?? 1.0;
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
 
-      // Select voice matching accent
-      const voices = window.speechSynthesis.getVoices();
-      const preferred = voices.find(v => v.lang.includes('en-GB') || v.name.includes('George') || v.name.includes('Daniel')) ||
-                        voices.find(v => v.lang.startsWith('en'));
-      if (preferred) utterance.voice = preferred;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = Math.max(0.6, Math.min(1.8, Number(options.speed) || 1.0));
+      utterance.pitch = Math.max(0.6, Math.min(1.6, Number(options.pitch) || 1.0));
+      utterance.volume = Math.max(0, Math.min(1.0, Number(options.volume) ?? 1.0));
+      utterance.lang = options.lang || 'en-US';
+
+      const assignVoice = () => {
+        try {
+          const voices = window.speechSynthesis.getVoices() || [];
+          if (voices.length > 0) {
+            const preferred = voices.find(v => (v.lang === 'en-GB' || v.lang.startsWith('en_GB')) && (v.name.includes('George') || v.name.includes('Daniel') || v.name.includes('Natural') || v.name.includes('Male'))) ||
+                              voices.find(v => v.lang.startsWith('en-GB') || v.lang.startsWith('en_GB')) ||
+                              voices.find(v => v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Online'))) ||
+                              voices.find(v => v.lang.startsWith('en'));
+            if (preferred) utterance.voice = preferred;
+          }
+        } catch {}
+      };
+
+      assignVoice();
+      if (!utterance.voice && window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = () => assignVoice();
+      }
 
       utterance.onstart = () => {
         this.isPlaying = true;
@@ -296,13 +315,20 @@ export class KokoroTTSProvider {
         if (this.onPlaybackEnd) this.onPlaybackEnd();
       };
 
-      utterance.onerror = () => {
+      utterance.onerror = (e) => {
+        if (e && e.error !== 'canceled' && e.error !== 'interrupted') {
+          console.warn('[KokoroTTSProvider] Speech synthesis error:', e.error);
+        }
         this.isPlaying = false;
         if (this.onPlaybackEnd) this.onPlaybackEnd();
       };
 
+      this.isPlaying = true;
+      if (this.onPlaybackStart) this.onPlaybackStart();
+
       window.speechSynthesis.speak(utterance);
     } catch (e) {
+      console.warn('[KokoroTTSProvider] WebSpeech failed:', e);
       this.isPlaying = false;
       if (this.onPlaybackEnd) this.onPlaybackEnd();
     }
@@ -367,7 +393,8 @@ export class KokoroTTSProvider {
   /**
    * Instant Barge-In / Stop: Halts any ongoing audio synthesis or playback
    */
-  stop() {
+  stop(isInterruptedByUser = false) {
+    const wasPlaying = this.isPlaying;
     this.isPlaying = false;
     this.isPaused = false;
 
@@ -377,10 +404,15 @@ export class KokoroTTSProvider {
     }
 
     if (typeof window !== 'undefined' && window.speechSynthesis) {
-      try { window.speechSynthesis.cancel(); } catch {}
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
     }
 
-    if (this.onPlaybackInterrupted) {
+    // Only notify interruption if we were actively playing AND interrupted by user/barge-in
+    if (wasPlaying && isInterruptedByUser && this.onPlaybackInterrupted) {
       this.onPlaybackInterrupted();
     }
   }

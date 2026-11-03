@@ -34,7 +34,7 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
       voiceManager.toggleTalkback(updates.talkbackEnabled);
     }
     if (updates.voiceOutputEnabled !== undefined) {
-      voiceManager.voiceOutputEnabled = updates.voiceOutputEnabled;
+      voiceManager.setVoiceOutput(updates.voiceOutputEnabled);
     }
   };
 
@@ -262,3 +262,4 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
     </div>
   );
 }
+

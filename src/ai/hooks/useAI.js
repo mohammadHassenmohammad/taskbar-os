@@ -189,7 +189,8 @@ export function useAI() {
 
             // Dispatch spoken response if voice output or talkback active
             const vSettings = store.voiceSettings || {};
-            if (vSettings.voiceOutputEnabled || voiceManager.talkbackEnabled) {
+            const isVoiceActive = (vSettings.voiceOutputEnabled ?? vSettings.voiceEnabled ?? true);
+            if (isVoiceActive || voiceManager.talkbackEnabled) {
               voiceManager.speakAssistantResponse(userText.trim(), contentToSave, vSettings);
             }
           }

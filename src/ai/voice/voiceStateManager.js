@@ -46,8 +46,6 @@ export class VoiceStateManager {
 
   subscribe(listener) {
     this.listeners.add(listener);
-    // Initial emit
-    listener(this.getSnapshot());
     return () => this.listeners.delete(listener);
   }
 
@@ -231,7 +229,10 @@ export class VoiceStateManager {
    */
   bargeIn() {
     this.isBargeInActive = true;
-    kokoroTTS.stop();
+    kokoroTTS.stop(true);
+    if (this.state === VOICE_STATES.SPEAKING || this.state === VOICE_STATES.GENERATING_AUDIO) {
+      this.startListening();
+    }
   }
 
   handleBargeIn() {
@@ -243,7 +244,7 @@ export class VoiceStateManager {
    */
   stopSpeaking() {
     if (this.restartTimeout) clearTimeout(this.restartTimeout);
-    kokoroTTS.stop();
+    kokoroTTS.stop(true);
     this.transition(VOICE_STATES.IDLE);
   }
 
@@ -277,7 +278,8 @@ export class VoiceStateManager {
    * Dispatches assistant response to Kokoro TTS with intelligent emotion detection
    */
   async speakAssistantResponse(userPrompt, assistantResponse, voiceConfig = {}) {
-    if (!this.voiceOutputEnabled || !assistantResponse) {
+    const isOutputActive = (voiceConfig.voiceOutputEnabled ?? voiceConfig.voiceEnabled ?? this.voiceOutputEnabled ?? true);
+    if (!isOutputActive || !assistantResponse) {
       if (this.talkbackEnabled) {
         this.scheduleRestartListening(400);
       }

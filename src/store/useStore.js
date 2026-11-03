@@ -2565,8 +2565,17 @@ export const useStore = create(
 
       // 9. Voice Settings
       setVoiceSettings: (updates) => set((s) => {
-        s.voiceSettings = { ...s.voiceSettings, ...updates };
+        const normalized = { ...updates };
+        if (updates.voiceOutputEnabled !== undefined && updates.voiceEnabled === undefined) {
+          normalized.voiceEnabled = updates.voiceOutputEnabled;
+        } else if (updates.voiceEnabled !== undefined && updates.voiceOutputEnabled === undefined) {
+          normalized.voiceOutputEnabled = updates.voiceEnabled;
+        }
+        s.voiceSettings = { ...s.voiceSettings, ...normalized };
       }),
+      updateVoiceSettings: (updates) => {
+        get().setVoiceSettings(updates);
+      },
 
       syncFirestore: async () => {
         const { user, syncLocked, isDataLoaded } = get();

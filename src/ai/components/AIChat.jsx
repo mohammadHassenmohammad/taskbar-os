@@ -57,8 +57,10 @@ export default function AIChat({ ai }) {
 
   // Sync with Voice State Machine
   const voiceSettings = useStore(state => state.voiceSettings);
-  const updateVoiceSettings = useStore(state => state.updateVoiceSettings);
-  const [voiceState, setVoiceState] = useState(voiceManager.getSnapshot());
+  const updateVoiceSettings = useStore(state => state.updateVoiceSettings || state.setVoiceSettings);
+  const [voiceState, setVoiceState] = useState(() => voiceManager.getSnapshot());
+
+  const voiceActive = (voiceSettings?.voiceOutputEnabled ?? voiceSettings?.voiceEnabled ?? true);
 
   useEffect(() => {
     const unsub = voiceManager.subscribe(snapshot => {
@@ -376,21 +378,23 @@ export default function AIChat({ ai }) {
               type="button"
               className="btn btn-ghost btn-xs"
               onClick={() => {
-                const nextVal = !voiceSettings?.voiceEnabled;
-                updateVoiceSettings({ voiceEnabled: nextVal });
+                const nextVal = !voiceActive;
+                if (typeof updateVoiceSettings === 'function') {
+                  updateVoiceSettings({ voiceOutputEnabled: nextVal, voiceEnabled: nextVal });
+                }
                 voiceManager.setVoiceOutput(nextVal);
               }}
-              title={voiceSettings?.voiceEnabled ? 'Mute JARVIS voice response' : 'Enable JARVIS voice response'}
+              title={voiceActive ? 'Mute JARVIS voice response' : 'Enable JARVIS voice response'}
               style={{
                 fontSize: 11,
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
-                color: voiceSettings?.voiceEnabled ? 'var(--accent-primary)' : 'var(--text-muted)'
+                color: voiceActive ? 'var(--accent-primary)' : 'var(--text-muted)'
               }}
             >
-              {voiceSettings?.voiceEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
-              <span>{voiceSettings?.voiceEnabled ? 'Voice' : 'Muted'}</span>
+              {voiceActive ? <Volume2 size={12} /> : <VolumeX size={12} />}
+              <span>{voiceActive ? 'Voice' : 'Muted'}</span>
             </button>
 
             {isStreaming && (

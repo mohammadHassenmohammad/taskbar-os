@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Bot, Sparkles, CheckSquare, Dumbbell, Utensils, Timer, Droplets, Calendar, 
@@ -15,6 +15,11 @@ export default function Jarvis() {
   const ai = useAI();
   const [voiceState, setVoiceState] = useState(() => voiceManager.getSnapshot());
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
+  const sendMessageRef = useRef(ai.sendMessage);
+
+  useEffect(() => {
+    sendMessageRef.current = ai.sendMessage;
+  }, [ai.sendMessage]);
 
   // Subscribe to voice state updates and hook message dispatch
   useEffect(() => {
@@ -23,14 +28,16 @@ export default function Jarvis() {
     });
 
     voiceManager.onMessageReady = (transcript) => {
-      ai.sendMessage(transcript);
+      if (sendMessageRef.current) {
+        sendMessageRef.current(transcript);
+      }
     };
 
     return () => {
       unsubscribe();
       voiceManager.onMessageReady = null;
     };
-  }, [ai]);
+  }, []);
 
   const handleToggleTalkback = () => {
     voiceManager.toggleTalkback();
