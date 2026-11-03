@@ -209,6 +209,31 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
       };
     }
 
+    // 9. Create calendar event proposal
+    const createCalMatch = text.match(/(?:create|schedule|add)\s+calendar\s+event[:\s]+"([^"]+)"/i) ||
+                           text.match(/Create calendar event[:\s]+"([^"]+)"/i);
+    if (createCalMatch) {
+      return {
+        type: 'create_calendar_event',
+        title: createCalMatch[1].trim(),
+        summary: createCalMatch[1].trim(),
+        risk: 'low'
+      };
+    }
+
+    // 10. Delete calendar event proposal (Consequential)
+    const delCalMatch = text.match(/(?:delete|remove|cancel)\s+calendar\s+event[:\s]+"([^"]+)"/i) ||
+                        text.match(/Delete calendar event[:\s]+([^\n.,]+)/i);
+    if (delCalMatch) {
+      return {
+        type: 'delete_calendar_event',
+        title: delCalMatch[1].trim(),
+        summary: delCalMatch[1].trim(),
+        risk: 'consequential',
+        warning: 'This will permanently remove this event from Google Calendar.'
+      };
+    }
+
     return null;
   };
 

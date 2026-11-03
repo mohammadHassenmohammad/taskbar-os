@@ -31,6 +31,7 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
     { id: 'routines', label: 'Routines', icon: Sparkles, category: 'Navigation', shortcut: 'G R' },
     { id: 'ai', label: 'AI Insights & Reports', icon: Brain, category: 'Navigation', shortcut: 'G I' },
     { id: 'settings', label: 'Settings', icon: Settings, category: 'Navigation', shortcut: 'G S' },
+    { id: 'integrations', label: 'Integrations & Tools Hub', icon: Shield, category: 'Navigation', shortcut: 'G P' },
     { id: 'admin', label: 'Admin Console', icon: Shield, category: 'Navigation', shortcut: 'G X' },
   ], []);
 

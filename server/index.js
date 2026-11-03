@@ -1,5 +1,6 @@
 import http from 'http';
 import { handleAIRequest } from './ai/handler.js';
+import { handleCalendarRequest } from './calendar/handler.js';
 import { validatePayloadSize } from './ai/security.js';
 
 const PORT = parseInt(process.env.PORT || '5174', 10);
@@ -8,7 +9,7 @@ const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
-  if (pathname.startsWith('/api/ai')) {
+  if (pathname.startsWith('/api/ai') || pathname.startsWith('/api/calendar')) {
     let bodyData = '';
     req.on('data', chunk => {
       bodyData += chunk;
@@ -32,7 +33,12 @@ const server = http.createServer((req, res) => {
           return;
         }
       }
-      handleAIRequest(req, res, pathname, parsedBody);
+
+      if (pathname.startsWith('/api/ai')) {
+        handleAIRequest(req, res, pathname, parsedBody);
+      } else if (pathname.startsWith('/api/calendar')) {
+        handleCalendarRequest(req, res, pathname, parsedBody);
+      }
     });
   } else {
     res.statusCode = 404;

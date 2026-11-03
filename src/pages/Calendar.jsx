@@ -15,7 +15,8 @@ export default function Calendar() {
   const { 
     tasks, submittedDays, activeDate, setActiveDate, setPage, 
     waterCompletions, applyRoutinesToDate, quickNotes, deleteQuickNote, 
-    dietEntries, setDietActiveDate, habits = [], habitLogs = {}, workouts = {}, projects = [], studySessions = []
+    dietEntries, setDietActiveDate, habits = [], habitLogs = {}, workouts = {}, projects = [], studySessions = [],
+    calendarEvents = [], calendarSyncStatus = {}
   } = useStore();
   const [calendarView, setCalendarView] = useState('month'); // 'month' | 'week'
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -175,6 +176,9 @@ export default function Calendar() {
                         {(dietEntries[key] || []).length > 0 && (
                           <div style={{ fontSize: 8, color: isSelected ? 'white' : '#10b981', filter: isSelected ? 'brightness(2)' : 'none' }}>🥗</div>
                         )}
+                        {(calendarEvents || []).some(e => (e.startDate || (e.start && e.start.split('T')[0])) === key) && (
+                          <div style={{ fontSize: 8, color: isSelected ? 'white' : '#60a5fa', filter: isSelected ? 'brightness(2)' : 'none' }}>🗓️</div>
+                        )}
                       </div>
                     </div>
                   </motion.div>
@@ -256,6 +260,12 @@ export default function Calendar() {
 
                   {/* Tasks list */}
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto', maxHeight: 250, paddingRight: 2 }}>
+                    {(calendarEvents || []).filter(e => (e.startDate || (e.start && e.start.split('T')[0])) === key).map(evt => (
+                      <div key={evt.id} style={{ padding: '4px 8px', borderRadius: 8, background: 'rgba(66, 133, 244, 0.12)', border: '1px solid rgba(66, 133, 244, 0.3)', fontSize: 11, color: '#60a5fa', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 10 }}>🗓️</span>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, flex: 1 }}>{evt.summary}</span>
+                      </div>
+                    ))}
                     {dayTasks.length === 0 ? (
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic', padding: '24px 4px', textAlign: 'center' }}>
                         No missions scheduled
@@ -433,6 +443,28 @@ export default function Calendar() {
                       Diet OS →
                     </button>
                   </div>
+
+                  {/* Connected Google Calendar Events */}
+                  {(() => {
+                    const selectedCalEvents = (calendarEvents || []).filter(e => (e.startDate || (e.start && e.start.split('T')[0])) === selectedDate);
+                    if (selectedCalEvents.length === 0) return null;
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '12px 14px', background: 'rgba(66, 133, 244, 0.06)', border: '1px solid rgba(66, 133, 244, 0.25)', borderRadius: 14 }}>
+                        <div style={{ fontSize: 9, fontWeight: 800, color: '#60a5fa', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          🗓️ Google Calendar Events ({selectedCalEvents.length})
+                        </div>
+                        {selectedCalEvents.map(evt => (
+                          <div key={evt.id} style={{ padding: '6px 10px', background: 'var(--bg-elevated)', borderRadius: 8, fontSize: 11, border: '1px solid var(--border-subtle)' }}>
+                            <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>{evt.summary}</div>
+                            <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {evt.isAllDay ? 'All Day' : (evt.start ? new Date(evt.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')}
+                              {evt.location ? ` · ${evt.location}` : ''}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   {/* Multi-Module Projects & Study Integration */}
                   {(() => {

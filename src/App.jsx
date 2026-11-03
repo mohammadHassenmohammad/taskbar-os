@@ -31,6 +31,7 @@ import Learning from './pages/Learning';
 import TimeIntelligence from './pages/TimeIntelligence';
 import Automations from './pages/Automations';
 import BackupRestore from './pages/BackupRestore';
+import Integrations from './pages/Integrations';
 import Auth from './components/Auth';
 import BottomNav from './components/BottomNav';
 import QuickLogBar from './components/QuickLogBar';
@@ -49,7 +50,7 @@ const PAGES = {
   admin: Admin,
   projects: Projects, goals: Goals, secondBrain: SecondBrain,
   learning: Learning, timeIntelligence: TimeIntelligence, automations: Automations,
-  backup: BackupRestore,
+  backup: BackupRestore, integrations: Integrations,
 };
 
 export default function App() {

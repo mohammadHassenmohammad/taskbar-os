@@ -1,3 +1,6 @@
+import { resolveDateRange, buildHistoricalActivityReport } from './activityIntelligenceEngine.js';
+import { calendarService } from '../../calendar/calendarService.js';
+
 /**
  * TaskBar OS — Backend Application Tools Engine
  * Provides structured query, analysis, and universal search tools across all modules.
@@ -691,6 +694,244 @@ export class ApplicationTools {
     return {
       count: (this.context.automations || []).length,
       automations: this.context.automations || []
+    };
+  }
+
+  // ==========================================
+  // 10. REAL CALENDAR INTEGRATION TOOLS
+  // ==========================================
+
+  getCalendars() {
+    const status = calendarService.getStatus();
+    if (!status.isConnected && (!this.context.calendarEvents || this.context.calendarEvents.length === 0)) {
+      return {
+        isConnected: false,
+        calendars: [],
+        message: 'No external calendar connected. Please connect Google Calendar in the Integrations control centre.'
+      };
+    }
+    return {
+      isConnected: true,
+      provider: status.provider || 'google',
+      email: status.email || this.context.userEmail || 'Primary Account',
+      calendars: [
+        { id: 'primary', summary: 'Primary Calendar', primary: true, accessRole: 'owner' }
+      ]
+    };
+  }
+
+  getCalendarEvents({ date = null, startDate = null, endDate = null, timeMin = null, timeMax = null, query = '', calendarId = 'primary' } = {}) {
+    const rawEvents = (this.context.calendarEvents && this.context.calendarEvents.length > 0)
+      ? this.context.calendarEvents
+      : (calendarService.eventsCache || []);
+
+    const status = calendarService.getStatus();
+    const isConnected = status.isConnected || (rawEvents.length > 0);
+
+    if (!isConnected) {
+      return {
+        isConnected: false,
+        count: 0,
+        events: [],
+        message: 'Google Calendar is not currently connected. Open the Integrations Control Centre to link your account.'
+      };
+    }
+
+    let filtered = [...rawEvents];
+
+    if (date) {
+      const cleanDate = date.split('T')[0];
+      filtered = filtered.filter(e => {
+        const d = e.startDate || (e.start ? e.start.split('T')[0] : '');
+        return d === cleanDate;
+      });
+    } else {
+      const start = startDate || timeMin;
+      const end = endDate || timeMax;
+      if (start) {
+        const cleanStart = start.split('T')[0];
+        filtered = filtered.filter(e => (e.startDate || (e.start ? e.start.split('T')[0] : '')) >= cleanStart);
+      }
+      if (end) {
+        const cleanEnd = end.split('T')[0];
+        filtered = filtered.filter(e => (e.startDate || (e.start ? e.start.split('T')[0] : '')) <= cleanEnd);
+      }
+    }
+
+    if (query) {
+      const q = query.toLowerCase();
+      filtered = filtered.filter(e => 
+        (e.summary && e.summary.toLowerCase().includes(q)) || 
+        (e.description && e.description.toLowerCase().includes(q)) ||
+        (e.location && e.location.toLowerCase().includes(q))
+      );
+    }
+
+    return {
+      isConnected: true,
+      count: filtered.length,
+      filter: { date, startDate, endDate, query },
+      events: filtered.map(e => ({
+        id: e.id,
+        summary: e.summary || 'Untitled Event',
+        description: e.description || '',
+        location: e.location || '',
+        start: e.start,
+        end: e.end,
+        startDate: e.startDate || (e.start ? e.start.split('T')[0] : ''),
+        isAllDay: Boolean(e.isAllDay),
+        status: e.status || 'confirmed',
+        recurring: Boolean(e.recurring)
+      }))
+    };
+  }
+
+  getTodayEvents() {
+    return this.getCalendarEvents({ date: this.today });
+  }
+
+  getUpcomingEvents({ days = 7 } = {}) {
+    const end = new Date(Date.now() + (days * 86400000)).toISOString().split('T')[0];
+    return this.getCalendarEvents({ startDate: this.today, endDate: end });
+  }
+
+  getPastEvents({ days = 14 } = {}) {
+    const start = new Date(Date.now() - (days * 86400000)).toISOString().split('T')[0];
+    return this.getCalendarEvents({ startDate: start, endDate: this.today });
+  }
+
+  getEventsByDateRange({ startDate, endDate, calendarId = 'primary' } = {}) {
+    return this.getCalendarEvents({ startDate, endDate, calendarId });
+  }
+
+  getEventDetails({ eventId } = {}) {
+    const events = (this.context.calendarEvents && this.context.calendarEvents.length > 0)
+      ? this.context.calendarEvents
+      : (calendarService.eventsCache || []);
+
+    const found = events.find(e => e.id === eventId);
+    if (!found) {
+      return { found: false, message: `Calendar event with ID "${eventId}" not found.` };
+    }
+    return { found: true, event: found };
+  }
+
+  searchCalendarEvents({ query = '' } = {}) {
+    return this.getCalendarEvents({ query });
+  }
+
+  async createCalendarEvent(eventData = {}) {
+    try {
+      const created = await calendarService.createEvent(eventData);
+      return { success: true, event: created, message: `Successfully scheduled "${created.summary}".` };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async updateCalendarEvent({ eventId, ...eventData } = {}) {
+    try {
+      const updated = await calendarService.updateEvent(eventId, eventData);
+      return { success: true, event: updated, message: `Successfully updated "${updated.summary}".` };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async deleteCalendarEvent({ eventId } = {}) {
+    try {
+      await calendarService.deleteEvent(eventId);
+      return { success: true, eventId, message: `Successfully deleted calendar event.` };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async syncCalendar() {
+    try {
+      const result = await calendarService.syncCalendar();
+      return result;
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  // ==========================================
+  // 11. HISTORICAL ACTIVITY INTELLIGENCE
+  // ==========================================
+
+  getHistoricalActivityReport({ query = '', startDate = null, endDate = null, specificDate = null } = {}) {
+    let range;
+    if (specificDate) {
+      const clean = specificDate.split('T')[0];
+      range = { startDate: clean, endDate: clean, label: clean, isSingleDay: true };
+    } else if (startDate && endDate) {
+      range = { startDate: startDate.split('T')[0], endDate: endDate.split('T')[0], label: `${startDate} to ${endDate}` };
+    } else {
+      range = resolveDateRange(query, this.today);
+    }
+
+    return buildHistoricalActivityReport(this.context, range);
+  }
+
+  // ==========================================
+  // 12. CROSS-MODULE COMPARISON & SYNTHESIS
+  // ==========================================
+
+  compareScheduledVsActual({ startDate = null, endDate = null, query = '' } = {}) {
+    const report = this.getHistoricalActivityReport({ query, startDate, endDate });
+    const scheduledEvents = report.scheduled.length + report.unverified.length;
+    const verifiedCompletions = report.completed.length;
+
+    return {
+      dateRange: report.dateRange,
+      scheduledActivitiesCount: scheduledEvents,
+      verifiedCompletionsCount: verifiedCompletions,
+      completedItems: report.completed,
+      unverifiedPastItems: report.unverified,
+      missedOrPendingItems: report.notCompleted,
+      statistics: report.statistics,
+      synthesis: `During ${report.dateRange.label}, there were ${verifiedCompletions} verified completed actions, ${report.notCompleted.length} pending/uncompleted tasks, and ${report.unverified.length} past scheduled calendar events lacking completion evidence.`
+    };
+  }
+
+  getMissedHabitsAnalysis({ days = 14 } = {}) {
+    const habits = this.context.habits || [];
+    const habitLogs = this.context.habitLogs || {};
+    const start = new Date(Date.now() - (days * 86400000)).toISOString().split('T')[0];
+    const today = this.today;
+
+    const habitBreakdown = habits.map(h => {
+      let daysLogged = 0;
+      let totalDays = 0;
+      for (let i = 0; i < days; i++) {
+        const d = new Date(Date.now() - (i * 86400000)).toISOString().split('T')[0];
+        totalDays++;
+        if (habitLogs[d] && habitLogs[d][h.id]) {
+          daysLogged++;
+        }
+      }
+      const consistencyPct = totalDays > 0 ? Math.round((daysLogged / totalDays) * 100) : 0;
+      return {
+        id: h.id,
+        title: h.title,
+        category: h.category,
+        daysLogged,
+        totalDays,
+        consistencyPct,
+        missedDays: totalDays - daysLogged
+      };
+    });
+
+    const consistentlyMissed = habitBreakdown.filter(h => h.consistencyPct < 50);
+
+    return {
+      windowDays: days,
+      startDate: start,
+      endDate: today,
+      habitsAnalyzed: habitBreakdown.length,
+      consistentlyMissed,
+      breakdown: habitBreakdown
     };
   }
 }

@@ -31,7 +31,9 @@ export const INTENT_TYPES = {
   PROJECTS_QUERY: 'PROJECTS_QUERY',
   GOALS_QUERY: 'GOALS_QUERY',
   BRAIN_QUERY: 'BRAIN_QUERY',
-  LEARNING_QUERY: 'LEARNING_QUERY'
+  LEARNING_QUERY: 'LEARNING_QUERY',
+  HISTORICAL_INTELLIGENCE: 'HISTORICAL_INTELLIGENCE',
+  CALENDAR_QUERY: 'CALENDAR_QUERY'
 };
 
 export function classifyIntent(userText = '', recentHistory = []) {
@@ -70,6 +72,24 @@ export function classifyIntent(userText = '', recentHistory = []) {
       text.match(/\b(drink|log)\s+\d+\s*(glasses|ml|liters|cups)?\s*(of\s+)?(water)?/i) ||
       text.match(/\b(start|begin)\s+(\d+)\s*(min|minute|mins)?\s*(focus|pomodoro|timer)/i)) {
     return INTENT_TYPES.ACTION_COMMAND;
+  }
+
+  // 6B. Historical Activity Intelligence & Timeline Inquiries
+  if (text.match(/\b(what did i do|what have i done|what did i accomplish|what was i planning|what activities did i miss|activity report|what did i miss|tell me what i have done)\b/i) ||
+      text.match(/\b(second half of october|first half of october|second half of|first half of)\b/i) ||
+      text.match(/\b(october|oct|november|nov|december|dec|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep)\s+\d{1,2}(?:st|nd|rd|th)?\b/i)) {
+    return INTENT_TYPES.HISTORICAL_INTELLIGENCE;
+  }
+
+  // 6C. Cross-Module Comparisons & Analytics Synthesis
+  if ((text.match(/\b(compare|comparison)\b/i) && (text.match(/\b(scheduled|actual|completed|focus|study|habits?|workouts?)\b/i) || text.includes('vs'))) ||
+      text.match(/\b(habits? (i )?consistently missed|scheduled workouts? (with )?no workout|planned vs actual|focus compared with)\b/i)) {
+    return INTENT_TYPES.CROSS_MODULE_COMPARISON;
+  }
+
+  // 6D. External Calendar Inquiries
+  if (text.match(/\b(calendar|google calendar|gcal|meetings?|scheduled events?|calendar events?|what's on my calendar|upcoming events)\b/i)) {
+    return INTENT_TYPES.CALENDAR_QUERY;
   }
 
   // Second Brain & Knowledge (explicit brain queries take precedence over generic search)
@@ -342,6 +362,63 @@ export function orchestrateConversation({ messages = [], context = {}, preferenc
       responseStyleGuidance = 'Detail their active courses, study hours, and topics covered.';
       break;
 
+    case INTENT_TYPES.HISTORICAL_INTELLIGENCE: {
+      const report = tools.getHistoricalActivityReport({ query: lastUserMsg });
+      retrievedData = {
+        activityReport: report
+      };
+      responseStyleGuidance = `You are delivering a verified, chronological historical activity debrief for ${report.dateRange.label}.
+You MUST format your response using these exact structural sections:
+**Completed**
+- Tasks actually marked completed with dates
+- Workouts with saved completion records
+- Habits with completed logs
+- Focus sessions successfully recorded
+
+**Scheduled**
+- Calendar events that were planned
+
+**Not completed**
+- Tasks marked incomplete or overdue
+- Activities explicitly marked missed or cancelled
+
+**Unverified**
+- Past calendar events without completion evidence in TaskBar OS records
+
+**Statistics**
+- Summary of verified counts (tasks, workouts, focus minutes, habit check-ins)
+
+Cite dates and specific item titles accurately. If no records are found in a section, explicitly state that no entries were recorded. If calendar is disconnected, note that calendar was unlinked and state which sources were checked (${report.checkedSources.join(', ')}). Never invent activities.`;
+      break;
+    }
+
+    case INTENT_TYPES.CALENDAR_QUERY: {
+      const calEvents = tools.getCalendarEvents({ query: '' });
+      retrievedData = {
+        calendarStatus: tools.getCalendars(),
+        events: calEvents.events,
+        todayEvents: tools.getTodayEvents().events,
+        upcomingEvents: tools.getUpcomingEvents({ days: 7 }).events
+      };
+      if (!calEvents.isConnected) {
+        responseStyleGuidance = `Google Calendar is not currently connected. State clearly that Google Calendar is disconnected, and explain that the user can link it anytime via the Integrations Control Centre in the sidebar. Do NOT invent fake calendar events.`;
+      } else {
+        responseStyleGuidance = `Summarize their Google Calendar schedule clearly. List upcoming events with dates, times, and summaries. Clearly state that calendar events indicate scheduled plans, not confirmed completion.`;
+      }
+      break;
+    }
+
+    case INTENT_TYPES.CROSS_MODULE_COMPARISON: {
+      const comparison = tools.compareScheduledVsActual({ query: lastUserMsg });
+      const missedHabits = tools.getMissedHabitsAnalysis({ days: 14 });
+      retrievedData = {
+        comparison,
+        missedHabits
+      };
+      responseStyleGuidance = `Perform a high-level cross-module analysis comparing scheduled vs actual activity. Explain which data sources were available and which were missing. Do not treat missing records as proof that an activity did not happen. Provide actionable, supportive recommendations.`;
+      break;
+    }
+
     case INTENT_TYPES.PLANNING:
       retrievedData = {
         todayTasks: tools.getPendingTasks({ date: tools.today }),
@@ -376,6 +453,8 @@ CRITICAL DIRECTIVES:
 - To delete a routine: include \`Delete routine: "<Routine Title>"\` on its own line.
 - To create a habit: include \`Create habit: "<Habit Name>"\` on its own line.
 - To delete a habit: include \`Delete habit: "<Habit Name>"\` on its own line.
+- To schedule a calendar event: include \`Create calendar event: "<Event Title>"\` on its own line.
+- To delete a calendar event: include \`Delete calendar event: "<Event Title or ID>"\` on its own line.
 - To start a focus block: include \`Start focus session: <minutes> mins\` on its own line.
 - To log hydration: include \`Log water: <amount> glasses\` on its own line.
 - To mark habit complete: include \`Mark habit complete: "<Habit Name>"\` on its own line.

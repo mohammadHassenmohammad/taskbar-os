@@ -1,4 +1,5 @@
 import { BaseAIProvider } from './baseProvider.js';
+import { resolveDateRange, buildHistoricalActivityReport } from '../tools/activityIntelligenceEngine.js';
 
 /**
  * Deterministic Local Analytics & Conversational Companion Provider
@@ -126,8 +127,46 @@ Forgive today. Log off, get a solid night of rest, and tomorrow morning we start
       const glasses = match && match[1] ? parseInt(match[1], 10) : 1;
       responseText = `Hydration tracking ready. Tap below to update your daily water log:\n\nLog water: ${glasses} glasses`;
     }
+    // 5G. Historical Activity Intelligence & Timeline
+    else if (lower.match(/\b(what did i do|what have i done|what did i accomplish|what was i planning|what activities did i miss|activity report|what did i miss|tell me what i have done)\b/i) ||
+             lower.match(/\b(second half of october|first half of october|second half of|first half of)\b/i) ||
+             lower.match(/\b(october|oct|november|nov|december|dec|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep)\s+\d{1,2}(?:st|nd|rd|th)?\b/i)) {
+      const range = resolveDateRange(lower, todayStr);
+      const report = buildHistoricalActivityReport(context, range);
+      responseText = report.markdownReport;
+    }
+    // 5H. Cross-Module Schedule vs Actual Comparison
+    else if ((lower.match(/\b(compare|comparison)\b/i) && (lower.match(/\b(scheduled|actual|completed|focus|study|habits?|workouts?)\b/i) || lower.includes('vs'))) ||
+             lower.match(/\b(habits? (i )?consistently missed|scheduled workouts? (with )?no workout|planned vs actual|focus compared with)\b/i)) {
+      const range = resolveDateRange(lower, todayStr);
+      const report = buildHistoricalActivityReport(context, range);
+      responseText = `### ⚖️ Cross-Module Schedule vs Actual Synthesis (${report.dateRange.label})
+- **Verified Completed Actions:** ${report.completed.length}
+- **Unverified Past Scheduled Events:** ${report.unverified.length}
+- **Missed / Pending Missions:** ${report.notCompleted.length}
+
+${report.markdownReport}`;
+    }
+    // 5I. External Google Calendar Inquiries
+    else if (lower.match(/\b(calendar|google calendar|gcal|meetings?|scheduled events?|calendar events?|what's on my calendar)\b/i)) {
+      const calEvents = context.calendarEvents || [];
+      if (calEvents.length === 0) {
+        responseText = `### 🗓️ Google Calendar Status
+Google Calendar is not currently connected, or no events are scheduled in the synchronized window.
+
+To view, schedule, and correlate external calendar events, open the **Integrations Control Centre** in TaskBar OS to connect your Google account.`;
+      } else {
+        const upcoming = calEvents.filter(e => (e.startDate || (e.start && e.start.split('T')[0])) >= todayStr).slice(0, 5);
+        responseText = `### 🗓️ Synchronized Google Calendar Events
+Found ${calEvents.length} events in active cache:
+
+${upcoming.map(e => `- **[${e.startDate || (e.start ? e.start.split('T')[0] : '')}]** ${e.summary} ${e.isAllDay ? '(All day)' : `(${e.start ? new Date(e.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''})`}`).join('\n') || '- *No upcoming events found.*'}
+
+*Note: Calendar events represent scheduled plans; completed tasks and logged workouts verify actual execution.*`;
+      }
+    }
     // 6. Productivity & Task Analysis
-    else if (lower.includes('productivity') || lower.includes('task') || lower.includes('how was') || lower.includes('progress')) {
+    else if (lower.includes('productivity') || lower.match(/\btasks?\b/i) || lower.includes('how was') || lower.includes('progress')) {
       const prod = context.productivity || {};
       const tasks = context.tasks || {};
       let total = prod.totalTasks || 0;

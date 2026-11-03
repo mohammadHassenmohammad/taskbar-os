@@ -1,6 +1,7 @@
 import { useStore, today } from '../../store/useStore.js';
 import { format, addDays, subDays, nextDay, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
+import { calendarClientService } from '../../services/calendarService.js';
 
 /**
  * JARVIS Autonomous Action & Execution Engine
@@ -634,6 +635,88 @@ export class ActionExecutionService {
             success: true,
             action: actionType,
             message: `Established persistent memory for "${payload.key}".`
+          };
+        }
+
+        // ==========================================
+        // 10. REAL CALENDAR OPERATIONS
+        // ==========================================
+        case 'create_calendar_event': {
+          const summary = payload.summary || payload.title || payload.name || 'New Calendar Event';
+          const start = payload.start || payload.startTime || targetDate;
+          const end = payload.end || payload.endTime || null;
+          const location = payload.location || '';
+          const description = payload.description || '';
+
+          const res = await calendarClientService.createEvent({
+            summary,
+            start,
+            end,
+            location,
+            description
+          });
+
+          if (res.event) {
+            store.addCalendarEvent(res.event);
+          }
+          toast.success(`Event scheduled: "${summary}"`, { icon: '🗓️' });
+          store.recordToolExecution({
+            tool: 'create_calendar_event',
+            payload,
+            status: 'success'
+          });
+
+          return {
+            success: true,
+            action: actionType,
+            message: `Scheduled "${summary}" in Google Calendar for ${start}.`,
+            event: res.event
+          };
+        }
+
+        case 'delete_calendar_event': {
+          const query = payload.id || payload.eventId || payload.summary || payload.title;
+          const events = store.calendarEvents || [];
+          const matched = events.find(e => e.id === query || normStr(e.summary) === normStr(query));
+          const eventId = matched ? matched.id : query;
+
+          await calendarClientService.deleteEvent(eventId);
+          store.removeCalendarEvent(eventId);
+
+          toast.success(`Calendar event deleted`, { icon: '🗑️' });
+          store.recordToolExecution({
+            tool: 'delete_calendar_event',
+            payload,
+            status: 'success'
+          });
+
+          return {
+            success: true,
+            action: actionType,
+            message: `Deleted calendar event "${matched?.summary || query}".`
+          };
+        }
+
+        case 'sync_calendar': {
+          const res = await calendarClientService.syncCalendar();
+          if (res.events) {
+            store.setCalendarEvents(res.events);
+          }
+          store.setCalendarSyncStatus({
+            isConnected: true,
+            lastSync: res.lastSync || new Date().toISOString(),
+            cachedCount: res.count || 0
+          });
+          toast.success(`Synchronized ${res.count || 0} calendar events`, { icon: '🔄' });
+          store.recordToolExecution({
+            tool: 'sync_calendar',
+            result: res,
+            status: 'success'
+          });
+          return {
+            success: true,
+            action: actionType,
+            message: `Successfully synchronized ${res.count || 0} events from Google Calendar.`
           };
         }
 

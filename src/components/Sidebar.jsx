@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { 
   ChevronLeft, ChevronRight, LayoutDashboard, CheckSquare, Calendar, BarChart3, 
   Timer, Sparkles, FileText, Archive, Settings, Repeat, Zap, X, Dumbbell, 
-  Utensils, LogOut, HelpCircle, RefreshCw, Shield, Target, Bot, FolderKanban, Flag, Brain, GraduationCap, Clock, Cpu, Database
+  Utensils, LogOut, HelpCircle, RefreshCw, Shield, Target, Bot, FolderKanban, Flag, Brain, GraduationCap, Clock, Cpu, Database, ShieldCheck
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -35,6 +35,7 @@ const NAV_ITEMS = [
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   ]},
   { section: 'System', items: [
+    { id: 'integrations', label: 'Integrations & Tools', icon: ShieldCheck },
     { id: 'backup', label: 'Backup & Restore', icon: Database },
     { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'archive', label: 'Archive', icon: Archive },

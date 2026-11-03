@@ -375,6 +375,13 @@ export function prepareFullContext(state) {
     actionType: a.actionType
   }));
 
+  // Calendar, Historical Intelligence & Full OS Access
+  context.calendarEvents = state.calendarEvents || [];
+  context.calendarSyncStatus = state.calendarSyncStatus || {};
+  context.notes = state.quickNotes || [];
+  context.habitLogs = state.habitLogs || {};
+  context.focusSessions = state.focusSessions || [];
+
   return context;
 }
 

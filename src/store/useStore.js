@@ -442,6 +442,24 @@ const defaultState = {
     silenceThresholdMs: 1800,
     ttsProvider: 'kokoro'
   },
+
+  // 9. Calendar Integrations & Permissions
+  calendarEvents: [],
+  calendarSyncStatus: {
+    isConnected: false,
+    provider: 'google',
+    email: null,
+    lastSync: null,
+    error: null,
+    cachedCount: 0
+  },
+  integrationPermissions: {
+    googleCalendar: true,
+    fullAppRead: true,
+    autonomousActions: true,
+    notifications: true
+  },
+  toolExecutionHistory: [],
 };
 
 export const useStore = create(
@@ -2770,6 +2788,30 @@ export const useStore = create(
         s.syncError = null;
       }),
 
+      setCalendarEvents: (events) => set((s) => { s.calendarEvents = events; }),
+      setCalendarSyncStatus: (status) => set((s) => { s.calendarSyncStatus = { ...s.calendarSyncStatus, ...status }; }),
+      updateIntegrationPermissions: (perms) => set((s) => { s.integrationPermissions = { ...s.integrationPermissions, ...perms }; }),
+      recordToolExecution: (entry) => set((s) => {
+        const item = {
+          id: `tool_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+          timestamp: new Date().toISOString(),
+          ...entry
+        };
+        s.toolExecutionHistory = [item, ...(s.toolExecutionHistory || []).slice(0, 49)];
+      }),
+      addCalendarEvent: (event) => set((s) => {
+        s.calendarEvents = [event, ...(s.calendarEvents || [])];
+      }),
+      updateCalendarEvent: (id, updates) => set((s) => {
+        const idx = (s.calendarEvents || []).findIndex(e => e.id === id);
+        if (idx !== -1) {
+          s.calendarEvents[idx] = { ...s.calendarEvents[idx], ...updates };
+        }
+      }),
+      removeCalendarEvent: (id) => set((s) => {
+        s.calendarEvents = (s.calendarEvents || []).filter(e => e.id !== id);
+      }),
+
       resetAccount: async () => {
         set((s) => {
           s.gamification = { xp: 0, streak: 0, lastActiveDate: null, achievements: [], gymStreak: 0, lastGymDate: null };
@@ -2828,6 +2870,10 @@ export const useStore = create(
         dashboardWidgets: state.dashboardWidgets,
         backupHistory: state.backupHistory,
         voiceSettings: state.voiceSettings,
+        calendarEvents: state.calendarEvents,
+        calendarSyncStatus: state.calendarSyncStatus,
+        integrationPermissions: state.integrationPermissions,
+        toolExecutionHistory: state.toolExecutionHistory,
         lastSyncTimestamp: state.lastSyncTimestamp
       }),
       onRehydrateStorage: () => (state) => {
