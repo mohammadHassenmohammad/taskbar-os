@@ -10,6 +10,15 @@ const server = http.createServer((req, res) => {
   const pathname = parsedUrl.pathname;
 
   if (pathname.startsWith('/api/ai') || pathname.startsWith('/api/calendar')) {
+    if (req.method === 'GET' || req.method === 'OPTIONS' || req.method === 'HEAD' || req.method === 'DELETE' || req.readableEnded) {
+      if (pathname.startsWith('/api/ai')) {
+        handleAIRequest(req, res, pathname, {});
+      } else if (pathname.startsWith('/api/calendar')) {
+        handleCalendarRequest(req, res, pathname, {});
+      }
+      return;
+    }
+
     let bodyData = '';
     req.on('data', chunk => {
       bodyData += chunk;

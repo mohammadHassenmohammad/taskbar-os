@@ -11,6 +11,15 @@ function aiDevServerPlugin() {
       server.middlewares.use((req, res, next) => {
         const url = req.url ? req.url.split('?')[0] : '';
         if (url.startsWith('/api/ai') || url.startsWith('/api/calendar')) {
+          if (req.method === 'GET' || req.method === 'OPTIONS' || req.method === 'HEAD' || req.method === 'DELETE' || req.readableEnded) {
+            if (url.startsWith('/api/ai')) {
+              handleAIRequest(req, res, url, {});
+            } else if (url.startsWith('/api/calendar')) {
+              handleCalendarRequest(req, res, url, {});
+            }
+            return;
+          }
+
           let bodyData = '';
           req.on('data', chunk => {
             bodyData += chunk;
@@ -56,6 +65,20 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), aiDevServerPlugin()],
     server: {
       port: 5173,
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react-router-dom',
+        'lucide-react',
+        'framer-motion',
+        'date-fns',
+        'zustand',
+        'immer',
+        'react-hot-toast'
+      ]
     },
     base: './',
   };
