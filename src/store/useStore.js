@@ -428,9 +428,18 @@ const defaultState = {
   // 8. Voice & Audio Settings
   voiceSettings: {
     voiceInputEnabled: true,
-    voiceOutputEnabled: false,
-    rate: 1.0,
-    pitch: 1.0
+    voiceOutputEnabled: true,
+    talkbackEnabled: false,
+    selectedVoice: 'bm_george',
+    language: 'en-US',
+    speed: 1.0,
+    volume: 1.0,
+    pitch: 1.0,
+    autoEmotionEnabled: true,
+    emotionIntensity: 1.0,
+    autoInterruption: true,
+    silenceThresholdMs: 1800,
+    ttsProvider: 'kokoro'
   },
 };
 

@@ -6,6 +6,7 @@ import { useStore } from '../../store/useStore';
 import toast from 'react-hot-toast';
 
 import { ActionExecutionService } from '../services/actionExecutionService';
+import { voiceManager } from '../voice/voiceStateManager';
 
 export function useAI() {
   const store = useStore();
@@ -185,6 +186,12 @@ export function useAI() {
               ...conv,
               messages: [...newHistory, aiMsg]
             }));
+
+            // Dispatch spoken response if voice output or talkback active
+            const vSettings = store.voiceSettings || {};
+            if (vSettings.voiceOutputEnabled || voiceManager.talkbackEnabled) {
+              voiceManager.speakAssistantResponse(userText.trim(), contentToSave, vSettings);
+            }
           }
           setStreamingContent('');
           setIsStreaming(false);

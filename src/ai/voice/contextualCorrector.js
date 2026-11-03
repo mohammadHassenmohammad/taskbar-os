@@ -32,11 +32,17 @@ export class ContextualSpeechCorrector {
     // 1. Gather all entity candidates from active modules
     const tasks = [];
     const allTasks = applicationContext.tasks || {};
-    Object.values(allTasks).forEach(list => {
-      if (Array.isArray(list)) {
-        list.forEach(t => t.title && tasks.push(t.title));
-      }
-    });
+    if (Array.isArray(allTasks)) {
+      allTasks.forEach(t => t.title && tasks.push(t.title));
+    } else {
+      Object.values(allTasks).forEach(list => {
+        if (Array.isArray(list)) {
+          list.forEach(t => t.title && tasks.push(t.title));
+        } else if (list && list.title) {
+          tasks.push(list.title);
+        }
+      });
+    }
 
     const projects = (applicationContext.projects || []).map(p => p.title).filter(Boolean);
     const goals = (applicationContext.goals || []).map(g => g.title).filter(Boolean);

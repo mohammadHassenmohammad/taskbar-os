@@ -6,7 +6,7 @@ import {
   validateDailyPlan,
   validateWeeklyReport,
   validateSuggestion
-} from '../schemas/aiSchemas.js';
+} from '../schemas/aiSchemas';
 
 /**
  * Frontend AI Client Service

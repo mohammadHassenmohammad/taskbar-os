@@ -42,28 +42,16 @@ function aiDevServerPlugin() {
   };
 }
 
-export default defineConfig(({ mode, command }) => {
-  if (command === 'serve') {
-    process.env.NODE_ENV = 'development';
-  }
+export default defineConfig(({ mode }) => {
   // Load server-side environment variables into process.env
   const env = loadEnv(mode, process.cwd(), '');
   Object.assign(process.env, env);
 
   return {
-    base: command === 'serve' ? '/' : './',
     plugins: [react(), aiDevServerPlugin()],
-    worker: {
-      format: 'es'
-    },
-    build: {
-      target: 'esnext'
-    },
-    optimizeDeps: {
-      exclude: ['@moonshine-ai/moonshine-wasm', 'kokoro-js']
-    },
     server: {
       port: 5173,
     },
+    base: './',
   };
 });

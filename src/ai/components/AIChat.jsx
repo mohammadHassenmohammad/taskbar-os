@@ -15,7 +15,7 @@ import {
   Mic, MicOff, Volume2, VolumeX
 } from 'lucide-react';
 import AIMessage from './AIMessage';
-import { kokoroTTS } from '../voice/tts/kokoroProvider';
+import { voiceManager, VOICE_STATES } from '../voice/voiceStateManager';
 import { ContextualSpeechCorrector } from '../voice/contextualCorrector';
 import { useStore } from '../../store/useStore';
 
@@ -54,75 +54,35 @@ export default function AIChat({ ai }) {
   const [editingConvId, setEditingConvId] = useState(null);
   const [editingTitle, setEditingTitle] = useState('');
   const messagesEndRef = useRef(null);
-  const [isListening, setIsListening] = useState(false);
-  const [speechEnabled, setSpeechEnabled] = useState(false);
-  const recognitionRef = useRef(null);
+
+  // Sync with Voice State Machine
+  const voiceSettings = useStore(state => state.voiceSettings);
+  const updateVoiceSettings = useStore(state => state.updateVoiceSettings);
+  const [voiceState, setVoiceState] = useState(voiceManager.getSnapshot());
+
+  useEffect(() => {
+    const unsub = voiceManager.subscribe(snapshot => {
+      setVoiceState(snapshot);
+    });
+    return unsub;
+  }, []);
+
+  const isListening = voiceState.isListening;
+  const isSpeaking = voiceState.isSpeaking;
 
   const toggleListening = () => {
     if (isListening) {
-      try { recognitionRef.current?.stop(); } catch {}
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
-    if (!SpeechRecognition) {
-      alert('Speech recognition is not supported in this browser. Use Chrome or Edge.');
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'en-US';
-
-      recognition.onstart = () => setIsListening(true);
-      recognition.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript;
-        if (transcript) {
-          const store = useStore.getState();
-          const corrected = ContextualSpeechCorrector.correctTranscript(transcript, store);
-          const finalText = corrected.corrected || transcript;
-          setInputText(prev => prev ? `${prev} ${finalText}` : finalText);
+      voiceManager.stopListening();
+    } else {
+      voiceManager.startListening({
+        onFinalTranscript: (transcript) => {
+          if (transcript) {
+            setInputText(prev => prev ? `${prev} ${transcript}` : transcript);
+          }
         }
-      };
-      recognition.onerror = (err) => {
-        console.warn('Speech recognition error:', err);
-        setIsListening(false);
-      };
-      recognition.onend = () => setIsListening(false);
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (e) {
-      console.error('Speech recognition failed to initialize:', e);
-      setIsListening(false);
+      });
     }
   };
-
-  // Text-To-Speech Output
-  useEffect(() => {
-    if (!speechEnabled || typeof window === 'undefined' || !window.speechSynthesis) return;
-    const lastMsg = messages[messages.length - 1];
-    if (lastMsg && lastMsg.role === 'assistant' && lastMsg.content && !isStreaming) {
-      try {
-        window.speechSynthesis.cancel();
-        const cleanText = lastMsg.content
-          .replace(/```[\s\S]*?```/g, '')
-          .replace(/Proposed Action[\s\S]*/g, '')
-          .replace(/[#*_~]/g, '')
-          .slice(0, 350);
-        if (cleanText.trim()) {
-          const utterance = new SpeechSynthesisUtterance(cleanText);
-          utterance.rate = 1.0;
-          window.speechSynthesis.speak(utterance);
-        }
-      } catch (err) {
-        console.warn('SpeechSynthesis error:', err);
-      }
-    }
-  }, [messages, speechEnabled, isStreaming]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -390,6 +350,49 @@ export default function AIChat({ ai }) {
 
           {/* Right Header Controls */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {isSpeaking && (
+              <button
+                type="button"
+                className="btn btn-xs"
+                onClick={() => voiceManager.stopSpeaking()}
+                style={{
+                  fontSize: 11,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  background: 'rgba(239, 68, 68, 0.2)',
+                  color: '#ef4444',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  animation: 'pulse 1.2s infinite'
+                }}
+                title="Silence JARVIS voice output"
+              >
+                <VolumeX size={12} />
+                <span>Silence</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => {
+                const nextVal = !voiceSettings?.voiceEnabled;
+                updateVoiceSettings({ voiceEnabled: nextVal });
+                voiceManager.setVoiceOutput(nextVal);
+              }}
+              title={voiceSettings?.voiceEnabled ? 'Mute JARVIS voice response' : 'Enable JARVIS voice response'}
+              style={{
+                fontSize: 11,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                color: voiceSettings?.voiceEnabled ? 'var(--accent-primary)' : 'var(--text-muted)'
+              }}
+            >
+              {voiceSettings?.voiceEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
+              <span>{voiceSettings?.voiceEnabled ? 'Voice' : 'Muted'}</span>
+            </button>
+
             {isStreaming && (
               <button
                 type="button"

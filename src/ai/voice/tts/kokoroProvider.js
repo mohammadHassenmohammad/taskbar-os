@@ -1,28 +1,95 @@
 /**
- * TaskBar OS — Kokoro TTS & Streaming Spoken Audio Engine
+ * TaskBar OS — Kokoro TTS & Streaming Audio Synthesis Engine
  *
- * Implements:
- * - Official kokoro-js browser speech synthesis with WebGPU acceleration
- * - Dynamic WASM fallback for devices without WebGPU
- * - Available voice discovery & previewing (American & British voices)
- * - Sentence-aware streaming speech chunking
- * - Audio buffer queue manager with instant barge-in / pause / resume / stop
- * - Fallback to browser SpeechSynthesis for low-resource or unsupported environments
- * - Strict response sanitizer (strips code, action proposals, and markdown artifacts)
+ * Capabilities:
+ * - High-fidelity Kokoro 82M open neural speech synthesis via kokoro-js
+ * - Hardware acceleration via WebGPU with automatic WebAssembly (WASM) fallback
+ * - Comprehensive American & British English voice catalogue
+ * - Natural conversational text sanitizer (strips code, JSON, Markdown artifacts)
+ * - Punctuation-aware sentence chunking for low-latency streaming
+ * - Direct Web Audio API playback pipeline with instant interruption / barge-in
+ * - In-memory LRU audio cache for instantaneous replay
+ * - Graceful zero-latency fallback to browser SpeechSynthesis
  */
 
 export const KOKORO_VOICES = [
-  { id: 'af_heart', name: 'Heart (Warm & Articulate)', gender: 'Female', accent: 'en-US', speed: 1.0 },
-  { id: 'af_bella', name: 'Bella (Clear & Confident)', gender: 'Female', accent: 'en-US', speed: 1.0 },
-  { id: 'af_nicole', name: 'Nicole (Professional)', gender: 'Female', accent: 'en-US', speed: 1.0 },
-  { id: 'af_sky', name: 'Sky (Friendly & Vibrant)', gender: 'Female', accent: 'en-US', speed: 1.0 },
-  { id: 'am_adam', name: 'Adam (Deep & Authoritative)', gender: 'Male', accent: 'en-US', speed: 1.0 },
-  { id: 'am_michael', name: 'Michael (Casual & Balanced)', gender: 'Male', accent: 'en-US', speed: 1.0 },
-  { id: 'bf_emma', name: 'Emma (British Sophisticated)', gender: 'Female', accent: 'en-GB', speed: 1.0 },
-  { id: 'bf_isabella', name: 'Isabella (British Expressive)', gender: 'Female', accent: 'en-GB', speed: 1.0 },
-  { id: 'bm_george', name: 'George (British Butler/JARVIS style)', gender: 'Male', accent: 'en-GB', speed: 1.0 },
-  { id: 'bm_lewis', name: 'Lewis (British Crisp)', gender: 'Male', accent: 'en-GB', speed: 1.0 }
+  { id: 'bm_george', name: 'George (British Butler / Classic JARVIS)', gender: 'Male', accent: 'en-GB', style: 'Articulate, witty, and composed' },
+  { id: 'af_heart', name: 'Heart (Warm & Articulate)', gender: 'Female', accent: 'en-US', style: 'Gentle, balanced, and clear' },
+  { id: 'af_bella', name: 'Bella (Clear & Confident)', gender: 'Female', accent: 'en-US', style: 'Professional and authoritative' },
+  { id: 'af_nicole', name: 'Nicole (Professional)', gender: 'Female', accent: 'en-US', style: 'Polished executive delivery' },
+  { id: 'af_sky', name: 'Sky (Friendly & Vibrant)', gender: 'Female', accent: 'en-US', style: 'Upbeat, youthful, and lively' },
+  { id: 'am_adam', name: 'Adam (Deep & Authoritative)', gender: 'Male', accent: 'en-US', style: 'Resonant and command-level' },
+  { id: 'am_michael', name: 'Michael (Casual & Balanced)', gender: 'Male', accent: 'en-US', style: 'Friendly, relatable, and steady' },
+  { id: 'bf_emma', name: 'Emma (British Sophisticated)', gender: 'Female', accent: 'en-GB', style: 'Elegant, poised, and crisp' },
+  { id: 'bf_isabella', name: 'Isabella (British Expressive)', gender: 'Female', accent: 'en-GB', style: 'Dynamic and warm narrative tone' },
+  { id: 'bm_lewis', name: 'Lewis (British Crisp)', gender: 'Male', accent: 'en-GB', style: 'Fast, precise, and analytical' }
 ];
+
+/**
+ * Sanitizes assistant responses to guarantee clean, natural speech without reading syntax
+ */
+export function sanitizeTextForSpeech(text) {
+  if (!text || typeof text !== 'string') return '';
+
+  return text
+    // Strip fenced code blocks
+    .replace(/```[\s\S]*?```/g, '')
+    // Strip inline backticks
+    .replace(/`([^`]+)`/g, '$1')
+    // Strip action proposal & confirmation cards
+    .replace(/(?:Proposed Action|Consequential Action Confirmation)[\s\S]*$/gi, '')
+    // Strip action command lines (e.g. Create task: "...", Complete task: "...")
+    .replace(/^(?:Create|Complete|Delete|Add|Start|Log|Mark)\s+[a-z]+:\s*["'].*?["'].*$/gim, '')
+    // Strip JSON blobs
+    .replace(/\{[\s\S]*?\}/g, '')
+    // Strip Markdown headers (### Header)
+    .replace(/^#{1,6}\s+/gm, '')
+    // Strip bold / italics (*, **)
+    .replace(/[*_~]{1,3}([^*_~]+)[*_~]{1,3}/g, '$1')
+    // Strip Markdown links [text](url) -> text
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    // Strip raw URLs
+    .replace(/https?:\/\/\S+/gi, '')
+    // Strip HTML tags
+    .replace(/<[^>]*>/g, '')
+    // Strip bullet points and list markers (e.g. "- ", "* ", "1. ")
+    .replace(/^[\s]*[-*•]\s+/gm, '')
+    .replace(/^[\s]*\d+[.)]\s+/gm, '')
+    // Strip emojis and miscellaneous symbols
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, '')
+    // Strip excessive newlines and whitespace
+    .replace(/\n+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
+ * Breaks long narrative answers into natural sentence-level audio segments
+ */
+export function splitIntoSpeechChunks(text, maxChars = 140) {
+  if (!text) return [];
+  if (text.length <= maxChars) return [text];
+
+  // Split on sentence boundaries: periods, exclamation marks, questions, or semicolons
+  const sentences = text.match(/[^.!?;\n]+[.!?;\n]+/g) || [text];
+  const chunks = [];
+  let currentChunk = '';
+
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim();
+    if (!trimmed) continue;
+
+    if ((currentChunk + ' ' + trimmed).trim().length <= maxChars) {
+      currentChunk = currentChunk ? `${currentChunk} ${trimmed}` : trimmed;
+    } else {
+      if (currentChunk) chunks.push(currentChunk);
+      currentChunk = trimmed;
+    }
+  }
+
+  if (currentChunk) chunks.push(currentChunk);
+  return chunks.length > 0 ? chunks : [text];
+}
 
 export class KokoroTTSProvider {
   constructor() {
@@ -31,22 +98,25 @@ export class KokoroTTSProvider {
     this.ready = false;
     this.loading = false;
     this.loadProgress = 0;
+    this.loadStatus = 'Uninitialized';
     this.deviceBackend = 'wasm'; // 'webgpu' or 'wasm'
-    this.selectedVoice = 'bm_george'; // Default to witty British JARVIS tone
+    this.selectedVoice = 'bm_george';
     this.audioContext = null;
     this.currentSourceNode = null;
     this.isPlaying = false;
-    this.audioQueue = [];
     this.isPaused = false;
+    this.audioCache = new Map(); // LRU cache: cacheKey -> AudioBuffer
+    this.cacheLimit = 50;
 
     // Callbacks
     this.onPlaybackStart = null;
     this.onPlaybackEnd = null;
     this.onPlaybackInterrupted = null;
+    this.onProgress = null;
   }
 
   /**
-   * Detects WebGPU availability in the client browser
+   * Evaluates client WebGPU capability
    */
   static async checkWebGPUSupport() {
     if (typeof navigator === 'undefined' || !navigator.gpu) return false;
@@ -59,32 +129,38 @@ export class KokoroTTSProvider {
   }
 
   /**
-   * Initializes the Kokoro TTS model (WebGPU if available, otherwise WASM)
+   * Initializes the Kokoro TTS model weights
    */
   async initialize(onProgress = null) {
-    if (this.ready) return true;
+    if (this.ready && this.ttsInstance) return true;
+    if (this.loading) return false;
+
     this.loading = true;
-    this.loadProgress = 15;
-    if (onProgress) onProgress(15, 'Evaluating audio synthesis hardware acceleration…');
+    this.loadProgress = 10;
+    this.loadStatus = 'Checking hardware acceleration…';
+    if (onProgress) onProgress(10, this.loadStatus);
 
     try {
       const hasWebGPU = await KokoroTTSProvider.checkWebGPUSupport();
       this.deviceBackend = hasWebGPU ? 'webgpu' : 'wasm';
 
-      this.loadProgress = 35;
-      if (onProgress) onProgress(35, `Loading Kokoro TTS (${this.deviceBackend.toUpperCase()} backend)…`);
+      this.loadProgress = 25;
+      this.loadStatus = `Connecting Kokoro neural engine (${this.deviceBackend.toUpperCase()})…`;
+      if (onProgress) onProgress(25, this.loadStatus);
 
+      // Dynamically import kokoro-js
       const kokoroPkg = await import('kokoro-js').catch(() => null);
 
       if (kokoroPkg && kokoroPkg.KokoroTTS) {
         this.ttsInstance = await kokoroPkg.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-ONNX', {
           device: this.deviceBackend,
-          dtype: 'q8', // 8-bit quantization for performance
+          dtype: 'q8', // Quantized 8-bit weights for fast inference & low memory footprint
           progress_callback: (p) => {
-            if (p && p.status === 'progress') {
-              const pct = Math.round(35 + (p.loaded / (p.total || 1)) * 50);
+            if (p && p.status === 'progress' && p.total) {
+              const pct = Math.round(25 + (p.loaded / p.total) * 65);
               this.loadProgress = pct;
-              if (onProgress) onProgress(pct, `Downloading Kokoro weights (${p.file || ''})…`);
+              this.loadStatus = `Loading weights: ${Math.round((p.loaded / (1024 * 1024)))}MB / ${Math.round((p.total / (1024 * 1024)))}MB`;
+              if (onProgress) onProgress(pct, this.loadStatus);
             }
           }
         });
@@ -92,76 +168,68 @@ export class KokoroTTSProvider {
         this.ready = true;
         this.loading = false;
         this.loadProgress = 100;
-        if (onProgress) onProgress(100, `Kokoro TTS Ready (${this.deviceBackend.toUpperCase()})`);
+        this.loadStatus = `Kokoro 82M Ready (${this.deviceBackend.toUpperCase()})`;
+        if (onProgress) onProgress(100, this.loadStatus);
         return true;
       } else {
-        throw new Error('kokoro-js not loaded; using native speech synthesis fallback.');
+        throw new Error('kokoro-js module not available; Web Speech fallback active.');
       }
     } catch (err) {
-      console.warn('[KokoroTTSProvider] Local ONNX Kokoro init deferred/failed:', err.message);
+      console.warn('[KokoroTTSProvider] Local Kokoro ONNX init deferred/failed:', err.message);
       this.ready = false;
       this.loading = false;
+      this.loadStatus = 'SpeechSynthesis Active (Fallback)';
       return false;
     }
   }
 
   /**
-   * Sanitizes text to remove tool calls, JSON, action blocks, and markdown symbols
+   * Sanitizes assistant responses to guarantee clean, natural speech without reading syntax
    */
   sanitizeTextForSpeech(text) {
-    if (!text || typeof text !== 'string') return '';
+    return sanitizeTextForSpeech(text);
+  }
 
-    return text
-      // Remove code blocks
-      .replace(/```[\s\S]*?```/g, '')
-      // Remove inline code
-      .replace(/`[^`]+`/g, '')
-      // Remove Proposed Action / Consequential Action cards
-      .replace(/(?:Proposed Action|Consequential Action Confirmation)[\s\S]*$/gi, '')
-      // Remove action command directives e.g. Create task: "..."
-      .replace(/(?:Create task|Complete task|Delete task|Add note|Delete note|Create routine|Create habit):[^\n]+/gi, '')
-      // Remove markdown headings, bold, italic
-      .replace(/^[#>-]+\s*/gm, '')
-      .replace(/[*_~]/g, '')
-      // Remove raw JSON objects or arrays
-      .replace(/\{[\s\S]*?\}/g, '')
-      // Clean duplicate whitespace
-      .replace(/\s+/g, ' ')
-      .trim();
+  chunkText(text, maxChars = 140) {
+    return splitIntoSpeechChunks(text, maxChars);
   }
 
   /**
-   * Sentence-aware chunking for progressive low-latency generation
-   */
-  chunkText(text) {
-    const clean = this.sanitizeTextForSpeech(text);
-    if (!clean) return [];
-
-    // Split on sentence boundaries: periods, exclamation marks, question marks, semicolons
-    const sentences = clean.match(/[^.!?;\n]+[.!?;\n]+/g) || [clean];
-    return sentences.map(s => s.trim()).filter(s => s.length > 0);
-  }
-
-  /**
-   * Synthesizes and speaks a text response with instant playback and barge-in capability
+   * Synthesizes and speaks text with Kokoro TTS or high-fidelity Web Speech fallback
    */
   async speak(text, options = {}) {
-    this.stop(); // Stop any previous ongoing audio immediately
+    this.stop(); // Stop any active speech immediately (barge-in guarantee)
 
     const clean = this.sanitizeTextForSpeech(text);
     if (!clean) return;
 
     const voice = options.voice || this.selectedVoice;
-    const speed = options.speed || 1.0;
+    const speed = Math.max(0.5, Math.min(2.0, Number(options.speed) || 1.0));
+    const volume = Math.max(0, Math.min(1.0, Number(options.volume) ?? 1.0));
 
-    // 1. If Kokoro instance is ready, generate via ONNX WebGPU/WASM
+    // Check if phrase is in memory cache
+    const cacheKey = `${voice}_${speed.toFixed(2)}_${clean.slice(0, 80)}`;
+    if (this.audioCache.has(cacheKey) && this.audioContext) {
+      try {
+        this.isPlaying = true;
+        if (this.onPlaybackStart) this.onPlaybackStart();
+        await this.playAudioBuffer(this.audioCache.get(cacheKey), volume);
+        this.isPlaying = false;
+        if (this.onPlaybackEnd) this.onPlaybackEnd();
+        return;
+      } catch {
+        this.audioCache.delete(cacheKey);
+      }
+    }
+
+    // 1. If Kokoro ONNX model is active, synthesize via neural network
     if (this.ready && this.ttsInstance) {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!this.audioContext) this.audioContext = new AudioCtx();
         if (this.audioContext.state === 'suspended') await this.audioContext.resume();
 
-        const chunks = this.chunkText(clean);
+        const chunks = this.chunkText(clean, 120);
         this.isPlaying = true;
         if (this.onPlaybackStart) this.onPlaybackStart();
 
@@ -175,83 +243,113 @@ export class KokoroTTSProvider {
 
           if (!this.isPlaying) break;
 
-          // Play synthesized audio buffer
-          await this.playAudioBuffer(audio.toBlob ? await audio.toBlob() : audio);
+          const rawBuffer = audio.toBlob ? await audio.toBlob() : audio;
+          const decoded = await this.decodeAudio(rawBuffer);
+
+          if (decoded && this.isPlaying) {
+            // Cache single-sentence responses
+            if (chunks.length === 1 && this.audioCache.size < this.cacheLimit) {
+              this.audioCache.set(cacheKey, decoded);
+            }
+            await this.playAudioBuffer(decoded, volume);
+          }
         }
 
         this.isPlaying = false;
         if (this.onPlaybackEnd) this.onPlaybackEnd();
         return;
       } catch (err) {
-        console.warn('[KokoroTTSProvider] Kokoro synthesis error, falling back to WebSpeech:', err);
+        console.warn('[KokoroTTSProvider] Synthesis exception, falling back to WebSpeech:', err);
       }
     }
 
     // 2. High-reliability fallback using browser Web Speech API
-    this.speakViaWebSpeech(clean, options);
+    this.speakViaWebSpeech(clean, { ...options, speed, volume });
   }
 
   /**
-   * Fallback browser SpeechSynthesis implementation
+   * Browser SpeechSynthesis fallback implementation
    */
   speakViaWebSpeech(text, options = {}) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = options.speed || 1.0;
-    utterance.pitch = options.pitch || 1.0;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = options.speed || 1.0;
+      utterance.pitch = options.pitch || 1.0;
+      utterance.volume = options.volume ?? 1.0;
 
-    // Pick British or English voice if available to match JARVIS personality
-    const voices = window.speechSynthesis.getVoices();
-    const jarvisVoice = voices.find(v => v.lang.includes('en-GB') || v.name.includes('George') || v.name.includes('Daniel') || v.name.includes('Natural')) ||
+      // Select voice matching accent
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find(v => v.lang.includes('en-GB') || v.name.includes('George') || v.name.includes('Daniel')) ||
                         voices.find(v => v.lang.startsWith('en'));
-    if (jarvisVoice) utterance.voice = jarvisVoice;
+      if (preferred) utterance.voice = preferred;
 
-    utterance.onstart = () => {
-      this.isPlaying = true;
-      if (this.onPlaybackStart) this.onPlaybackStart();
-    };
+      utterance.onstart = () => {
+        this.isPlaying = true;
+        if (this.onPlaybackStart) this.onPlaybackStart();
+      };
 
-    utterance.onend = () => {
+      utterance.onend = () => {
+        this.isPlaying = false;
+        if (this.onPlaybackEnd) this.onPlaybackEnd();
+      };
+
+      utterance.onerror = () => {
+        this.isPlaying = false;
+        if (this.onPlaybackEnd) this.onPlaybackEnd();
+      };
+
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
       this.isPlaying = false;
       if (this.onPlaybackEnd) this.onPlaybackEnd();
-    };
-
-    utterance.onerror = (e) => {
-      this.isPlaying = false;
-      if (this.onPlaybackEnd) this.onPlaybackEnd();
-    };
-
-    window.speechSynthesis.speak(utterance);
+    }
   }
 
   /**
-   * Plays a decoded audio blob/buffer through the Web Audio graph
+   * Decodes an audio blob/buffer into an AudioBuffer
    */
-  async playAudioBuffer(blobOrBuffer) {
-    if (!this.isPlaying || !this.audioContext) return;
+  async decodeAudio(blobOrBuffer) {
+    if (!this.audioContext) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.audioContext = new AudioCtx();
+    }
+    if (this.audioContext.state === 'suspended') {
+      await this.audioContext.resume();
+    }
 
-    try {
-      let arrayBuffer;
-      if (blobOrBuffer instanceof Blob) {
-        arrayBuffer = await blobOrBuffer.arrayBuffer();
-      } else if (blobOrBuffer instanceof ArrayBuffer) {
-        arrayBuffer = blobOrBuffer;
-      } else if (blobOrBuffer.buffer) {
-        arrayBuffer = blobOrBuffer.buffer;
-      }
+    let arrayBuffer;
+    if (blobOrBuffer instanceof Blob) {
+      arrayBuffer = await blobOrBuffer.arrayBuffer();
+    } else if (blobOrBuffer instanceof ArrayBuffer) {
+      arrayBuffer = blobOrBuffer;
+    } else if (blobOrBuffer.buffer) {
+      arrayBuffer = blobOrBuffer.buffer;
+    } else {
+      return null;
+    }
 
-      const decoded = await this.audioContext.decodeAudioData(arrayBuffer);
-      return new Promise((resolve) => {
-        if (!this.isPlaying) {
-          resolve();
-          return;
-        }
+    return await this.audioContext.decodeAudioData(arrayBuffer);
+  }
 
+  /**
+   * Plays a decoded AudioBuffer through Web Audio destination with volume control
+   */
+  async playAudioBuffer(audioBuffer, volume = 1.0) {
+    if (!this.isPlaying || !this.audioContext || !audioBuffer) return;
+
+    return new Promise((resolve) => {
+      try {
         const source = this.audioContext.createBufferSource();
-        source.buffer = decoded;
-        source.connect(this.audioContext.destination);
+        source.buffer = audioBuffer;
+
+        const gainNode = this.audioContext.createGain();
+        gainNode.gain.setValueAtTime(volume, this.audioContext.currentTime);
+
+        source.connect(gainNode);
+        gainNode.connect(this.audioContext.destination);
         this.currentSourceNode = source;
 
         source.onended = () => {
@@ -260,14 +358,14 @@ export class KokoroTTSProvider {
         };
 
         source.start(0);
-      });
-    } catch {
-      // Decode/playback error handled gracefully
-    }
+      } catch {
+        resolve();
+      }
+    });
   }
 
   /**
-   * Barge-In / Instant Interruption: Stops speech playback immediately
+   * Instant Barge-In / Stop: Halts any ongoing audio synthesis or playback
    */
   stop() {
     this.isPlaying = false;
@@ -305,6 +403,15 @@ export class KokoroTTSProvider {
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.resume();
     }
+  }
+
+  /**
+   * Voice preview utility for settings panel
+   */
+  async previewVoice(voiceId) {
+    const voiceMeta = KOKORO_VOICES.find(v => v.id === voiceId);
+    const sampleText = `Greetings. I am JARVIS, synthesized via ${voiceMeta?.name || 'Kokoro'}. All systems nominal.`;
+    await this.speak(sampleText, { voice: voiceId, speed: 1.0 });
   }
 }
 

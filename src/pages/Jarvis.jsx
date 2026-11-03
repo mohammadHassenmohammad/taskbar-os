@@ -1,29 +1,48 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Bot, Sparkles, CheckSquare, Dumbbell, Utensils, Timer, Droplets, Calendar, 
-  FileText, Repeat, Mic, Radio, Settings, Activity, Volume2 
+  FileText, Repeat, Mic, Radio, Settings, Volume2, Square 
 } from 'lucide-react';
 import { useAI } from '../ai/hooks/useAI';
 import AIChat from '../ai/components/AIChat';
 import AIStatus from '../ai/components/AIStatus';
 import JARVISVoiceOverlay from '../ai/voice/components/JARVISVoiceOverlay';
 import VoiceSettingsPanel from '../ai/voice/components/VoiceSettingsPanel';
-import VoiceDiagnosticsModal from '../ai/voice/components/VoiceDiagnosticsModal';
-import { VoiceStateManager } from '../ai/voice/voiceStateManager';
-import { useStore } from '../store/useStore';
+import { voiceManager } from '../ai/voice/voiceStateManager';
 
 export default function Jarvis() {
   const ai = useAI();
-  const store = useStore();
-  const [showVoiceOverlay, setShowVoiceOverlay] = useState(false);
+  const [voiceState, setVoiceState] = useState(() => voiceManager.getSnapshot());
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
-  const [showVoiceDiagnostics, setShowVoiceDiagnostics] = useState(false);
 
-  // Persistent voice manager bound to active store
-  const voiceManager = useMemo(() => {
-    return new VoiceStateManager(() => useStore.getState());
-  }, []);
+  // Subscribe to voice state updates and hook message dispatch
+  useEffect(() => {
+    const unsubscribe = voiceManager.subscribe((snapshot) => {
+      setVoiceState(snapshot);
+    });
+
+    voiceManager.onMessageReady = (transcript) => {
+      ai.sendMessage(transcript);
+    };
+
+    return () => {
+      unsubscribe();
+      voiceManager.onMessageReady = null;
+    };
+  }, [ai]);
+
+  const handleToggleTalkback = () => {
+    voiceManager.toggleTalkback();
+  };
+
+  const handleStartListening = () => {
+    if (voiceState.isListening) {
+      voiceManager.stopListening();
+    } else {
+      voiceManager.startListening();
+    }
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%', minHeight: 'calc(100vh - 120px)' }}>
@@ -80,46 +99,53 @@ export default function Jarvis() {
 
         {/* Voice Controls & Live Status */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {/* Live Microphone Trigger */}
           <button
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              setShowVoiceOverlay(true);
-              voiceManager.toggleListening();
-            }}
+            className={`btn btn-sm ${voiceState.isListening ? 'btn-danger' : 'btn-primary'}`}
+            onClick={handleStartListening}
             style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}
+            title={voiceState.isListening ? 'Click to stop listening' : 'Start listening'}
           >
             <Mic size={14} />
-            <span>Voice Assistant</span>
+            <span>{voiceState.isListening ? 'Listening…' : 'Voice Input'}</span>
           </button>
 
+          {/* Dedicated Talkback Continuous Conversation Button */}
           <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setShowVoiceOverlay(true);
-              voiceManager.toggleHandsFree();
+            className={`btn btn-sm ${voiceState.talkbackEnabled ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={handleToggleTalkback}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700,
+              background: voiceState.talkbackEnabled ? '#10b981' : undefined,
+              borderColor: voiceState.talkbackEnabled ? '#10b981' : undefined
             }}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}
+            title={voiceState.talkbackEnabled ? 'Disable Talkback continuous loop' : 'Enable Talkback hands-free continuous loop'}
           >
             <Radio size={14} />
-            <span>Hands-Free</span>
+            <span>Talkback: {voiceState.talkbackEnabled ? 'ON' : 'OFF'}</span>
           </button>
 
+          {/* Barge-In / Stop Speaking Button */}
+          {voiceState.isSpeaking && (
+            <button
+              className="btn btn-danger btn-sm"
+              onClick={() => voiceManager.stopSpeaking()}
+              style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700 }}
+              title="Stop speaking"
+            >
+              <Square size={13} fill="currentColor" />
+              <span>Stop Speaking</span>
+            </button>
+          )}
+
+          {/* Voice Settings Gear */}
           <button
             className="btn btn-ghost btn-icon btn-sm"
             onClick={() => setShowVoiceSettings(true)}
-            title="Voice & Kokoro Settings"
+            title="JARVIS Voice & Kokoro Settings"
             style={{ color: 'var(--text-muted)' }}
           >
             <Settings size={15} />
-          </button>
-
-          <button
-            className="btn btn-ghost btn-icon btn-sm"
-            onClick={() => setShowVoiceDiagnostics(true)}
-            title="Voice Diagnostics Centre"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <Activity size={15} />
           </button>
 
           <AIStatus status={ai.status} />
@@ -179,37 +205,27 @@ export default function Jarvis() {
         })}
       </motion.div>
 
+      {/* Voice Activity Overlay (Visible when listening, transcribing, or speaking) */}
+      <JARVISVoiceOverlay
+        voiceState={voiceState}
+        onSend={(text) => {
+          voiceManager.stopListening();
+          ai.sendMessage(text);
+        }}
+        onCancel={() => voiceManager.stopListening()}
+        onStopSpeaking={() => voiceManager.stopSpeaking()}
+      />
+
       {/* Main Full-Height Conversational Workspace */}
       <div style={{ flex: 1, minHeight: 0 }}>
         <AIChat ai={ai} />
       </div>
 
-      {/* Voice Assistant Overlay */}
-      {showVoiceOverlay && (
-        <JARVISVoiceOverlay
-          voiceManager={voiceManager}
-          onClose={() => setShowVoiceOverlay(false)}
-          onOpenSettings={() => setShowVoiceSettings(true)}
-          onOpenDiagnostics={() => setShowVoiceDiagnostics(true)}
-        />
-      )}
-
       {/* Voice Settings Modal */}
-      {showVoiceSettings && (
-        <VoiceSettingsPanel
-          voiceManager={voiceManager}
-          onClose={() => setShowVoiceSettings(false)}
-        />
-      )}
-
-      {/* Voice Diagnostics Centre */}
-      {showVoiceDiagnostics && (
-        <VoiceDiagnosticsModal
-          voiceManager={voiceManager}
-          onClose={() => setShowVoiceDiagnostics(false)}
-        />
-      )}
+      <VoiceSettingsPanel
+        isOpen={showVoiceSettings}
+        onClose={() => setShowVoiceSettings(false)}
+      />
     </div>
   );
 }
-
