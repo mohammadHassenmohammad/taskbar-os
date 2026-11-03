@@ -70,17 +70,17 @@ export default function AIChat({ ai }) {
   useEffect(() => {
     const unsub = voiceManager.subscribe(snapshot => {
       setVoiceState(snapshot);
-      if (snapshot.isListening && snapshot.interimTranscript) {
-        setInputText(snapshot.interimTranscript);
-      } else if (snapshot.isProcessing) {
-        setInputText('');
+      if (snapshot.isListening) {
+        setInputText(snapshot.interimTranscript || '');
       }
     });
 
     voiceManager.onMessageReady = (transcript) => {
       if (transcript && transcript.trim() && sendMessageRef.current) {
-        sendMessageRef.current(transcript.trim());
+        const textToSend = transcript.trim();
         setInputText('');
+        voiceManager.clearTranscripts();
+        sendMessageRef.current(textToSend);
       }
     };
 
@@ -91,6 +91,13 @@ export default function AIChat({ ai }) {
       }
     };
   }, []);
+
+  // Ensure textbox is cleared immediately when sending starts
+  useEffect(() => {
+    if (loading || isStreaming) {
+      setInputText('');
+    }
+  }, [loading, isStreaming]);
 
   const isListening = voiceState.isListening;
   const isSpeaking = voiceState.isSpeaking;
@@ -114,15 +121,17 @@ export default function AIChat({ ai }) {
 
   const handleSubmit = (e) => {
     e?.preventDefault();
-    if (!inputText.trim() || loading || isStreaming) return;
-    sendMessage(inputText);
+    const textToSend = inputText.trim();
+    if (!textToSend || loading || isStreaming) return;
     setInputText('');
+    voiceManager.clearTranscripts();
+    sendMessage(textToSend);
   };
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSubmit();
+      handleSubmit(e);
     }
   };
 

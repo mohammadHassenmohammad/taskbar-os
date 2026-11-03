@@ -145,6 +145,8 @@ export class SpeechRecognitionService {
         this.stopDurationTimer();
         this.clearSilenceTimer();
         const fullTranscript = (this.finalTranscript || this.partialTranscript).trim();
+        this.finalTranscript = '';
+        this.partialTranscript = '';
 
         // If the user spoke, commit and finish
         if (fullTranscript) {
@@ -188,6 +190,8 @@ export class SpeechRecognitionService {
       const fullText = (this.finalTranscript || this.partialTranscript).trim();
       if (fullText && this.isListening) {
         this.isExplicitlyListening = false;
+        this.finalTranscript = '';
+        this.partialTranscript = '';
         this.stopListening();
         if (this.onFinalResult) this.onFinalResult(fullText);
       }

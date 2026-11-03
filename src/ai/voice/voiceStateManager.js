@@ -114,15 +114,17 @@ export class VoiceStateManager {
 
     speechRecognition.onFinalResult = (finalText) => {
       if (finalText && finalText.trim()) {
-        this.currentTranscript = finalText.trim();
+        const textToDispatch = finalText.trim();
+        this.currentTranscript = textToDispatch;
+        this.interimTranscript = '';
         this.transition(VOICE_STATES.TRANSCRIBING, {
-          currentTranscript: this.currentTranscript,
-          interimTranscript: this.currentTranscript
+          currentTranscript: textToDispatch,
+          interimTranscript: ''
         });
 
         // Trigger message dispatch to JARVIS
         if (this.onMessageReady) {
-          this.onMessageReady(this.currentTranscript);
+          this.onMessageReady(textToDispatch);
         }
       } else {
         this.transition(this.talkbackEnabled ? VOICE_STATES.RESTARTING_LISTENING : VOICE_STATES.IDLE);
@@ -221,7 +223,18 @@ export class VoiceStateManager {
   stopListening() {
     if (this.restartTimeout) clearTimeout(this.restartTimeout);
     speechRecognition.stopListening();
-    this.transition(VOICE_STATES.IDLE);
+    this.currentTranscript = '';
+    this.interimTranscript = '';
+    this.transition(VOICE_STATES.IDLE, { currentTranscript: '', interimTranscript: '' });
+  }
+
+  /**
+   * Clears any active transcripts in memory
+   */
+  clearTranscripts() {
+    this.currentTranscript = '';
+    this.interimTranscript = '';
+    this.notify();
   }
 
   /**
