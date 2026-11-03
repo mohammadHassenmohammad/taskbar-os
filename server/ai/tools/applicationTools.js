@@ -1,5 +1,8 @@
 import { resolveDateRange, buildHistoricalActivityReport } from './activityIntelligenceEngine.js';
 import { calendarService } from '../../calendar/calendarService.js';
+import { INITIAL_FOOD_DATABASE } from '../../../src/lib/foodDatabase.js';
+import { calculateEntryNutrients, calculateDaySummary, calculateRecipeNutrients } from '../../../src/lib/nutritionEngine.js';
+import { parseNaturalFoodDescription, matchFoodItem } from '../../../src/lib/dietNLPService.js';
 
 /**
  * TaskBar OS — Backend Application Tools Engine
@@ -242,8 +245,267 @@ export class ApplicationTools {
   }
 
   // ==========================================
-  // 4. DIET & NUTRITION TOOLS
   // ==========================================
+  // 4. DIET & NUTRITION TOOLS (Diet OS)
+  // ==========================================
+
+  getAllFoods() {
+    return [...(this.context.customFoods || []), ...INITIAL_FOOD_DATABASE];
+  }
+
+  // 1. search_food
+  search_food({ query = '', category = 'all' } = {}) {
+    const all = this.getAllFoods();
+    const q = (query || '').toLowerCase().trim();
+    let matches = all;
+
+    if (q) {
+      matches = matches.filter(f =>
+        f.name.toLowerCase().includes(q) ||
+        (f.category && f.category.toLowerCase().includes(q)) ||
+        (f.notes && f.notes.toLowerCase().includes(q))
+      );
+    }
+    if (category !== 'all') {
+      matches = matches.filter(f => (f.category || '').toLowerCase() === category.toLowerCase());
+    }
+
+    return {
+      count: matches.length,
+      foods: matches.slice(0, 20).map(f => ({
+        id: f.id,
+        name: f.name,
+        category: f.category,
+        servingSize: f.servingSize,
+        servingUnit: f.servingUnit,
+        calories: f.calories,
+        protein: f.protein,
+        carbs: f.carbs,
+        fat: f.fat,
+        fiber: f.fiber || 0,
+        rawOrCooked: f.rawOrCooked || 'cooked'
+      }))
+    };
+  }
+
+  // 2. get_food_details
+  get_food_details({ foodId = null, name = null } = {}) {
+    const all = this.getAllFoods();
+    const found = all.find(f => (foodId && f.id === foodId) || (name && f.name.toLowerCase() === name.toLowerCase()));
+    if (!found) {
+      return { found: false, message: `Food item "${foodId || name}" not found in database.` };
+    }
+    return { found: true, food: found };
+  }
+
+  // 3. calculate_food_nutrition
+  calculate_food_nutrition({ foodId = null, name = null, quantity = 100, unit = 'g' } = {}) {
+    const details = this.get_food_details({ foodId, name });
+    if (!details.found) {
+      return { success: false, error: details.message };
+    }
+    const nutrients = calculateEntryNutrients(details.food, Number(quantity) || 100, unit);
+    return {
+      success: true,
+      foodName: details.food.name,
+      quantity: Number(quantity),
+      unit,
+      nutrients
+    };
+  }
+
+  // 4. preview_meal
+  preview_meal({ text = '', items = [] } = {}) {
+    if (text) {
+      const parsed = parseNaturalFoodDescription(text, this.context.customFoods || []);
+      return {
+        success: parsed.isValid,
+        mealType: parsed.mealType,
+        items: parsed.items,
+        totals: parsed.totals,
+        clarifications: parsed.clarifications
+      };
+    }
+    return { success: false, message: 'Provide a meal description or items array.' };
+  }
+
+  // 5. log_food
+  log_food(payload = {}) {
+    return {
+      action: 'log_food',
+      payload: {
+        date: payload.date || this.today,
+        ...payload
+      }
+    };
+  }
+
+  // 6. log_meal
+  log_meal(payload = {}) {
+    return {
+      action: 'log_meal',
+      payload: {
+        date: payload.date || this.today,
+        ...payload
+      }
+    };
+  }
+
+  // 7. update_food_entry
+  update_food_entry(payload = {}) {
+    return {
+      action: 'update_food_entry',
+      payload: {
+        date: payload.date || this.today,
+        ...payload
+      }
+    };
+  }
+
+  // 8. delete_food_entry
+  delete_food_entry(payload = {}) {
+    return {
+      action: 'delete_food_entry',
+      payload: {
+        date: payload.date || this.today,
+        ...payload
+      }
+    };
+  }
+
+  // 9. get_today_food_entries
+  get_today_food_entries() {
+    return this.getFoodEntries({ date: this.today });
+  }
+
+  // 10. get_meal_details
+  get_meal_details({ mealType = 'Lunch', date = null } = {}) {
+    const targetDate = date || this.today;
+    const entries = (this.context.dietEntries || {})[targetDate] || [];
+    const matched = entries.filter(e => (e.meal || e.mealType || '').toLowerCase() === mealType.toLowerCase());
+
+    const summary = calculateDaySummary(matched);
+    return {
+      date: targetDate,
+      mealType,
+      itemCount: matched.length,
+      totals: summary,
+      items: matched.map(e => ({
+        id: e.id,
+        foodName: e.foodName || e.name,
+        quantity: e.quantity,
+        unit: e.unit,
+        calories: e.calculatedNutrients?.calories ?? e.calories ?? 0,
+        protein: e.calculatedNutrients?.protein ?? e.protein ?? 0,
+        carbs: e.calculatedNutrients?.carbs ?? e.carbs ?? 0,
+        fat: e.calculatedNutrients?.fat ?? e.fat ?? 0
+      }))
+    };
+  }
+
+  // 11. get_daily_nutrition
+  get_daily_nutrition({ date = null } = {}) {
+    return this.getVerifiedNutrition({ date });
+  }
+
+  // 12. get_weekly_nutrition
+  get_weekly_nutrition({ endDate = null } = {}) {
+    return this.get_nutrition_history({ days: 7, endDate });
+  }
+
+  // 13. get_monthly_nutrition
+  get_monthly_nutrition({ endDate = null } = {}) {
+    return this.get_nutrition_history({ days: 30, endDate });
+  }
+
+  // 14. get_nutrition_history
+  get_nutrition_history({ days = 7, endDate = null, startDate = null } = {}) {
+    const end = endDate ? new Date(endDate) : new Date(this.today);
+    const dietEntries = this.context.dietEntries || {};
+    const history = [];
+    let totalCalories = 0;
+    let totalProtein = 0;
+    let loggedDaysCount = 0;
+
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(end.getTime() - (i * 86400000)).toISOString().split('T')[0];
+      const entries = dietEntries[d] || [];
+      const daySummary = calculateDaySummary(entries);
+      if (entries.length > 0) {
+        totalCalories += daySummary.calories;
+        totalProtein += daySummary.protein;
+        loggedDaysCount++;
+      }
+      history.push({
+        date: d,
+        entryCount: entries.length,
+        hasData: entries.length > 0,
+        ...daySummary
+      });
+    }
+
+    const avgCalories = loggedDaysCount > 0 ? Math.round(totalCalories / loggedDaysCount) : 0;
+    const avgProtein = loggedDaysCount > 0 ? Math.round((totalProtein / loggedDaysCount) * 10) / 10 : 0;
+
+    return {
+      windowDays: days,
+      loggedDaysCount,
+      adherenceRatePct: Math.round((loggedDaysCount / days) * 100),
+      avgCalories,
+      avgProtein,
+      history
+    };
+  }
+
+  // 15. get_nutrition_summary
+  get_nutrition_summary({ date = null } = {}) {
+    return this.getVerifiedNutrition({ date });
+  }
+
+  // 16. create_custom_food
+  create_custom_food(foodData = {}) {
+    return {
+      action: 'create_custom_food',
+      payload: foodData
+    };
+  }
+
+  // 17. create_recipe
+  create_recipe(recipeData = {}) {
+    return {
+      action: 'create_recipe',
+      payload: recipeData
+    };
+  }
+
+  // 18. get_saved_recipes
+  get_saved_recipes() {
+    const recipes = this.context.recipes || [];
+    return {
+      count: recipes.length,
+      recipes: recipes.map(r => ({
+        id: r.id,
+        name: r.name,
+        servings: r.servings,
+        totals: r.totals,
+        perServing: r.perServing,
+        ingredientCount: (r.ingredients || []).length
+      }))
+    };
+  }
+
+  // 19. get_nutrition_goals
+  get_nutrition_goals() {
+    return this.getDietGoals();
+  }
+
+  // 20. update_nutrition_preferences
+  update_nutrition_preferences(preferences = {}) {
+    return {
+      action: 'update_nutrition_preferences',
+      payload: preferences
+    };
+  }
 
   getVerifiedNutrition({ date = null } = {}) {
     const targetDate = date || this.today;
@@ -253,20 +515,7 @@ export class ApplicationTools {
 
     const dietEntries = this.context.dietEntries || {};
     const entries = dietEntries[targetDate] || [];
-    let totalCalories = 0;
-    let totalProtein = 0;
-    let totalCarbs = 0;
-    let totalFat = 0;
-    let totalFiber = 0;
-
-    entries.forEach(e => {
-      totalCalories += (e.calculatedNutrients?.calories ?? e.calories ?? 0);
-      totalProtein += (e.calculatedNutrients?.protein ?? e.protein ?? 0);
-      totalCarbs += (e.calculatedNutrients?.carbs ?? e.carbs ?? 0);
-      totalFat += (e.calculatedNutrients?.fat ?? e.fat ?? 0);
-      totalFiber += (e.calculatedNutrients?.fiber ?? e.fiber ?? 0);
-    });
-
+    const summary = calculateDaySummary(entries);
     const goals = this.getDietGoals();
 
     return {
@@ -276,11 +525,12 @@ export class ApplicationTools {
       isLoggedToday: entries.length > 0,
       dataAvailabilityStatus: entries.length > 0 ? 'LOGGED_DATA_AVAILABLE' : 'NO_FOOD_LOGGED_TODAY',
       message: entries.length > 0 ? `Found ${entries.length} logged meal(s) on ${targetDate}.` : `0 meals/foods logged on ${targetDate}. Verified protein intake is 0g.`,
-      totalCalories: Math.round(totalCalories),
-      totalProtein: Math.round(totalProtein * 10) / 10,
-      totalCarbs: Math.round(totalCarbs * 10) / 10,
-      totalFat: Math.round(totalFat * 10) / 10,
-      totalFiber: Math.round(totalFiber * 10) / 10,
+      totalCalories: summary.calories,
+      totalProtein: summary.protein,
+      totalCarbs: summary.carbs,
+      totalFat: summary.fat,
+      totalFiber: summary.fiber,
+      totalSodium: summary.sodium,
       targetCalories: goals.targetCalories,
       targetProtein: goals.targetProtein,
       targetCarbs: goals.targetCarbs,
@@ -293,6 +543,8 @@ export class ApplicationTools {
         id: e.id,
         name: e.foodName || e.name || 'Food item',
         meal: e.meal || e.mealType || 'Meal',
+        quantity: e.quantity,
+        unit: e.unit,
         calories: Math.round(e.calculatedNutrients?.calories ?? e.calories ?? 0),
         protein: Math.round(((e.calculatedNutrients?.protein ?? e.protein ?? 0)) * 10) / 10,
         carbs: Math.round(((e.calculatedNutrients?.carbs ?? e.carbs ?? 0)) * 10) / 10,
@@ -316,32 +568,24 @@ export class ApplicationTools {
     const targetDate = date || this.today;
     const dietEntries = this.context.dietEntries || {};
     const entries = dietEntries[targetDate] || [];
-
-    let totalCalories = 0;
-    let totalProtein = 0;
-    let totalCarbs = 0;
-    let totalFat = 0;
-
-    entries.forEach(e => {
-      totalCalories += (e.calculatedNutrients?.calories || 0);
-      totalProtein += (e.calculatedNutrients?.protein || 0);
-      totalCarbs += (e.calculatedNutrients?.carbs || 0);
-      totalFat += (e.calculatedNutrients?.fat || 0);
-    });
+    const summary = calculateDaySummary(entries);
 
     return {
       date: targetDate,
       count: entries.length,
       totals: {
-        calories: Math.round(totalCalories),
-        protein: Math.round(totalProtein * 10) / 10,
-        carbs: Math.round(totalCarbs * 10) / 10,
-        fat: Math.round(totalFat * 10) / 10
+        calories: summary.calories,
+        protein: summary.protein,
+        carbs: summary.carbs,
+        fat: summary.fat,
+        fiber: summary.fiber
       },
       meals: entries.map(e => ({
         id: e.id,
         name: e.foodName || e.name || 'Food item',
         mealType: e.meal || e.mealType || 'meal',
+        quantity: e.quantity,
+        unit: e.unit,
         calories: Math.round(e.calculatedNutrients?.calories || 0),
         protein: Math.round((e.calculatedNutrients?.protein || 0) * 10) / 10
       }))
@@ -355,6 +599,7 @@ export class ApplicationTools {
       targetProtein: goals.targetProtein || goals.protein || 120,
       targetCarbs: goals.carbs || 250,
       targetFat: goals.fat || 65,
+      fiber: goals.fiber || 30,
       waterGoalMl: goals.waterGoalMl || 3000
     };
   }

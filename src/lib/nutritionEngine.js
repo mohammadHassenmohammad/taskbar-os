@@ -1,3 +1,6 @@
+import { parseNaturalFoodDescription, matchFoodItem } from './dietNLPService.js';
+export { parseNaturalFoodDescription, matchFoodItem };
+
 // Centralized Nutrition Engine & Mathematics Service
 // Handles mathematically precise quantity-based conversions, raw vs cooked scaling, recipe calculations, and data-driven insights.
 

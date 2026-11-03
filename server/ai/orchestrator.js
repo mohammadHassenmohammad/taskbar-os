@@ -66,11 +66,13 @@ export function classifyIntent(userText = '', recentHistory = []) {
     return INTENT_TYPES.GENERAL_KNOWLEDGE;
   }
 
-  // 6. Action Execution Commands (create, complete, delete, start focus, log water, notes)
+  // 6. Action Execution Commands (create, complete, delete, start focus, log water, notes, food logging)
   if (text.match(/\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save)\s+(task|habit|routine|note|notes|thought|food|meal|workout|focus|water|sleep|steps|session)\b/i) ||
       text.match(/\b(note\s+down|take\s+note|take\s+a\s+note|add\s+note|add\s+notes|write\s+note|save\s+note|quick\s+note)\b/i) ||
       text.match(/\b(drink|log)\s+\d+\s*(glasses|ml|liters|cups)?\s*(of\s+)?(water)?/i) ||
-      text.match(/\b(start|begin)\s+(\d+)\s*(min|minute|mins)?\s*(focus|pomodoro|timer)/i)) {
+      text.match(/\b(start|begin)\s+(\d+)\s*(min|minute|mins)?\s*(focus|pomodoro|timer)/i) ||
+      text.match(/\b(i ate|i had|i consumed|log meal|log food|add breakfast|add lunch|add dinner)\b/i) ||
+      (text.match(/\b(ate|had|consumed)\b/i) && text.match(/\b(idli|idlis|dosa|roti|rotis|chapati|chapatis|rice|dal|sambar|paneer|chicken|egg|eggs|banana|curd|milk|oats|poha|upma|biryani)\b/i))) {
     return INTENT_TYPES.ACTION_COMMAND;
   }
 
@@ -242,14 +244,31 @@ export function orchestrateConversation({ messages = [], context = {}, preferenc
       responseStyleGuidance = `The user searched for "${cleanSearchQuery}". Present the matching tasks, habits, workouts, or routines found in their records clearly.`;
       break;
 
-    case INTENT_TYPES.ACTION_COMMAND:
+    case INTENT_TYPES.ACTION_COMMAND: {
+      const isFoodLog = lastUserMsg.match(/\b(ate|had|consumed|food|meal|breakfast|lunch|dinner|snack|idli|dosa|rice|chapati|roti|dal|sambar|paneer|chicken|curd|banana|milk|oats|poha|upma|biryani)\b/i);
+      let mealPreview = null;
+      if (isFoodLog) {
+        mealPreview = tools.preview_meal({ text: lastUserMsg });
+      }
+
       retrievedData = {
         pendingTasks: tools.getPendingTasks({ date: tools.today }),
         habits: tools.getHabits(),
-        routines: tools.getRoutines()
+        routines: tools.getRoutines(),
+        ...(mealPreview?.success ? { parsedMeal: mealPreview } : {})
       };
-      responseStyleGuidance = `The user is issuing an action command to create, complete, update, delete, or log an item. Confirm what you are doing in an articulate, efficient manner and output the corresponding action proposal syntax (e.g. 'Create task: "..."', 'Complete task: "..."', 'Delete task: "..."', 'Start focus session: ... mins', 'Log water: ... glasses', 'Mark habit complete: "..."') so the application can execute it with 1-click or confirmation.`;
+
+      if (mealPreview?.success) {
+        responseStyleGuidance = `The user is logging a meal ("${lastUserMsg}").
+Identified ${mealPreview.items.length} items: ${mealPreview.items.map(i => `${i.quantity} ${i.unit} ${i.foodName} (${i.nutrients.calories} kcal, ${i.nutrients.protein}g protein)`).join(', ')}.
+Total: ${mealPreview.totals.calories} kcal, ${mealPreview.totals.protein}g protein under ${mealPreview.mealType}.
+${mealPreview.clarifications?.length > 0 ? `Notes: ${mealPreview.clarifications.map(c => c.message).join(' ')}` : ''}
+Acknowledge the foods and portions, state the exact totals, and output: \`Log meal: "${lastUserMsg}"\` on its own line.`;
+      } else {
+        responseStyleGuidance = `The user is issuing an action command to create, complete, update, delete, or log an item. Confirm what you are doing in an articulate, efficient manner and output the corresponding action proposal syntax (e.g. 'Create task: "..."', 'Complete task: "..."', 'Delete task: "..."', 'Start focus session: ... mins', 'Log water: ... glasses', 'Mark habit complete: "..."') so the application can execute it with 1-click or confirmation.`;
+      }
       break;
+    }
 
     case INTENT_TYPES.WELLNESS_QUERY:
       retrievedData = {

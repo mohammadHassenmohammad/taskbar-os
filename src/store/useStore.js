@@ -275,6 +275,15 @@ const defaultState = {
   savedMeals: [],
   recipes: [],
   favoriteFoods: [],
+  nutritionPreferences: {
+    dietaryPreference: 'non_vegetarian',
+    foodsEnjoyed: [],
+    foodsAvoided: [],
+    allergies: [],
+    measurementUnit: 'metric',
+    remindersEnabled: true,
+    aiSuggestionsEnabled: true
+  },
   dietGoals: {
     age: 25,
     gender: 'male',
@@ -1443,6 +1452,7 @@ export const useStore = create(
           savedMeals: state.savedMeals,
           recipes: state.recipes,
           dietGoals: state.dietGoals,
+        nutritionPreferences: state.nutritionPreferences,
           pomodoro: state.pomodoro,
           settings: state.settings,
           missionNotes: state.missionNotes,
@@ -2030,6 +2040,81 @@ export const useStore = create(
 
       deleteRecipe: (id) => set((s) => {
         if (s.recipes) s.recipes = s.recipes.filter(r => r.id !== id);
+      }),
+
+      logMeal: (mealType, items = [], date) => set((s) => {
+        const d = date || s.dietActiveDate || today();
+        if (!s.dietEntries[d]) s.dietEntries[d] = [];
+
+        items.forEach(item => {
+          const food = item.food || {
+            servingSize: item.servingSize || 100,
+            servingUnit: item.unit || 'g',
+            calories: item.calories || 0,
+            protein: item.protein || 0,
+            carbs: item.carbs || 0,
+            fat: item.fat || 0,
+            fiber: item.fiber || 0,
+            sugar: item.sugar || 0,
+            sodium: item.sodium || 0
+          };
+          const quantity = Number(item.quantity) || 1;
+          const unit = item.unit || food.servingUnit || 'g';
+          const calculatedNutrients = item.calculatedNutrients || item.nutrients || calculateEntryNutrients(food, quantity, unit);
+
+          s.dietEntries[d].push({
+            id: uuidv4(),
+            foodId: item.foodId || food.id || `food_${Date.now()}_${Math.random()}`,
+            foodName: item.foodName || food.name || 'Food item',
+            category: item.category || food.category || 'Other',
+            meal: mealType || item.meal || 'Lunch',
+            quantity,
+            unit,
+            rawOrCooked: item.rawOrCooked || food.rawOrCooked || 'cooked',
+            calculatedNutrients,
+            createdAt: new Date().toISOString()
+          });
+        });
+
+        toast.success(`Logged ${items.length} item(s) to ${mealType}`, { icon: '🍱' });
+      }),
+
+      duplicateMeal: (sourceDate, targetDate, mealType) => set((s) => {
+        const srcEntries = s.dietEntries[sourceDate] || [];
+        const matching = mealType ? srcEntries.filter(e => (e.meal || '').toLowerCase() === mealType.toLowerCase()) : srcEntries;
+        if (matching.length === 0) {
+          toast.error(`No ${mealType || ''} meals found on ${sourceDate}`);
+          return;
+        }
+
+        const tDate = targetDate || s.dietActiveDate || today();
+        if (!s.dietEntries[tDate]) s.dietEntries[tDate] = [];
+
+        matching.forEach(entry => {
+          s.dietEntries[tDate].push({
+            ...entry,
+            id: uuidv4(),
+            createdAt: new Date().toISOString()
+          });
+        });
+
+        toast.success(`Duplicated ${matching.length} items to ${tDate}`, { icon: '📋' });
+      }),
+
+      updateNutritionPreferences: (prefs) => set((s) => {
+        if (!s.nutritionPreferences) {
+          s.nutritionPreferences = {
+            dietaryPreference: 'non_vegetarian',
+            foodsEnjoyed: [],
+            foodsAvoided: [],
+            allergies: [],
+            measurementUnit: 'metric',
+            remindersEnabled: true,
+            aiSuggestionsEnabled: true
+          };
+        }
+        Object.assign(s.nutritionPreferences, prefs);
+        toast.success('Dietary preferences updated', { icon: '⚙️' });
       }),
 
       updateDietGoals: (goalsData) => set((s) => {
@@ -2688,6 +2773,7 @@ export const useStore = create(
           recipes: state.recipes,
           favoriteFoods: state.favoriteFoods,
           dietGoals: state.dietGoals,
+        nutritionPreferences: state.nutritionPreferences,
           walkingLogs: state.walkingLogs,
           habits: state.habits,
           habitLogs: state.habitLogs,
@@ -2858,6 +2944,7 @@ export const useStore = create(
         recipes: state.recipes,
         favoriteFoods: state.favoriteFoods,
         dietGoals: state.dietGoals,
+        nutritionPreferences: state.nutritionPreferences,
         walkingLogs: state.walkingLogs,
         pomodoro: state.pomodoro,
         projects: state.projects,

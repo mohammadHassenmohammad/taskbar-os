@@ -2,6 +2,7 @@ import { useStore, today } from '../../store/useStore.js';
 import { format, addDays, subDays, nextDay, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
 import { calendarClientService } from '../../services/calendarService.js';
+import { calculateEntryNutrients, parseNaturalFoodDescription, matchFoodItem, calculateRecipeNutrients } from '../../lib/nutritionEngine.js';
 
 /**
  * JARVIS Autonomous Action & Execution Engine
@@ -429,28 +430,106 @@ export class ActionExecutionService {
         }
 
         // ==========================================
-        // 6. DIET & NUTRITION OPERATIONS
+        // 6. DIET & NUTRITION OPERATIONS (Diet OS)
         // ==========================================
         case 'log_food': {
-          const name = payload.name || payload.foodName || 'Meal Entry';
-          const mealType = payload.mealType || 'lunch';
-          const calories = parseFloat(payload.calories || 350);
-          const protein = parseFloat(payload.protein || 25);
-          const carbs = parseFloat(payload.carbs || 30);
-          const fat = parseFloat(payload.fat || 10);
+          const rawName = payload.name || payload.foodName || 'Meal Entry';
+          const mealType = payload.mealType || payload.meal || 'Lunch';
+          const quantity = parseFloat(payload.quantity || payload.quantityGrams || 100);
+          const unit = payload.unit || 'g';
+
+          // Match in food database for real authoritative nutrients
+          const allFoods = [...(store.customFoods || [])];
+          const matched = matchFoodItem(rawName, allFoods);
+
+          let nutrients;
+          let foodName = rawName;
+          let foodCategory = 'General';
+          let rawOrCooked = payload.rawOrCooked || 'cooked';
+
+          if (matched) {
+            nutrients = calculateEntryNutrients(matched.food, quantity, unit);
+            foodName = matched.food.name;
+            foodCategory = matched.food.category || 'General';
+            rawOrCooked = matched.food.rawOrCooked || rawOrCooked;
+          } else if (payload.calculatedNutrients) {
+            nutrients = payload.calculatedNutrients;
+          } else {
+            nutrients = {
+              calories: Math.round(parseFloat(payload.calories || 200)),
+              protein: Math.round(parseFloat(payload.protein || 10) * 10) / 10,
+              carbs: Math.round(parseFloat(payload.carbs || 25) * 10) / 10,
+              fat: Math.round(parseFloat(payload.fat || 5) * 10) / 10,
+              fiber: Math.round(parseFloat(payload.fiber || 2) * 10) / 10,
+              sugar: 0,
+              sodium: 100
+            };
+          }
 
           store.addDietEntry({
-            name,
-            mealType,
-            quantityGrams: payload.quantityGrams || 200,
-            calculatedNutrients: { calories, protein, carbs, fat, fiber: 5 }
+            foodName,
+            category: foodCategory,
+            meal: mealType,
+            quantity,
+            unit,
+            rawOrCooked,
+            calculatedNutrients: nutrients
           }, targetDate);
 
-          toast.success(`Food logged: "${name}" (${calories} kcal)`, { icon: '🥗' });
-          return { success: true, message: `Logged ${name} (${calories} kcal, ${protein}g protein) under ${mealType}.` };
+          toast.success(`Food logged: "${foodName}" (${nutrients.calories} kcal)`, { icon: '🥗' });
+          return {
+            success: true,
+            action: actionType,
+            message: `Logged ${quantity} ${unit} of ${foodName} (${nutrients.calories} kcal, ${nutrients.protein}g protein) under ${mealType}.`
+          };
         }
 
-        case 'delete_food': {
+        case 'log_meal': {
+          const mealType = payload.mealType || payload.meal || 'Lunch';
+          const items = Array.isArray(payload.items) ? payload.items : [];
+
+          if (items.length === 0 && payload.description) {
+            const parsed = parseNaturalFoodDescription(payload.description, store.customFoods || []);
+            store.logMeal(parsed.mealType, parsed.items, targetDate);
+            return {
+              success: true,
+              action: actionType,
+              message: `Logged ${parsed.items.length} items to ${parsed.mealType} (${parsed.totals.calories} kcal, ${parsed.totals.protein}g protein).`
+            };
+          }
+
+          store.logMeal(mealType, items, targetDate);
+          return {
+            success: true,
+            action: actionType,
+            message: `Logged ${items.length} items to ${mealType} for ${targetDate}.`
+          };
+        }
+
+        case 'update_food_entry': {
+          const query = payload.id || payload.name || payload.foodName;
+          const dayEntries = store.dietEntries?.[targetDate] || [];
+          const entry = dayEntries.find(e =>
+            e.id === query ||
+            normStr(e.foodName || e.name).includes(normStr(query))
+          );
+          if (!entry) throw new Error(`Could not find food entry matching "${query}" on ${targetDate}.`);
+
+          const updates = {};
+          if (payload.quantity !== undefined) updates.quantity = parseFloat(payload.quantity);
+          if (payload.unit) updates.unit = payload.unit;
+          if (payload.meal || payload.mealType) updates.meal = payload.meal || payload.mealType;
+
+          store.updateDietEntry(entry.id, targetDate, updates);
+          return {
+            success: true,
+            action: actionType,
+            message: `Updated food entry "${entry.foodName || entry.name}".`
+          };
+        }
+
+        case 'delete_food':
+        case 'delete_food_entry': {
           const query = payload.name || payload.foodName || payload.id;
           const dayEntries = store.dietEntries?.[targetDate] || [];
           const entry = dayEntries.find(e => 
@@ -461,6 +540,59 @@ export class ActionExecutionService {
           store.deleteDietEntry(entry.id, targetDate);
           toast.success(`Removed food entry: "${entry.foodName || entry.name}"`);
           return { success: true, message: `Deleted food entry "${entry.foodName || entry.name}" for ${targetDate}.` };
+        }
+
+        case 'create_custom_food': {
+          store.addCustomFood({
+            name: payload.name || payload.foodName || 'Custom Food',
+            category: payload.category || 'Custom Foods',
+            servingSize: Number(payload.servingSize) || 100,
+            servingUnit: payload.servingUnit || 'g',
+            calories: Number(payload.calories) || 0,
+            protein: Number(payload.protein) || 0,
+            carbs: Number(payload.carbs) || 0,
+            fat: Number(payload.fat) || 0,
+            fiber: Number(payload.fiber) || 0,
+            sugar: Number(payload.sugar) || 0,
+            sodium: Number(payload.sodium) || 0,
+            rawOrCooked: payload.rawOrCooked || 'cooked'
+          });
+          return {
+            success: true,
+            action: actionType,
+            message: `Created custom food "${payload.name || payload.foodName}".`
+          };
+        }
+
+        case 'create_recipe': {
+          const ingredients = payload.ingredients || [];
+          const servings = Number(payload.servings) || 1;
+          const calculated = calculateRecipeNutrients(ingredients, servings);
+
+          store.saveRecipe({
+            name: payload.name || 'Custom Recipe',
+            servings,
+            ingredients,
+            totals: calculated.total,
+            perServing: calculated.perServing
+          });
+          return {
+            success: true,
+            action: actionType,
+            message: `Saved recipe "${payload.name}" (${servings} servings, ${calculated.perServing.calories} kcal/serving).`
+          };
+        }
+
+        case 'save_meal_template': {
+          store.saveMealTemplate({
+            name: payload.name || 'My Meal Template',
+            items: payload.items || []
+          });
+          return {
+            success: true,
+            action: actionType,
+            message: `Saved meal template "${payload.name}".`
+          };
         }
 
         // ==========================================

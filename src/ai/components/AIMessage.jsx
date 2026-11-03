@@ -196,6 +196,19 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
       };
     }
 
+    // 7B. Log meal proposal (Multi-item meal)
+    const mealMatch = text.match(/Log meal[:\s]+"([^"]+)"/i) ||
+                      text.match(/Preview meal[:\s]+"([^"]+)"/i) ||
+                      text.match(/(?:log|record)\s+meal[:\s]+"([^"]+)"/i);
+    if (mealMatch) {
+      return {
+        type: 'log_meal',
+        title: `Meal: ${mealMatch[1].trim()}`,
+        description: mealMatch[1].trim(),
+        risk: 'low'
+      };
+    }
+
     // 8. Delete food proposal (Consequential)
     const delFoodMatch = text.match(/(?:delete|remove)\s+food[:\s]+"([^"]+)"/i) ||
                          text.match(/Delete food[:\s]+([^\n.,]+)/i);
@@ -434,7 +447,10 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                     {actionProposal.type === 'start_focus' && `Start Focus Session: ${actionProposal.duration} mins`}
                     {actionProposal.type === 'log_water' && `Log Hydration: ${actionProposal.amount} glass${actionProposal.amount > 1 ? 'es' : ''}`}
                     {actionProposal.type === 'log_habit' && `Log Habit: "${actionProposal.title || actionProposal.name}"`}
-                    {!['create_note', 'delete_note', 'create_task', 'complete_task', 'delete_task', 'create_routine', 'delete_routine', 'create_habit', 'delete_habit', 'start_focus', 'log_water', 'log_habit'].includes(actionProposal.type) &&
+                    {actionProposal.type === 'log_food' && `Log Food: "${actionProposal.title || actionProposal.name}"`}
+                    {actionProposal.type === 'log_meal' && `Log Meal: "${actionProposal.description || actionProposal.title}"`}
+                    {actionProposal.type === 'delete_food' && `Delete Food: "${actionProposal.title || actionProposal.name}"`}
+                    {!['create_note', 'delete_note', 'create_task', 'complete_task', 'delete_task', 'create_routine', 'delete_routine', 'create_habit', 'delete_habit', 'start_focus', 'log_water', 'log_habit', 'log_food', 'log_meal', 'delete_food'].includes(actionProposal.type) &&
                       `${actionProposal.type.replace('_', ' ')}: "${actionProposal.title}"`}
                   </div>
                   {actionProposal.warning && (

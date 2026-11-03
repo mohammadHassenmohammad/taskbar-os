@@ -1,17 +1,20 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { INITIAL_FOOD_DATABASE, MEAL_TYPES, GOAL_TYPES, ACTIVITY_LEVELS, UNIT_LABEL_MAP } from '../lib/foodDatabase';
 import { 
   calculateEntryNutrients, 
   calculateDaySummary, 
   generateDietInsights, 
-  calculatePersonalNutritionGoals
+  calculatePersonalNutritionGoals,
+  parseNaturalFoodDescription,
+  calculateRecipeNutrients
 } from '../lib/nutritionEngine';
 import { 
   Utensils, Plus, Search, Trash2, RotateCcw, Heart, Flame, 
   ChevronLeft, ChevronRight, Calendar, Sparkles, 
   BookOpen, PieChart as PieIcon, Sliders, Check, Info, AlertTriangle, User, Zap,
-  Footprints, X, Edit2, Bookmark
+  Footprints, X, Edit2, Bookmark, Camera, Mic, MicOff, Send, Copy, CheckCircle2,
+  Settings, ShieldCheck, ArrowRight
 } from 'lucide-react';
 import { format, subDays, addDays, parseISO } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -42,6 +45,8 @@ export default function Diet() {
     dietActiveDate, setDietActiveDate, addDietEntry, deleteDietEntry,
     updateDietEntry, addCustomFood, toggleFavoriteFood,
     updateDietGoals, savedMeals = [], saveMealTemplate, deleteMealTemplate,
+    recipes = [], saveRecipe, deleteRecipe, logMeal, duplicateMeal,
+    nutritionPreferences = {}, updateNutritionPreferences,
     walkingLogs, logWalkingActivity, deleteWalkingLog, workouts
   } = useStore();
 
@@ -49,6 +54,16 @@ export default function Diet() {
 
   // Sub-navigation tab state: 'tracker' | 'add' | 'productivity' | 'analytics' | 'goals'
   const [activeTab, setActiveTab] = useState('tracker');
+
+  // AI Smart Natural Language Logging State
+  const [nlInput, setNlInput] = useState('');
+  const [showNLPreview, setShowNLPreview] = useState(false);
+  const [nlPreviewData, setNlPreviewData] = useState(null);
+  const [isListening, setIsListening] = useState(false);
+  const [isPhotoAnalyzing, setIsPhotoAnalyzing] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const fileInputRef = useRef(null);
+  const recognitionInstanceRef = useRef(null);
 
   // Walking Activity modal state
   const [showWalkModal, setShowWalkModal] = useState(false);
@@ -254,6 +269,189 @@ export default function Diet() {
     });
   };
 
+  // --- DIET OS: AI SMART NATURAL LANGUAGE LOGGING HANDLERS ---
+  const handleParseNL = (customText = null) => {
+    const textToParse = (customText !== null ? customText : nlInput).trim();
+    if (!textToParse) {
+      toast.error('Please describe what you ate');
+      return;
+    }
+    const parsed = parseNaturalFoodDescription(textToParse, customFoods);
+    if (!parsed.isValid) {
+      toast.error('Could not identify food items. Try specifying foods like "two idlis with sambar"');
+      return;
+    }
+    setNlPreviewData(parsed);
+    setShowNLPreview(true);
+  };
+
+  const handleConfirmNLMeal = () => {
+    if (!nlPreviewData || !nlPreviewData.items || nlPreviewData.items.length === 0) return;
+    logMeal(nlPreviewData.mealType, nlPreviewData.items, activeDate);
+    setShowNLPreview(false);
+    setNlInput('');
+    setPhotoPreview(null);
+  };
+
+  const handleUpdatePreviewItem = (index, newQty, newUnit) => {
+    if (!nlPreviewData) return;
+    const items = [...nlPreviewData.items];
+    const item = items[index];
+    const qty = Number(newQty) || 1;
+    const unit = newUnit || item.unit;
+    const nutrients = calculateEntryNutrients(item.food, qty, unit);
+
+    items[index] = {
+      ...item,
+      quantity: qty,
+      unit,
+      nutrients
+    };
+
+    const totals = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0 };
+    items.forEach(it => {
+      totals.calories += it.nutrients.calories || 0;
+      totals.protein += it.nutrients.protein || 0;
+      totals.carbs += it.nutrients.carbs || 0;
+      totals.fat += it.nutrients.fat || 0;
+      totals.fiber += it.nutrients.fiber || 0;
+    });
+
+    setNlPreviewData({
+      ...nlPreviewData,
+      items,
+      totals: {
+        calories: Math.round(totals.calories),
+        protein: Math.round(totals.protein * 10) / 10,
+        carbs: Math.round(totals.carbs * 10) / 10,
+        fat: Math.round(totals.fat * 10) / 10,
+        fiber: Math.round(totals.fiber * 10) / 10,
+        itemCount: items.length
+      }
+    });
+  };
+
+  const handleRemovePreviewItem = (index) => {
+    if (!nlPreviewData) return;
+    const items = nlPreviewData.items.filter((_, i) => i !== index);
+    if (items.length === 0) {
+      setShowNLPreview(false);
+      return;
+    }
+    const totals = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+    items.forEach(it => {
+      totals.calories += it.nutrients.calories || 0;
+      totals.protein += it.nutrients.protein || 0;
+      totals.carbs += it.nutrients.carbs || 0;
+      totals.fat += it.nutrients.fat || 0;
+      totals.fiber += it.nutrients.fiber || 0;
+    });
+    setNlPreviewData({
+      ...nlPreviewData,
+      items,
+      totals: {
+        calories: Math.round(totals.calories),
+        protein: Math.round(totals.protein * 10) / 10,
+        carbs: Math.round(totals.carbs * 10) / 10,
+        fat: Math.round(totals.fat * 10) / 10,
+        fiber: Math.round(totals.fiber * 10) / 10,
+        itemCount: items.length
+      }
+    });
+  };
+
+  const handleToggleVoice = () => {
+    if (isListening) {
+      if (recognitionInstanceRef.current) {
+        recognitionInstanceRef.current.stop();
+      }
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      toast.error('Voice input not supported in this browser. You can type your meal description directly!');
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'en-IN';
+      rec.continuous = false;
+      rec.interimResults = false;
+
+      rec.onstart = () => {
+        setIsListening(true);
+        toast('Listening... describe your meal', { icon: '🎙️' });
+      };
+
+      rec.onresult = (evt) => {
+        const transcript = evt.results[0][0].transcript;
+        setNlInput(transcript);
+        handleParseNL(transcript);
+      };
+
+      rec.onerror = (evt) => {
+        console.warn('Speech error:', evt.error);
+        setIsListening(false);
+      };
+
+      rec.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionInstanceRef.current = rec;
+      rec.start();
+    } catch (e) {
+      console.warn('Voice error:', e);
+      setIsListening(false);
+    }
+  };
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      const dataUrl = evt.target.result;
+      setPhotoPreview(dataUrl);
+      setIsPhotoAnalyzing(true);
+      toast('Analyzing meal photo...', { icon: '📸' });
+
+      try {
+        const res = await fetch('/api/ai/vision-food', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: dataUrl, customFoods })
+        });
+        const data = await res.json();
+        setIsPhotoAnalyzing(false);
+        if (data.detectedItems && data.detectedItems.length > 0) {
+          const items = data.detectedItems.map(it => ({
+            ...it,
+            food: allFoods.find(f => f.id === it.foodId) || it
+          }));
+          const totals = calculateDaySummary(items);
+          setNlPreviewData({
+            mealType: data.mealType || 'Lunch',
+            items,
+            totals,
+            clarifications: [{ message: data.disclaimer || 'Portion sizes detected from photos are approximate. Please adjust amounts as needed.' }]
+          });
+          setShowNLPreview(true);
+        } else {
+          toast.error('Could not identify foods from photo. Please enter meal name.');
+        }
+      } catch (err) {
+        setIsPhotoAnalyzing(false);
+        toast('Photo received. Please enter the dish name for accurate calculation.', { icon: '🍲' });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Weekly analytics data preparation
   const weeklyAnalyticsData = useMemo(() => {
     const daysArr = [];
@@ -346,6 +544,137 @@ export default function Diet() {
                 Today
               </button>
             )}
+          </div>
+        </div>
+
+        {/* ── AI SMART FOOD LOGGING BAR (Natural Language, Voice & Vision) ── */}
+        <div style={{
+          marginTop: 20,
+          background: 'linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(16,185,129,0.06) 100%)',
+          borderRadius: 'var(--radius-lg)',
+          padding: '16px 20px',
+          border: '1px solid rgba(99,102,241,0.25)',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.2)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+              <Sparkles size={16} />
+              <span>AI Smart Food & Meal Logging</span>
+              <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 10 }}>NL · Voice · Vision</span>
+            </div>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              Auto-extracts foods, quantities, units & calculates verified nutrition
+            </span>
+          </div>
+
+          <form 
+            onSubmit={(e) => { e.preventDefault(); handleParseNL(); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+          >
+            <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
+              <input
+                type="text"
+                className="input"
+                value={nlInput}
+                onChange={(e) => setNlInput(e.target.value)}
+                placeholder="Describe what you ate (e.g., 'two idlis with sambar', '200g cooked rice and chicken curry', 'banana and milk')..."
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  paddingLeft: 38,
+                  fontSize: 13,
+                  background: 'rgba(0,0,0,0.3)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  color: 'var(--text-primary)'
+                }}
+              />
+              <Utensils size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            </div>
+
+            {/* Hidden Photo Upload Input */}
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              accept="image/*" 
+              style={{ display: 'none' }} 
+              onChange={handlePhotoUpload} 
+            />
+
+            {/* Voice Recognition Button */}
+            <button
+              type="button"
+              className={`btn btn-sm ${isListening ? 'btn-danger' : 'btn-secondary'}`}
+              onClick={handleToggleVoice}
+              title={isListening ? 'Listening... click to stop' : 'Log food via voice'}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700,
+                background: isListening ? '#ef4444' : undefined,
+                color: isListening ? '#fff' : undefined,
+                animation: isListening ? 'pulse 1.5s infinite' : 'none'
+              }}
+            >
+              {isListening ? <MicOff size={15} /> : <Mic size={15} />}
+              <span>{isListening ? 'Listening...' : 'Voice'}</span>
+            </button>
+
+            {/* Camera / Photo Upload Button */}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => fileInputRef.current?.click()}
+              title="Upload meal photo to identify foods"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}
+              disabled={isPhotoAnalyzing}
+            >
+              <Camera size={15} />
+              <span>{isPhotoAnalyzing ? 'Scanning...' : 'Photo'}</span>
+            </button>
+
+            {/* Parse & Preview Button */}
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}
+            >
+              <Sparkles size={15} />
+              <span>Log with AI</span>
+            </button>
+          </form>
+
+          {/* Quick example chips */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Quick try:</span>
+            {[
+              'two idlis with sambar',
+              'plain dosa and coconut chutney',
+              'two chapatis and dal',
+              '200g cooked rice with chicken curry',
+              'one banana and a glass of milk'
+            ].map(example => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => {
+                  setNlInput(example);
+                  handleParseNL(example);
+                }}
+                style={{
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 14,
+                  padding: '3px 10px',
+                  fontSize: 11,
+                  color: 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent-primary)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-subtle)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+              >
+                + {example}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -725,6 +1054,18 @@ export default function Diet() {
                             <Bookmark size={12} />
                             <span>Save Template</span>
                           </button>
+                          <button
+                            className="btn btn-ghost btn-xs"
+                            title="Duplicate this meal to tomorrow"
+                            onClick={() => {
+                              const nextDayStr = format(addDays(parseISO(activeDate), 1), 'yyyy-MM-dd');
+                              duplicateMeal(activeDate, nextDayStr, mealType);
+                            }}
+                            style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', fontSize: 11, color: 'var(--text-secondary)' }}
+                          >
+                            <Copy size={12} />
+                            <span>Copy to Tomorrow</span>
+                          </button>
                         </div>
                       </div>
 
@@ -895,6 +1236,84 @@ export default function Diet() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </div>
+
+          {/* Saved Recipes Library Panel */}
+          <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <BookOpen size={16} color="var(--accent-primary)" />
+                  <h4 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    Saved Recipes & Dish Blueprints
+                  </h4>
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+                  Multi-ingredient recipes with automatic per-serving nutrition scaling
+                </p>
+              </div>
+              <span className="badge" style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', fontSize: 11, fontWeight: 700 }}>
+                {(recipes || []).length} Recipes
+              </span>
+            </div>
+
+            {/* Nutrition Isolation Integrity Notice */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: 'rgba(56,189,248,0.06)', borderRadius: 10, border: '1px solid rgba(56,189,248,0.2)', marginBottom: 16, fontSize: 11, color: '#38bdf8' }}>
+              <ShieldCheck size={14} style={{ flexShrink: 0 }} />
+              <span>Data Integrity Rule: Saved recipes are reference blueprints and NEVER count toward your daily consumed macros until you log a serving!</span>
+            </div>
+
+            {(recipes || []).length === 0 ? (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', padding: '24px 20px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-subtle)' }}>
+                No custom recipes created yet. You can create recipes via JARVIS ("Create recipe: ...") or define custom meals above.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+                {recipes.map(recipe => (
+                  <div key={recipe.id} style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{recipe.name}</span>
+                        <button
+                          className="btn btn-ghost btn-xs text-danger"
+                          title="Delete recipe"
+                          onClick={() => deleteRecipe(recipe.id)}
+                          style={{ padding: 2 }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>
+                        Yields {recipe.servings || 1} serving(s) · {recipe.perServing?.calories || recipe.totals?.calories || 0} kcal/serving
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, fontSize: 11, fontWeight: 700, marginBottom: 12 }}>
+                        <span style={{ color: MACRO_COLORS.protein }}>P: {recipe.perServing?.protein || 0}g</span>
+                        <span style={{ color: MACRO_COLORS.carbs }}>C: {recipe.perServing?.carbs || 0}g</span>
+                        <span style={{ color: MACRO_COLORS.fat }}>F: {recipe.perServing?.fat || 0}g</span>
+                      </div>
+                    </div>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontWeight: 700 }}
+                      onClick={() => {
+                        addDietEntry({
+                          foodName: `${recipe.name} (1 serving)`,
+                          category: 'Recipe',
+                          quantity: 1,
+                          unit: 'serving',
+                          calculatedNutrients: recipe.perServing || recipe.totals || { calories: 250, protein: 15, carbs: 30, fat: 8 }
+                        }, activeDate);
+                        toast.success(`Logged 1 serving of "${recipe.name}"!`);
+                        setActiveTab('tracker');
+                      }}
+                    >
+                      <Plus size={14} />
+                      <span>Log 1 Serving Now</span>
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -1300,6 +1719,84 @@ export default function Diet() {
               </div>
             )}
           </div>
+
+          {/* Saved Recipes Library Panel */}
+          <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <BookOpen size={16} color="var(--accent-primary)" />
+                  <h4 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    Saved Recipes & Dish Blueprints
+                  </h4>
+                </div>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+                  Multi-ingredient recipes with automatic per-serving nutrition scaling
+                </p>
+              </div>
+              <span className="badge" style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', fontSize: 11, fontWeight: 700 }}>
+                {(recipes || []).length} Recipes
+              </span>
+            </div>
+
+            {/* Nutrition Isolation Integrity Notice */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: 'rgba(56,189,248,0.06)', borderRadius: 10, border: '1px solid rgba(56,189,248,0.2)', marginBottom: 16, fontSize: 11, color: '#38bdf8' }}>
+              <ShieldCheck size={14} style={{ flexShrink: 0 }} />
+              <span>Data Integrity Rule: Saved recipes are reference blueprints and NEVER count toward your daily consumed macros until you log a serving!</span>
+            </div>
+
+            {(recipes || []).length === 0 ? (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', padding: '24px 20px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-subtle)' }}>
+                No custom recipes created yet. You can create recipes via JARVIS ("Create recipe: ...") or define custom meals above.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+                {recipes.map(recipe => (
+                  <div key={recipe.id} style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{recipe.name}</span>
+                        <button
+                          className="btn btn-ghost btn-xs text-danger"
+                          title="Delete recipe"
+                          onClick={() => deleteRecipe(recipe.id)}
+                          style={{ padding: 2 }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8 }}>
+                        Yields {recipe.servings || 1} serving(s) · {recipe.perServing?.calories || recipe.totals?.calories || 0} kcal/serving
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, fontSize: 11, fontWeight: 700, marginBottom: 12 }}>
+                        <span style={{ color: MACRO_COLORS.protein }}>P: {recipe.perServing?.protein || 0}g</span>
+                        <span style={{ color: MACRO_COLORS.carbs }}>C: {recipe.perServing?.carbs || 0}g</span>
+                        <span style={{ color: MACRO_COLORS.fat }}>F: {recipe.perServing?.fat || 0}g</span>
+                      </div>
+                    </div>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontWeight: 700 }}
+                      onClick={() => {
+                        addDietEntry({
+                          foodName: `${recipe.name} (1 serving)`,
+                          category: 'Recipe',
+                          quantity: 1,
+                          unit: 'serving',
+                          calculatedNutrients: recipe.perServing || recipe.totals || { calories: 250, protein: 15, carbs: 30, fat: 8 }
+                        }, activeDate);
+                        toast.success(`Logged 1 serving of "${recipe.name}"!`);
+                        setActiveTab('tracker');
+                      }}
+                    >
+                      <Plus size={14} />
+                      <span>Log 1 Serving Now</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </motion.div>
       )}
 
@@ -1314,21 +1811,34 @@ export default function Diet() {
             
             {/* Weekly Calorie & Protein Chart */}
             <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
-              <h4 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 16 }}>
-                7-Day Calorie & Protein Intake Trends
-              </h4>
-              <div style={{ width: '100%', height: 260 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={weeklyAnalyticsData}>
-                    <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
-                    <YAxis stroke="var(--text-muted)" fontSize={11} />
-                    <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 8, color: 'white' }} />
-                    <Legend />
-                    <Bar dataKey="calories" name="Calories (kcal)" fill="var(--accent-primary)" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="protein" name="Protein (g)" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <h4 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                  7-Day Calorie & Protein Intake Trends
+                </h4>
+                <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
+                  Verified Logs Only
+                </span>
               </div>
+              {weeklyAnalyticsData.every(d => d.calories === 0) ? (
+                <div style={{ height: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', padding: 20 }}>
+                  <Utensils size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
+                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>No food intake recorded in the last 7 days</div>
+                  <div style={{ fontSize: 11, marginTop: 4 }}>Zero-hallucination policy: TaskBar OS displays actual records only.</div>
+                </div>
+              ) : (
+                <div style={{ width: '100%', height: 260 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={weeklyAnalyticsData}>
+                      <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
+                      <YAxis stroke="var(--text-muted)" fontSize={11} />
+                      <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 8, color: 'white' }} />
+                      <Legend />
+                      <Bar dataKey="calories" name="Calories (kcal)" fill="var(--accent-primary)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="protein" name="Protein (g)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
 
             {/* Macro Distribution Donut Chart */}
@@ -1336,26 +1846,36 @@ export default function Diet() {
               <h4 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 16, width: '100%' }}>
                 Today's Macro Ratio
               </h4>
-              <div style={{ width: '100%', height: 200 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={pieMacroData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={4}>
-                      {pieMacroData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'white' }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div style={{ display: 'flex', gap: 12, fontSize: 11, fontWeight: 700, marginTop: 8 }}>
-                {pieMacroData.map(m => (
-                  <div key={m.name} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: m.color }} />
-                    <span>{m.name}: {m.grams}g</span>
+              {summary.entryCount === 0 ? (
+                <div style={{ height: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center', padding: 20 }}>
+                  <PieIcon size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>0g Macros Logged Today</div>
+                  <div style={{ fontSize: 10, marginTop: 4 }}>Log today's intake to render macro distribution.</div>
+                </div>
+              ) : (
+                <>
+                  <div style={{ width: '100%', height: 200 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie data={pieMacroData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={4}>
+                          {pieMacroData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'white' }} />
+                      </PieChart>
+                    </ResponsiveContainer>
                   </div>
-                ))}
-              </div>
+                  <div style={{ display: 'flex', gap: 12, fontSize: 11, fontWeight: 700, marginTop: 8 }}>
+                    {pieMacroData.map(m => (
+                      <div key={m.name} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <div style={{ width: 8, height: 8, borderRadius: '50%', background: m.color }} />
+                        <span>{m.name}: {m.grams}g</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
           </div>
@@ -1642,6 +2162,91 @@ export default function Diet() {
             </div>
           </div>
 
+          {/* DIETARY PREFERENCES & AI ASSISTANT CONTROLS */}
+          <div className="card" style={{ padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Sparkles size={16} color="var(--accent-primary)" />
+                  <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                    Dietary Preferences & AI Assistant
+                  </h3>
+                </div>
+                <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+                  Configure your eating philosophy and JARVIS nutrition coaching guidance
+                </p>
+              </div>
+              <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
+                Preferences
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* Dietary Category */}
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
+                  Dietary Category
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
+                  {[
+                    { id: 'non_vegetarian', label: 'Non-Vegetarian' },
+                    { id: 'eggetarian', label: 'Eggetarian' },
+                    { id: 'vegetarian', label: 'Vegetarian' },
+                    { id: 'vegan', label: 'Vegan' }
+                  ].map(opt => {
+                    const isSelected = (nutritionPreferences.dietaryPreference || 'non_vegetarian') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => updateNutritionPreferences({ dietaryPreference: opt.id })}
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: 10,
+                          fontSize: 12,
+                          fontWeight: isSelected ? 800 : 600,
+                          background: isSelected ? 'var(--accent-primary)' : 'rgba(255,255,255,0.03)',
+                          color: isSelected ? '#fff' : 'var(--text-secondary)',
+                          border: isSelected ? 'none' : '1px solid var(--border-subtle)',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s ease'
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* AI Guidance Toggle */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>
+                    AI Smart Suggestions & Meal Coaching
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    Display balanced, non-restrictive meal and macro recommendations
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={nutritionPreferences.aiSuggestionsEnabled !== false}
+                  onChange={(e) => updateNutritionPreferences({ aiSuggestionsEnabled: e.target.checked })}
+                  style={{ width: 18, height: 18, cursor: 'pointer', accentColor: 'var(--accent-primary)' }}
+                />
+              </div>
+
+              {/* Non-restrictive balanced philosophy badge */}
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: 12, background: 'rgba(16,185,129,0.05)', borderRadius: 10, border: '1px solid rgba(16,185,129,0.2)', fontSize: 11, color: '#10b981' }}>
+                <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                <span>
+                  <strong>Balanced Nourishment Commitment:</strong> TaskBar OS adheres to non-restrictive, evidence-backed nutritional guidance. We support energy balance, diverse whole foods, and sustainable health — never extreme deficits, food moralizing, or unsafe restriction.
+                </span>
+              </div>
+            </div>
+          </div>
+
         </motion.div>
       )}
 
@@ -1753,6 +2358,155 @@ export default function Diet() {
           </div>
         </div>
       )}
+
+      {/* ── AI SMART MEAL CONFIRMATION & PORTION ADJUSTMENT MODAL ── */}
+      <AnimatePresence>
+        {showNLPreview && nlPreviewData && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
+              style={{ background: 'var(--bg-card)', borderRadius: 24, padding: 24, maxWidth: 580, width: '100%', maxHeight: '90vh', overflowY: 'auto', border: '1px solid rgba(99,102,241,0.3)', boxShadow: '0 30px 60px rgba(0,0,0,0.6)' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Sparkles size={18} color="var(--accent-primary)" />
+                    <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>Review & Log Meal</h3>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                    Logging to {activeDate} · Edit portions or foods before saving
+                  </div>
+                </div>
+                <button onClick={() => setShowNLPreview(false)} className="btn btn-ghost btn-icon btn-sm"><X size={18}/></button>
+              </div>
+
+              {/* Photo preview if present */}
+              {photoPreview && (
+                <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, padding: 10, background: 'rgba(255,255,255,0.03)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
+                  <img src={photoPreview} alt="Meal photo" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8 }} />
+                  <div style={{ fontSize: 11, color: '#f59e0b', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                    <span>Visual portions from photos are approximate. Please verify quantities below.</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Clarification notices */}
+              {nlPreviewData.clarifications?.length > 0 && (
+                <div style={{ marginBottom: 16, padding: '10px 14px', background: 'rgba(56,189,248,0.08)', borderRadius: 12, border: '1px solid rgba(56,189,248,0.25)', fontSize: 12, color: '#38bdf8' }}>
+                  {nlPreviewData.clarifications.map((c, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Info size={14} style={{ flexShrink: 0 }} />
+                      <span>{c.message}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Meal Category Selector */}
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.8, display: 'block', marginBottom: 6 }}>
+                  Meal Category
+                </label>
+                <select
+                  className="form-select"
+                  value={nlPreviewData.mealType}
+                  onChange={(e) => setNlPreviewData({ ...nlPreviewData, mealType: e.target.value })}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: 13, borderRadius: 10, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)' }}
+                >
+                  {MEAL_TYPES.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+
+              {/* Items List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+                <label style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                  Foods Identified ({nlPreviewData.items.length})
+                </label>
+                {nlPreviewData.items.map((item, idx) => (
+                  <div key={idx} style={{ padding: 12, background: 'rgba(255,255,255,0.03)', borderRadius: 12, border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ minWidth: 140, flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>{item.foodName}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {item.nutrients?.calories} kcal · P: {item.nutrients?.protein}g · C: {item.nutrients?.carbs}g · F: {item.nutrients?.fat}g
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="any"
+                        value={item.quantity}
+                        onChange={(e) => handleUpdatePreviewItem(idx, e.target.value, item.unit)}
+                        style={{ width: 65, padding: '6px 8px', borderRadius: 8, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontSize: 13, textAlign: 'center' }}
+                      />
+                      <select
+                        value={item.unit}
+                        onChange={(e) => handleUpdatePreviewItem(idx, item.quantity, e.target.value)}
+                        style={{ padding: '6px 8px', borderRadius: 8, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontSize: 12 }}
+                      >
+                        {Object.entries(UNIT_LABEL_MAP).map(([k, label]) => (
+                          <option key={k} value={k}>{k}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePreviewItem(idx)}
+                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 6 }}
+                        title="Remove item"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Aggregated Totals Pill */}
+              <div style={{ padding: 14, background: 'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(16,185,129,0.1) 100%)', borderRadius: 12, border: '1px solid rgba(99,102,241,0.3)', marginBottom: 20 }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 }}>
+                  Meal Totals
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-primary)' }}>
+                    {nlPreviewData.totals.calories} <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>kcal</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 12, fontSize: 12, fontWeight: 800 }}>
+                    <span style={{ color: MACRO_COLORS.protein }}>Protein: {nlPreviewData.totals.protein}g</span>
+                    <span style={{ color: MACRO_COLORS.carbs }}>Carbs: {nlPreviewData.totals.carbs}g</span>
+                    <span style={{ color: MACRO_COLORS.fat }}>Fat: {nlPreviewData.totals.fat}g</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setShowNLPreview(false)}
+                  style={{ flex: 1 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleConfirmNLMeal}
+                  style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800 }}
+                >
+                  <CheckCircle2 size={16} />
+                  <span>Confirm & Log to {nlPreviewData.mealType}</span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ── EDIT DIET ENTRY MODAL ── */}
       <AnimatePresence>

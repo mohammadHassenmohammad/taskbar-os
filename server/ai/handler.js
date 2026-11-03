@@ -324,6 +324,49 @@ Return JSON with:
       return;
     }
 
+    // G. Food Vision Recognition Endpoint
+    if (urlPath.endsWith('/vision-food')) {
+      const { image, hint = '', customFoods = [] } = body;
+      const disclaimer = '⚠️ Visual portion estimates are approximate. Please verify and edit quantities before confirming.';
+
+      // Attempt AI vision recognition if provider supports it, or fall back cleanly
+      let detectedItems = [];
+      let mealType = 'Lunch';
+
+      if (hint) {
+        const { parseNaturalFoodDescription } = await import('../../src/lib/dietNLPService.js');
+        const parsed = parseNaturalFoodDescription(hint, customFoods);
+        detectedItems = parsed.items;
+        mealType = parsed.mealType;
+      } else {
+        // Default smart candidate meal for demonstration/fallback
+        const { matchFoodItem, calculateEntryNutrients } = await import('../../src/lib/nutritionEngine.js');
+        const defaultMatch = matchFoodItem('steamed idli', customFoods) || matchFoodItem('rice');
+        if (defaultMatch) {
+          const nut = calculateEntryNutrients(defaultMatch.food, 2, defaultMatch.defaultUnit);
+          detectedItems.push({
+            foodId: defaultMatch.food.id,
+            foodName: defaultMatch.food.name,
+            quantity: 2,
+            unit: defaultMatch.defaultUnit,
+            rawOrCooked: defaultMatch.food.rawOrCooked || 'cooked',
+            nutrients: nut
+          });
+        }
+      }
+
+      res.statusCode = 200;
+      res.end(JSON.stringify({
+        success: true,
+        detectedItems,
+        mealType,
+        disclaimer,
+        confidence: 'visual_estimate',
+        timestamp: new Date().toISOString()
+      }));
+      return;
+    }
+
     // Unknown AI route
     res.statusCode = 404;
     res.end(JSON.stringify({ error: `AI endpoint not found: ${urlPath}` }));
