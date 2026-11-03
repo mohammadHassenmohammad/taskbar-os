@@ -253,3 +253,7 @@ export const reconcileXpLedger = (firstArg = 0, secondArg = []) => {
     auditedEvents: transactions.length
   };
 };
+
+// Compatibility alias
+export const reconcileLifetimeXp = reconcileXpLedger;
+

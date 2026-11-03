@@ -177,13 +177,24 @@ ${sessions > 0 ? `Consistent resistance training stimulates neuroplasticity and 
     }
     // 9. Diet & Nutrition
     else if (lower.includes('diet') || lower.includes('food') || lower.includes('nutrition') || lower.includes('calories') || lower.includes('protein')) {
-      const diet = context.nutrition || {};
-      responseText = `### 🥗 Measured Nutrition Summary
+      const v = context.verifiedNutritionToday;
+      if (lower.includes('today') || lower.includes('protein') || lower.includes('eat') || lower.includes('ate') || lower.includes('consumed')) {
+        if (!v || v.entryCount === 0) {
+          const targetP = v?.targetProtein || context.nutrition?.targetProtein || 120;
+          responseText = `You haven't logged any meals or food today (${context.today || 'today'}). Your recorded protein intake is 0g (Daily target: ${targetP}g).`;
+        } else {
+          responseText = `You've logged ${v.entryCount} meal(s) today totaling ${v.totalCalories} kcal and ${v.totalProtein}g of protein (Daily target: ${v.targetProtein}g).`;
+        }
+      } else {
+        const diet = context.nutrition || {};
+        responseText = `### 🥗 Measured Nutrition Summary
+- **Today's Verified Intake:** ${v ? `${v.totalCalories} kcal · ${v.totalProtein}g Protein (${v.entryCount} meals)` : 'No entries logged'}
 - **Average Daily Calories:** ${diet.avgCalories || 0} kcal (Target: ${diet.targetCalories || 2000})
 - **Average Daily Protein:** ${diet.avgProtein || 0} g (Target: ${diet.targetProtein || 120} g)
 - **Tracked Days:** ${diet.loggedDays || 0} in window
 
-*Nutrition note: Aim for consistent hydration throughout deep work blocks to prevent midday cognitive fatigue.*`;
+*Nutrition note: Intake totals strictly reflect genuine meals logged by you.*`;
+      }
     }
     // 9B. Wellness, Hydration & Sleep
     else if (lower.includes('water') || lower.includes('hydrat') || lower.includes('sleep') || lower.includes('steps') || lower.includes('walking')) {

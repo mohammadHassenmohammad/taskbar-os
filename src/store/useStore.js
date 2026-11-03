@@ -32,7 +32,8 @@ import {
 import { 
   calculateLevelInfo, 
   processXpAward,
-  processXpReversal
+  processXpReversal,
+  reconcileLifetimeXp
 } from "../lib/xpService";
 import { 
   estimateStrengthWorkoutCalories
@@ -657,6 +658,16 @@ export const useStore = create(
         const taskToDelete = s.tasks[targetDate].find((t) => t.id === taskId);
         if (s.activeTimer?.id === taskId) s.activeTimer = null;
         s.tasks[targetDate] = s.tasks[targetDate].filter((t) => t.id !== taskId);
+
+        // If the task was completed, reverse its awarded XP to prevent orphaned rewards
+        if (taskToDelete?.completed) {
+          const sourceId = `task:${taskToDelete.id}`;
+          const rev = processXpReversal(s.gamification.xpTransactions || [], sourceId, 'Task Deleted');
+          if (rev.allowed && rev.transaction) {
+            s.gamification.xpTransactions.unshift(rev.transaction);
+            s.gamification.xp = Math.max(0, s.gamification.xp - rev.amount);
+          }
+        }
 
         // If this task was generated from a routine, blacklist this routine instance for this date so it will not regenerate
         if (taskToDelete?.isRoutine && taskToDelete?.routineId) {
@@ -1677,6 +1688,15 @@ export const useStore = create(
         }
       }),
 
+      reconcileXP: () => set((s) => {
+        if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+        const res = reconcileLifetimeXp(s.gamification.xp, s.gamification.xpTransactions);
+        s.gamification.xp = res.finalXp;
+        const lvlInfo = calculateLevelInfo(res.finalXp);
+        s.gamification.level = lvlInfo.level;
+        s.gamification.rank = lvlInfo.rank;
+      }),
+
       toggleSetComplete: (date, exId, setId) => set((s) => {
         if (setId === 'dummy' || setId === 'init') {
           const dow = new Date(date + 'T12:00:00').getDay();
@@ -1858,22 +1878,38 @@ export const useStore = create(
         const d = date || s.dietActiveDate || today();
         if (!s.dietEntries[d]) s.dietEntries[d] = [];
         
+        const food = entryData.food || {
+          id: entryData.foodId || uuidv4(),
+          name: entryData.foodName || entryData.name || 'Food item',
+          category: entryData.category || 'Other',
+          calories: entryData.calories || entryData.calculatedNutrients?.calories || 0,
+          protein: entryData.protein || entryData.calculatedNutrients?.protein || 0,
+          carbs: entryData.carbs || entryData.calculatedNutrients?.carbs || 0,
+          fat: entryData.fat || entryData.calculatedNutrients?.fat || 0,
+          fiber: entryData.fiber || entryData.calculatedNutrients?.fiber || 0,
+          servingSize: 100,
+          servingUnit: 'g'
+        };
+
+        const qty = Number(entryData.quantity || entryData.quantityGrams || 100);
+        const unit = entryData.unit || 'g';
+
         // Calculate nutrients at save time to preserve historical accuracy
-        const calculatedNutrients = calculateEntryNutrients(
-          entryData.food,
-          Number(entryData.quantity),
-          entryData.unit
+        const calculatedNutrients = entryData.calculatedNutrients || calculateEntryNutrients(
+          food,
+          qty,
+          unit
         );
 
         const newEntry = {
-          id: uuidv4(),
-          foodId: entryData.food.id,
-          foodName: entryData.food.name,
-          category: entryData.food.category || 'Other',
-          meal: entryData.meal || 'Lunch',
-          quantity: Number(entryData.quantity),
-          unit: entryData.unit || 'g',
-          rawOrCooked: entryData.food.rawOrCooked || 'cooked',
+          id: entryData.id || uuidv4(),
+          foodId: food.id || uuidv4(),
+          foodName: food.name || entryData.foodName || entryData.name || 'Food item',
+          category: food.category || entryData.category || 'Other',
+          meal: entryData.meal || entryData.mealType || 'Lunch',
+          quantity: qty,
+          unit: unit,
+          rawOrCooked: entryData.rawOrCooked || food.rawOrCooked || 'cooked',
           calculatedNutrients,
           createdAt: new Date().toISOString()
         };

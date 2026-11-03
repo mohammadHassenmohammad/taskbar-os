@@ -242,6 +242,62 @@ export class ApplicationTools {
   // 4. DIET & NUTRITION TOOLS
   // ==========================================
 
+  getVerifiedNutrition({ date = null } = {}) {
+    const targetDate = date || this.today;
+    if (targetDate === this.today && this.context.verifiedNutritionToday) {
+      return this.context.verifiedNutritionToday;
+    }
+
+    const dietEntries = this.context.dietEntries || {};
+    const entries = dietEntries[targetDate] || [];
+    let totalCalories = 0;
+    let totalProtein = 0;
+    let totalCarbs = 0;
+    let totalFat = 0;
+    let totalFiber = 0;
+
+    entries.forEach(e => {
+      totalCalories += (e.calculatedNutrients?.calories ?? e.calories ?? 0);
+      totalProtein += (e.calculatedNutrients?.protein ?? e.protein ?? 0);
+      totalCarbs += (e.calculatedNutrients?.carbs ?? e.carbs ?? 0);
+      totalFat += (e.calculatedNutrients?.fat ?? e.fat ?? 0);
+      totalFiber += (e.calculatedNutrients?.fiber ?? e.fiber ?? 0);
+    });
+
+    const goals = this.getDietGoals();
+
+    return {
+      localDate: targetDate,
+      timezone: this.context.timezone || 'Asia/Kolkata',
+      entryCount: entries.length,
+      isLoggedToday: entries.length > 0,
+      dataAvailabilityStatus: entries.length > 0 ? 'LOGGED_DATA_AVAILABLE' : 'NO_FOOD_LOGGED_TODAY',
+      message: entries.length > 0 ? `Found ${entries.length} logged meal(s) on ${targetDate}.` : `0 meals/foods logged on ${targetDate}. Verified protein intake is 0g.`,
+      totalCalories: Math.round(totalCalories),
+      totalProtein: Math.round(totalProtein * 10) / 10,
+      totalCarbs: Math.round(totalCarbs * 10) / 10,
+      totalFat: Math.round(totalFat * 10) / 10,
+      totalFiber: Math.round(totalFiber * 10) / 10,
+      targetCalories: goals.targetCalories,
+      targetProtein: goals.targetProtein,
+      targetCarbs: goals.targetCarbs,
+      targetFat: goals.targetFat,
+      entryIds: entries.map(e => e.id),
+      dataSource: 'user_logged_meals',
+      lastUpdated: entries.length > 0 ? (entries[entries.length - 1].createdAt || null) : null,
+      syncStatus: this.context.syncStatus || 'local_first',
+      meals: entries.map(e => ({
+        id: e.id,
+        name: e.foodName || e.name || 'Food item',
+        meal: e.meal || e.mealType || 'Meal',
+        calories: Math.round(e.calculatedNutrients?.calories ?? e.calories ?? 0),
+        protein: Math.round(((e.calculatedNutrients?.protein ?? e.protein ?? 0)) * 10) / 10,
+        carbs: Math.round(((e.calculatedNutrients?.carbs ?? e.carbs ?? 0)) * 10) / 10,
+        fat: Math.round(((e.calculatedNutrients?.fat ?? e.fat ?? 0)) * 10) / 10
+      }))
+    };
+  }
+
   getNutritionStatistics() {
     const nutrition = this.context.nutrition || {};
     return {
@@ -275,16 +331,16 @@ export class ApplicationTools {
       count: entries.length,
       totals: {
         calories: Math.round(totalCalories),
-        protein: Math.round(totalProtein),
-        carbs: Math.round(totalCarbs),
-        fat: Math.round(totalFat)
+        protein: Math.round(totalProtein * 10) / 10,
+        carbs: Math.round(totalCarbs * 10) / 10,
+        fat: Math.round(totalFat * 10) / 10
       },
       meals: entries.map(e => ({
         id: e.id,
-        name: e.name,
-        mealType: e.mealType || 'meal',
+        name: e.foodName || e.name || 'Food item',
+        mealType: e.meal || e.mealType || 'meal',
         calories: Math.round(e.calculatedNutrients?.calories || 0),
-        protein: Math.round(e.calculatedNutrients?.protein || 0)
+        protein: Math.round((e.calculatedNutrients?.protein || 0) * 10) / 10
       }))
     };
   }

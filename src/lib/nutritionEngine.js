@@ -79,14 +79,14 @@ export function calculateDaySummary(entries = []) {
   };
 
   entries.forEach((entry) => {
-    const n = entry.calculatedNutrients || {};
-    totals.calories += Number(n.calories || 0);
-    totals.protein += Number(n.protein || 0);
-    totals.carbs += Number(n.carbs || 0);
-    totals.fat += Number(n.fat || 0);
-    totals.fiber += Number(n.fiber || 0);
-    totals.sugar += Number(n.sugar || 0);
-    totals.sodium += Number(n.sodium || 0);
+    const n = entry.calculatedNutrients || entry || {};
+    totals.calories += Number(n.calories || entry.calories || 0);
+    totals.protein += Number(n.protein || entry.protein || 0);
+    totals.carbs += Number(n.carbs || entry.carbs || 0);
+    totals.fat += Number(n.fat || entry.fat || 0);
+    totals.fiber += Number(n.fiber || entry.fiber || 0);
+    totals.sugar += Number(n.sugar || entry.sugar || 0);
+    totals.sodium += Number(n.sodium || entry.sodium || 0);
   });
 
   // Round values
@@ -314,6 +314,58 @@ export function calculatePersonalNutritionGoals({
     fat: targetFat,
     fiber: targetFiber,
     waterGoalMl: targetWater
+  };
+}
+
+/**
+ * Authoritative nutrition verification service for TaskBar OS & JARVIS.
+ * Directly inspects logged consumption records for a given date.
+ * Excludes saved recipes, templates, or future unlogged meals.
+ * 
+ * @param {Object} state - Full or partial application state
+ * @param {string} [date] - Target local date (YYYY-MM-DD)
+ * @returns {Object} Structured authoritative verification report
+ */
+export function getAuthoritativeNutritionReport(state = {}, date = null) {
+  const targetDate = date || new Date().toISOString().split('T')[0];
+  const timezone = typeof Intl !== 'undefined' ? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata') : 'Asia/Kolkata';
+  const dietEntries = state.dietEntries || {};
+  const entries = dietEntries[targetDate] || [];
+  const goals = state.dietGoals || {};
+
+  const summary = calculateDaySummary(entries);
+
+  return {
+    localDate: targetDate,
+    timezone,
+    entryCount: entries.length,
+    isLoggedToday: entries.length > 0,
+    dataAvailabilityStatus: entries.length > 0 ? 'LOGGED_DATA_AVAILABLE' : 'NO_FOOD_LOGGED_TODAY',
+    totalCalories: summary.calories,
+    totalProtein: summary.protein,
+    totalCarbs: summary.carbs,
+    totalFat: summary.fat,
+    totalFiber: summary.fiber,
+    totalSodium: summary.sodium,
+    targetCalories: goals.targetCalories || goals.calories || 2000,
+    targetProtein: goals.targetProtein || goals.protein || 120,
+    targetCarbs: goals.targetCarbs || goals.carbs || 250,
+    targetFat: goals.targetFat || goals.fat || 65,
+    entryIds: entries.map(e => e.id),
+    dataSource: 'actual_user_food_logs',
+    lastUpdated: entries.length > 0 ? (entries[entries.length - 1].createdAt || null) : null,
+    syncStatus: state.isDataLoaded ? 'synced' : 'local_storage',
+    meals: entries.map(e => ({
+      id: e.id,
+      name: e.foodName || e.name || 'Food item',
+      meal: e.meal || e.mealType || 'Meal',
+      quantity: e.quantity,
+      unit: e.unit,
+      calories: Math.round(e.calculatedNutrients?.calories ?? e.calories ?? 0),
+      protein: Math.round(((e.calculatedNutrients?.protein ?? e.protein ?? 0)) * 10) / 10,
+      carbs: Math.round(((e.calculatedNutrients?.carbs ?? e.carbs ?? 0)) * 10) / 10,
+      fat: Math.round(((e.calculatedNutrients?.fat ?? e.fat ?? 0)) * 10) / 10
+    }))
   };
 }
 

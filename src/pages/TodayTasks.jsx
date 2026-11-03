@@ -7,6 +7,7 @@ import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, us
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import TaskCard from '../components/TaskCard';
 import TaskModal from '../components/TaskModal';
+import { calculateDaySummary } from '../lib/nutritionEngine';
 import toast from 'react-hot-toast';
 
 const formatTime = (seconds) => {
@@ -42,8 +43,9 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
   const totalEstimated = tasks.reduce((acc, t) => acc + (t.estimatedTime || 0), 0) * 60; // Convert to seconds
 
   const dayDiet = dietEntries[date] || [];
-  const dietCal = dayDiet.reduce((acc, e) => acc + (e.calculatedNutrients?.calories || 0), 0);
-  const dietProt = dayDiet.reduce((acc, e) => acc + (e.calculatedNutrients?.protein || 0), 0);
+  const dietSummary = calculateDaySummary(dayDiet);
+  const dietCal = dietSummary.calories;
+  const dietProt = dietSummary.protein;
   const dayWorkout = workouts[date];
 
   const catMap = tasks.reduce((acc, t) => {

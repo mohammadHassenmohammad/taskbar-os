@@ -295,14 +295,21 @@ export function orchestrateConversation({ messages = [], context = {}, preferenc
       responseStyleGuidance = `Summarize their workout sessions and total external volume moved. Offer recovery advice if training frequency is high.`;
       break;
 
-    case INTENT_TYPES.DIET_QUERY:
+    case INTENT_TYPES.DIET_QUERY: {
+      const verifiedNut = tools.getVerifiedNutrition({ date: tools.today });
       retrievedData = {
+        verifiedNutritionReport: verifiedNut,
         todayMeals: tools.getFoodEntries({ date: tools.today }),
         stats: tools.getNutritionStatistics(),
         goals: tools.getDietGoals()
       };
-      responseStyleGuidance = `Summarize daily caloric and protein averages against their targets.`;
+      if (verifiedNut.entryCount === 0) {
+        responseStyleGuidance = `MANDATORY NUTRITION TRUTHFULNESS: The user has logged EXACTLY 0 food entries today (${verifiedNut.localDate}). You MUST state clearly and directly: "You haven't logged any meals or food today, so your consumed protein is 0 grams (Daily target: ${verifiedNut.targetProtein}g)." You are STRICTLY FORBIDDEN from quoting averages, previous days, or fabricating any non-zero number. The recorded total today is strictly 0.`;
+      } else {
+        responseStyleGuidance = `State the EXACT verified intake recorded today: ${verifiedNut.totalCalories} kcal, ${verifiedNut.totalProtein}g protein across ${verifiedNut.entryCount} logged meal(s). Compare truthfully against their daily goal (${verifiedNut.targetProtein}g protein).`;
+      }
       break;
+    }
 
     case INTENT_TYPES.FOCUS_QUERY:
       retrievedData = {
@@ -357,7 +364,7 @@ CRITICAL DIRECTIVES:
 3. SUB-SECOND RAPID RESPONSE DIRECTIVE: Start your response with a direct answer in the very first sentence without hesitation or introductory filler phrases. For greetings, casual questions, and operational commands, reply in 1 to 2 direct, punchy sentences so streaming and voice playback start within 1 second. Never dump unsolicited statistics unless specifically requested.
 4. For technical, educational, or general knowledge questions (e.g. programming, science, history), explain thoroughly and accurately with clean markdown.
 5. For emotional conversations (tired, burnout, bad day), listen with deep empathy and patience before offering advice.
-6. When answering questions about the user's productivity, tasks, habits, workouts, or diet, use the provided RETRIEVED APPLICATION DATA below. Never invent fictional numbers.
+6. ABSOLUTE TRUTHFULNESS & ZERO INVENTED USER DATA: When answering questions about user activity, tasks, workouts, hydration, sleep, or nutrition, you MUST strictly use the RETRIEVED APPLICATION DATA below. If the retrieved records show 0 meals, 0g protein, 0 calories, 0 workouts, or no recorded events for a given date, you MUST report 0. You are strictly forbidden from estimating, fabricating numbers, or quoting averages as today's consumption. If no data exists, clearly report that no records have been logged. Never invent fictional numbers.
 7. Understand conversational references ("that", "it", "last week", "compare them", "what about yesterday") from the recent chat history.
 8. AUTONOMOUS ACTIONS & COMMANDS: You have full authority to propose and execute actions across TaskBar OS on the user's behalf. When the user gives an operational instruction or when recommending an action:
 - To create a task: include \`Create task: "<Task Title>"\` on its own line.

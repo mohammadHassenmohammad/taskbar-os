@@ -449,6 +449,19 @@ export class ActionExecutionService {
           return { success: true, message: `Logged ${name} (${calories} kcal, ${protein}g protein) under ${mealType}.` };
         }
 
+        case 'delete_food': {
+          const query = payload.name || payload.foodName || payload.id;
+          const dayEntries = store.dietEntries?.[targetDate] || [];
+          const entry = dayEntries.find(e => 
+            e.id === query || 
+            normStr(e.foodName || e.name).includes(normStr(query))
+          );
+          if (!entry) throw new Error(`Could not find food entry matching "${query}" on ${targetDate}.`);
+          store.deleteDietEntry(entry.id, targetDate);
+          toast.success(`Removed food entry: "${entry.foodName || entry.name}"`);
+          return { success: true, message: `Deleted food entry "${entry.foodName || entry.name}" for ${targetDate}.` };
+        }
+
         // ==========================================
         // 7. GYM & WORKOUT OPERATIONS
         // ==========================================

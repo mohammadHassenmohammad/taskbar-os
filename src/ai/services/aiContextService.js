@@ -1,4 +1,5 @@
 import { format, subDays, eachDayOfInterval } from 'date-fns';
+import { getAuthoritativeNutritionReport } from '../../lib/nutritionEngine.js';
 
 /**
  * AI Context Aggregation and Sanitization Service
@@ -296,6 +297,29 @@ export function prepareFullContext(state) {
 
   if (privacy.includeNutrition !== false) {
     context.nutrition = prepareNutritionContext(state, 7);
+    context.verifiedNutritionToday = getAuthoritativeNutritionReport(state, todayStr);
+    
+    // Pruned 7-day diet entries for historical queries
+    const prunedDiet = {};
+    const dateInterval = eachDayOfInterval({
+      start: subDays(new Date(), 7),
+      end: new Date()
+    });
+    dateInterval.forEach(d => {
+      const dStr = format(d, 'yyyy-MM-dd');
+      if (state.dietEntries?.[dStr] && state.dietEntries[dStr].length > 0) {
+        prunedDiet[dStr] = state.dietEntries[dStr].map(e => ({
+          id: e.id,
+          foodName: e.foodName || e.name || 'Food item',
+          meal: e.meal || e.mealType || 'Meal',
+          quantity: e.quantity,
+          unit: e.unit,
+          calculatedNutrients: e.calculatedNutrients
+        }));
+      }
+    });
+    context.dietEntries = prunedDiet;
+    context.dietGoals = state.dietGoals || {};
   }
 
   // Include routines if present

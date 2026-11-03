@@ -184,6 +184,31 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
       };
     }
 
+    // 7. Log food proposal
+    const foodMatch = text.match(/Log food[:\s]+"([^"]+)"/i) ||
+                      text.match(/(?:log|record)\s+food[:\s]+"([^"]+)"/i);
+    if (foodMatch) {
+      return {
+        type: 'log_food',
+        title: foodMatch[1].trim(),
+        name: foodMatch[1].trim(),
+        risk: 'low'
+      };
+    }
+
+    // 8. Delete food proposal (Consequential)
+    const delFoodMatch = text.match(/(?:delete|remove)\s+food[:\s]+"([^"]+)"/i) ||
+                         text.match(/Delete food[:\s]+([^\n.,]+)/i);
+    if (delFoodMatch) {
+      return {
+        type: 'delete_food',
+        title: delFoodMatch[1].trim(),
+        name: delFoodMatch[1].trim(),
+        risk: 'consequential',
+        warning: 'This will remove this food entry from today\'s logged nutrition records.'
+      };
+    }
+
     return null;
   };
 
