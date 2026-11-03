@@ -132,6 +132,13 @@ export function useAI() {
   const sendMessage = async (userText) => {
     if (!userText || !userText.trim() || loading || isStreaming) return;
     
+    // Prime the browser SpeechSynthesis engine synchronously within the user click gesture
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      try {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      } catch {}
+    }
+    
     const userMsg = {
       id: `msg_${Date.now()}`,
       role: 'user',
@@ -188,7 +195,8 @@ export function useAI() {
             }));
 
             // Dispatch spoken response if voice output or talkback active
-            const vSettings = store.voiceSettings || {};
+            const currentStore = useStore.getState();
+            const vSettings = currentStore.voiceSettings || {};
             const isVoiceActive = (vSettings.voiceOutputEnabled ?? vSettings.voiceEnabled ?? true);
             if (isVoiceActive || voiceManager.talkbackEnabled) {
               voiceManager.speakAssistantResponse(userText.trim(), contentToSave, vSettings);

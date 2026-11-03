@@ -145,9 +145,14 @@ export class EmotionDetectionService {
    * Maps an emotion delivery style to Kokoro audio parameters
    */
   static getSpeechParameters(deliveryStyle = DELIVERY_STYLES.NEUTRAL, baseOptions = {}) {
-    const baseSpeed = Number(baseOptions.speechSpeed || baseOptions.speed) || 1.0;
-    const baseVolume = Number(baseOptions.speechVolume ?? baseOptions.volume) ?? 1.0;
-    const basePitch = Number(baseOptions.speechPitch || baseOptions.pitch) || 1.0;
+    const rawSpeed = baseOptions.speechSpeed ?? baseOptions.speed;
+    const baseSpeed = typeof rawSpeed === 'number' && !isNaN(rawSpeed) ? rawSpeed : 1.2;
+
+    const rawVolume = baseOptions.speechVolume ?? baseOptions.volume;
+    const baseVolume = typeof rawVolume === 'number' && !isNaN(rawVolume) ? rawVolume : 1.0;
+
+    const rawPitch = baseOptions.speechPitch ?? baseOptions.pitch;
+    const basePitch = typeof rawPitch === 'number' && !isNaN(rawPitch) ? rawPitch : 1.0;
     const intensity = Math.max(0.5, Math.min(1.5, Number(baseOptions.emotionIntensity) || 1.0));
 
     // If auto-emotion is explicitly turned off by user, preserve static baseline parameters

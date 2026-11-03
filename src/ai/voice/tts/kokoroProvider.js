@@ -207,8 +207,11 @@ export class KokoroTTSProvider {
     }
 
     const voice = options.voice || this.selectedVoice;
-    const speed = Math.max(0.5, Math.min(2.0, Number(options.speed) || 1.0));
-    const volume = Math.max(0, Math.min(1.0, Number(options.volume) ?? 1.0));
+    const rawSpeed = options.speed;
+    const speed = typeof rawSpeed === 'number' && !isNaN(rawSpeed) ? Math.max(0.5, Math.min(2.0, rawSpeed)) : 1.2;
+
+    const rawVolume = options.volume;
+    const volume = typeof rawVolume === 'number' && !isNaN(rawVolume) ? Math.max(0, Math.min(1.0, rawVolume)) : 1.0;
 
     // Check if phrase is in memory cache
     const cacheKey = `${voice}_${speed.toFixed(2)}_${clean.slice(0, 80)}`;
@@ -284,16 +287,27 @@ export class KokoroTTSProvider {
         if (window.speechSynthesis.paused) {
           window.speechSynthesis.resume();
         }
-        window.speechSynthesis.cancel();
+
+        // Only cancel if speech is actively underway
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+        }
 
         const utterance = new SpeechSynthesisUtterance(text);
         // CRITICAL CHROMIUM BUGFIX: Pin to window to prevent V8 GC mid-speech
         window._activeJARVISUtterance = utterance;
 
-        const reqSpeed = Number(options.speed) || 1.2;
+        const rawSpeed = options.speed;
+        const reqSpeed = typeof rawSpeed === 'number' && !isNaN(rawSpeed) ? rawSpeed : 1.2;
         utterance.rate = Math.max(0.7, Math.min(2.0, reqSpeed));
-        utterance.pitch = Math.max(0.6, Math.min(1.6, Number(options.pitch) || 1.0));
-        utterance.volume = Math.max(0, Math.min(1.0, Number(options.volume) ?? 1.0));
+
+        const rawPitch = options.pitch;
+        const reqPitch = typeof rawPitch === 'number' && !isNaN(rawPitch) ? rawPitch : 1.0;
+        utterance.pitch = Math.max(0.6, Math.min(1.6, reqPitch));
+
+        const rawVol = options.volume;
+        const reqVol = typeof rawVol === 'number' && !isNaN(rawVol) ? rawVol : 1.0;
+        utterance.volume = Math.max(0, Math.min(1.0, reqVol));
 
         const targetVoiceId = options.voice || this.selectedVoice || 'bm_george';
         const isFemale = targetVoiceId.startsWith('af_') || targetVoiceId.startsWith('bf_');
@@ -360,15 +374,8 @@ export class KokoroTTSProvider {
         this.isPlaying = true;
         if (this.onPlaybackStart) this.onPlaybackStart();
 
-        setTimeout(() => {
-          try {
-            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-            window.speechSynthesis.speak(utterance);
-          } catch (e) {
-            console.warn('[KokoroTTSProvider] Speak call exception:', e);
-            finalize();
-          }
-        }, 20);
+        // Speak directly
+        window.speechSynthesis.speak(utterance);
       } catch (e) {
         console.warn('[KokoroTTSProvider] WebSpeech failed:', e);
         this.isPlaying = false;
