@@ -14,8 +14,9 @@ export class SpeechRecognitionService {
   constructor() {
     this.recognition = null;
     this.isListening = false;
+    this.isExplicitlyListening = false;
     this.language = 'en-US';
-    this.silenceThresholdMs = 1800; // Auto-finish when user pauses
+    this.silenceThresholdMs = 2200; // Auto-finish when user pauses
     this.silenceTimer = null;
     this.durationTimer = null;
     this.recordingDurationSec = 0;
@@ -74,7 +75,8 @@ export class SpeechRecognitionService {
 
     try {
       this.language = options.language || this.language || 'en-US';
-      this.silenceThresholdMs = options.silenceThresholdMs || this.silenceThresholdMs || 1800;
+      this.silenceThresholdMs = options.silenceThresholdMs || this.silenceThresholdMs || 2200;
+      this.isExplicitlyListening = true;
 
       this.recognition = new SpeechRec();
       this.recognition.continuous = true;
@@ -121,17 +123,20 @@ export class SpeechRecognitionService {
       };
 
       this.recognition.onerror = (event) => {
-        console.warn('[SpeechRecognitionService] Error event:', event.error);
         const errType = event.error;
 
         if (errType === 'not-allowed' || errType === 'permission-denied') {
           this.permissionState = 'denied';
+          this.isExplicitlyListening = false;
           if (this.onError) this.onError('Microphone access denied. Please click the camera/mic icon in your browser address bar to grant permission.', 'not-allowed');
         } else if (errType === 'no-speech') {
-          // Handled quietly; wait for speech
+          // Handled quietly; do not abort if user is still in listening mode
+        } else if (errType === 'aborted') {
+          // Explicit abort, quietly handled
         } else if (errType === 'network') {
           if (this.onError) this.onError('Speech network connection failed. Check your internet connection.', 'network');
         } else {
+          console.warn('[SpeechRecognitionService] Error event:', errType);
           if (this.onError) this.onError(`Microphone error: ${errType}`, errType);
         }
       };
@@ -141,14 +146,34 @@ export class SpeechRecognitionService {
         this.clearSilenceTimer();
         const fullTranscript = (this.finalTranscript || this.partialTranscript).trim();
 
+        // If the user spoke, commit and finish
+        if (fullTranscript) {
+          this.isListening = false;
+          this.isExplicitlyListening = false;
+          if (this.onFinalResult) this.onFinalResult(fullTranscript);
+          if (this.onEnd) this.onEnd(fullTranscript);
+          return;
+        }
+
+        // If no speech yet, but user still wants to listen, keep recognition alive
+        if (this.isExplicitlyListening) {
+          try {
+            this.recognition.start();
+            return;
+          } catch {
+            // Browser blocked auto-restart
+          }
+        }
+
         this.isListening = false;
-        if (this.onEnd) this.onEnd(fullTranscript);
+        if (this.onEnd) this.onEnd('');
       };
 
       this.recognition.start();
     } catch (err) {
       console.error('[SpeechRecognitionService] Start exception:', err);
       this.isListening = false;
+      this.isExplicitlyListening = false;
       this.stopDurationTimer();
       if (this.onError) this.onError(err.message, 'initialization-failed');
     }
@@ -162,7 +187,7 @@ export class SpeechRecognitionService {
     this.silenceTimer = setTimeout(() => {
       const fullText = (this.finalTranscript || this.partialTranscript).trim();
       if (fullText && this.isListening) {
-        // User finished speaking and paused; finish recording
+        this.isExplicitlyListening = false;
         this.stopListening();
         if (this.onFinalResult) this.onFinalResult(fullText);
       }
@@ -196,6 +221,7 @@ export class SpeechRecognitionService {
    * Gracefully commits current speech and stops listening
    */
   stopListening() {
+    this.isExplicitlyListening = false;
     this.clearSilenceTimer();
     this.stopDurationTimer();
     if (this.recognition && this.isListening) {
@@ -210,6 +236,7 @@ export class SpeechRecognitionService {
    * Immediately aborts speech capture without committing text
    */
   cancel() {
+    this.isExplicitlyListening = false;
     this.clearSilenceTimer();
     this.stopDurationTimer();
     this.partialTranscript = '';

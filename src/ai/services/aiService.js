@@ -15,6 +15,8 @@ import {
 class AIService {
   constructor() {
     this.baseUrl = '/api/ai';
+    this.getReport = this.getReport.bind(this);
+    this.getWeeklyReport = this.getWeeklyReport.bind(this);
   }
 
   async getStatus() {
@@ -294,3 +296,4 @@ class AIService {
 }
 
 export const aiService = new AIService();
+export default aiService;

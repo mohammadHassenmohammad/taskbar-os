@@ -62,6 +62,11 @@ export default function AIChat({ ai }) {
 
   const voiceActive = (voiceSettings?.voiceOutputEnabled ?? voiceSettings?.voiceEnabled ?? true);
 
+  const sendMessageRef = useRef(sendMessage);
+  useEffect(() => {
+    sendMessageRef.current = sendMessage;
+  }, [sendMessage]);
+
   useEffect(() => {
     const unsub = voiceManager.subscribe(snapshot => {
       setVoiceState(snapshot);
@@ -71,7 +76,20 @@ export default function AIChat({ ai }) {
         setInputText('');
       }
     });
-    return unsub;
+
+    voiceManager.onMessageReady = (transcript) => {
+      if (transcript && transcript.trim() && sendMessageRef.current) {
+        sendMessageRef.current(transcript.trim());
+        setInputText('');
+      }
+    };
+
+    return () => {
+      unsub();
+      if (voiceManager.onMessageReady) {
+        voiceManager.onMessageReady = null;
+      }
+    };
   }, []);
 
   const isListening = voiceState.isListening;
@@ -82,13 +100,7 @@ export default function AIChat({ ai }) {
       voiceManager.stopListening();
     } else {
       setInputText('');
-      voiceManager.startListening({
-        onFinalTranscript: (transcript) => {
-          if (transcript) {
-            setInputText(transcript);
-          }
-        }
-      });
+      voiceManager.startListening();
     }
   };
 

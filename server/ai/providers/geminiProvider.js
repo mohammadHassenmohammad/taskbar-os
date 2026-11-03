@@ -99,14 +99,17 @@ export class GeminiProvider extends BaseAIProvider {
 
   /**
    * Intelligently resolves the active model:
-   * 1. Checks if preferred model is present, non-retired, and supports generateContent.
-   * 2. If not, selects the best compatible non-retired model from the discovered models list.
-   * 3. Falls back safely through priority candidates.
+   * 1. Returns currently resolved model immediately for sub-second zero-latency execution.
+   * 2. Only performs discovery when explicitly forced or when self-healing from a 404/retirement.
    */
   async getResolvedModel(forceRefresh = false) {
+    const cleanPreferred = this._cleanModelName(this.lastResolvedModel || this.preferredModel);
+    if (!forceRefresh && cleanPreferred && !this.retiredModels.has(cleanPreferred)) {
+      return this._normalizeModelName(cleanPreferred);
+    }
+
     const models = await this.discoverModels(forceRefresh);
     const available = models.filter(m => !this.retiredModels.has(m.cleanName) && !this.retiredModels.has(m.name));
-    const cleanPreferred = this._cleanModelName(this.preferredModel);
 
     // If preferred model is not retired and available, use it
     if (!this.retiredModels.has(cleanPreferred) && available.length > 0) {
@@ -312,8 +315,8 @@ export class GeminiProvider extends BaseAIProvider {
           parts: [{ text: systemPrompt }]
         },
         generationConfig: {
-          temperature: options.temperature ?? 0.7,
-          maxOutputTokens: options.maxTokens ?? 2048,
+          temperature: options.temperature ?? 0.6,
+          maxOutputTokens: options.maxTokens ?? 500,
         }
       };
 

@@ -202,7 +202,7 @@ export class VoiceStateManager {
   /**
    * Activates microphone listening
    */
-  startListening() {
+  startListening(options = {}) {
     // Acoustic Feedback Guard: Never listen while JARVIS is speaking
     if (kokoroTTS.isPlaying) {
       kokoroTTS.stop();
@@ -212,7 +212,7 @@ export class VoiceStateManager {
     this.currentTranscript = '';
     this.interimTranscript = '';
     this.transition(VOICE_STATES.LISTENING);
-    speechRecognition.startListening();
+    speechRecognition.startListening(options);
   }
 
   /**

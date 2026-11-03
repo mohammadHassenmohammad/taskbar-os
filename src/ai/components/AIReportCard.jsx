@@ -16,7 +16,24 @@ export default function AIReportCard({ period = 'weekly' }) {
     setError(null);
     try {
       const fullContext = prepareFullContext(store);
-      const res = await aiService.getReport(period, fullContext, force);
+      let res;
+      if (typeof aiService?.getReport === 'function') {
+        res = await aiService.getReport(period, fullContext, force);
+      } else if (typeof aiService?.getWeeklyReport === 'function') {
+        res = await aiService.getWeeklyReport(fullContext);
+      } else {
+        const fetchRes = await fetch('/api/ai/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ period, data: fullContext })
+        });
+        if (!fetchRes.ok) {
+          const errData = await fetchRes.json().catch(() => ({}));
+          throw new Error(errData.error || `Report fetch failed (${fetchRes.status})`);
+        }
+        const json = await fetchRes.json();
+        res = json.report;
+      }
       setReport(res);
     } catch (err) {
       setError(err.message || 'Failed to load report');
