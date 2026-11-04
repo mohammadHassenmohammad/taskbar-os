@@ -334,16 +334,16 @@ export class IndicParlerTTSProvider {
       const sentenceCandidate = match[1];
       const wordCount = sentenceCandidate.trim().split(/\s+/).filter(Boolean).length;
 
-      // Only slice off if it forms a substantive natural speech unit (>= 5 words) or buffer is already long
-      if (wordCount >= 5 || this.streamingSentenceBuffer.length > 70) {
+      // Immediate sentence dispatch: slice off as soon as a complete sentence unit (>= 2 words) forms
+      if (wordCount >= 2 || this.streamingSentenceBuffer.length > 50) {
         this.streamingSentenceBuffer = match[2];
         const cleanedSentence = sanitizeTextForSpeech(sentenceCandidate);
-        if (cleanedSentence && cleanedSentence.length >= 3) {
+        if (cleanedSentence && cleanedSentence.length >= 2) {
           this._enqueueSentence(cleanedSentence);
         }
         match = this.streamingSentenceBuffer.match(sentenceBoundaryRegex);
       } else {
-        // Continue buffering so natural sentences flow continuously without micro-gaps
+        // Buffer very short incomplete fragments
         break;
       }
     }
@@ -520,6 +520,12 @@ export class IndicParlerTTSProvider {
     source.connect(ctx.destination);
     this.activeSource = source;
 
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch (_e) {}
+    }
+
     source.onended = () => {
       this.activeSource = null;
       this.isAudioSourceActive = false;
@@ -589,32 +595,56 @@ export class IndicParlerTTSProvider {
     }
 
     const arrayBuffer = await res.arrayBuffer();
-    return await ctx.decodeAudioData(arrayBuffer);
+    return new Promise((resolve, reject) => {
+      ctx.decodeAudioData(arrayBuffer, resolve, (err) => {
+        console.warn('[IndicParlerTTS] decodeAudioData fallback error:', err);
+        reject(err);
+      });
+    });
   }
 
   /**
    * One-Shot Speak (used for Sample Testing or static messages)
-   * Streams sentence-by-sentence through the low-latency pipeline
+   * Streams sentence-by-sentence through the low-latency pipeline and awaits completion
    */
   async speak(text, options = {}) {
     const raw = sanitizeTextForSpeech(text);
     if (!raw) return;
 
-    this.startStreamingSession({
-      userPrompt: options.userPrompt || raw,
-      initialText: raw,
-      language: options.language,
-      emotion: options.emotion,
-      voice: options.voice,
-      intensity: options.intensity
-    });
+    return new Promise((resolve) => {
+      this.startStreamingSession({
+        userPrompt: options.userPrompt || raw,
+        initialText: raw,
+        language: options.language,
+        emotion: options.emotion,
+        voice: options.voice,
+        intensity: options.intensity
+      });
 
-    // Split static text into natural sentences and stream into queue
-    const sentences = raw.match(/[^.!?;\n।]+[.!?;\n।]+/g) || [raw];
-    for (const s of sentences) {
-      this.feedTokenChunk(s + ' ');
-    }
-    this.finishTokenStream();
+      const prevOnPlaybackEnd = this.onPlaybackEnd;
+      const prevOnPlaybackInterrupted = this.onPlaybackInterrupted;
+
+      this.onPlaybackEnd = () => {
+        this.onPlaybackEnd = prevOnPlaybackEnd;
+        this.onPlaybackInterrupted = prevOnPlaybackInterrupted;
+        if (prevOnPlaybackEnd) prevOnPlaybackEnd();
+        resolve();
+      };
+
+      this.onPlaybackInterrupted = () => {
+        this.onPlaybackEnd = prevOnPlaybackEnd;
+        this.onPlaybackInterrupted = prevOnPlaybackInterrupted;
+        if (prevOnPlaybackInterrupted) prevOnPlaybackInterrupted();
+        resolve();
+      };
+
+      // Split static text into natural sentences and stream into queue
+      const sentences = raw.match(/[^.!?;\n।]+[.!?;\n।]+/g) || [raw];
+      for (const s of sentences) {
+        this.feedTokenChunk(s + ' ');
+      }
+      this.finishTokenStream();
+    });
   }
 
   /**

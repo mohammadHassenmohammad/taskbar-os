@@ -14,3 +14,4 @@ if exist "local_tts\venv\Scripts\python.exe" (
     echo [ERROR] Python environment not found! Run setup first.
     pause
 )
+

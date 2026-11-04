@@ -6,3 +6,4 @@ echo Probing Status at http://127.0.0.1:8000/status ...
 curl -s http://127.0.0.1:8000/status
 echo.
 pause
+
