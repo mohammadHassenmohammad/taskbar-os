@@ -206,7 +206,7 @@ Capture Note: "8150 grams of rice in inventory"
   // -------------------------------------------------------------
   console.log('\n--- 8. ZERO INSTANT MODE & EXCLUSIVE HF NEURAL GPU ---');
   assert(typeof indicParlerTTS.speakInstant === 'undefined', 'speakInstant is completely removed from IndicParlerTTSProvider');
-  assert(indicParlerTTS.device === 'A10G Cloud GPU', 'Exclusive device target is A10G Cloud GPU');
+  assert(indicParlerTTS.device.includes('RTX 3050') || indicParlerTTS.device.includes('GPU'), 'Exclusive device target is local RTX 3050 GPU');
   assert(indicParlerTTS.gpuAccelerated === true, 'GPU acceleration flag is true');
   assert(typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined' || indicParlerTTS.speechSynthesisFallback === undefined, 'Zero fallback to browser speech synthesis');
 

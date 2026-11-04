@@ -47,6 +47,10 @@ android/capacitor-cordova-android-plugins/build/
 venv/
 .venv*/
 server/tts/venv/
+local_tts/
+C:/JARVIS-TTS/
+models/
+cache/
 __pycache__/
 *.py[cod]
 .cache/

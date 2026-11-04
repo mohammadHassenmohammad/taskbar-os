@@ -171,7 +171,7 @@ export class IndicParlerTTSProvider {
     // Service diagnostics
     this.serviceOnline = true;
     this.modelLoaded = true;
-    this.device = 'A10G Cloud GPU';
+    this.device = 'NVIDIA GeForce RTX 3050 (4GB VRAM)';
     this.gpuAccelerated = true;
     this.lastError = null;
 
@@ -221,7 +221,7 @@ export class IndicParlerTTSProvider {
         const data = await res.json();
         this.serviceOnline = true;
         this.modelLoaded = Boolean(data.model_loaded);
-        this.device = data.device || 'A10G GPU';
+        this.device = data.device || 'NVIDIA GeForce RTX 3050 (4GB VRAM)';
         this.gpuAccelerated = true;
         this.lastError = data.load_error || null;
       } else {
