@@ -29,6 +29,12 @@ export class GeminiProvider extends BaseAIProvider {
     return Boolean(this.apiKey && this.apiKey.trim().length > 0);
   }
 
+  isAvailable() {
+    if (!this.isConfigured()) return false;
+    if (this.quotaExhaustedUntil && Date.now() < this.quotaExhaustedUntil) return false;
+    return true;
+  }
+
   /**
    * Helper to normalize model resource names
    * Ensures 'gemini-3.5-flash' -> 'models/gemini-3.5-flash'
@@ -190,8 +196,15 @@ export class GeminiProvider extends BaseAIProvider {
           const status = response.status;
           const msg = errorData.error?.message || response.statusText;
 
-          // Self-heal retired model (404) or quota (429)
-          if (status === 404 || status === 429) {
+          // Handle Quota Limit (429) immediately without stalling
+          if (status === 429) {
+            this.quotaExhaustedUntil = Date.now() + 60000;
+            this.lastConnectionError = `Gemini API Rate Limit / Quota Exceeded (Free Tier).`;
+            throw new Error('Gemini API Rate Limit / Quota Exceeded (Free Tier). Please wait a few seconds before retrying.');
+          }
+
+          // Self-heal retired model (404)
+          if (status === 404) {
             console.warn(`[GeminiProvider] Model ${resolvedModelName} status ${status}: ${msg}. Retrying with alternative...`);
             this.retiredModels.add(this._cleanModelName(resolvedModelName));
             this.retiredModels.add(this._normalizeModelName(resolvedModelName));
@@ -336,7 +349,13 @@ export class GeminiProvider extends BaseAIProvider {
           const errorData = await response.json().catch(() => ({}));
           const msg = errorData.error?.message || response.statusText;
           
-          if (response.status === 404 || response.status === 429 || response.status === 503) {
+          if (response.status === 429) {
+            this.quotaExhaustedUntil = Date.now() + 60000;
+            this.lastConnectionError = `Gemini API Quota Exceeded (429): ${msg}`;
+            throw new Error(`Gemini Stream Quota Exceeded (429): ${msg}`);
+          }
+
+          if (response.status === 404 || response.status === 503) {
             console.warn(`[GeminiProvider Stream] Model ${resolvedModelName} status ${response.status}: ${msg}. Retrying with fast backup...`);
             this.retiredModels.add(this._cleanModelName(resolvedModelName));
             this.retiredModels.add(this._normalizeModelName(resolvedModelName));

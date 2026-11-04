@@ -196,13 +196,13 @@ export function useAI() {
           
           // Stream token directly to sentence buffer for low-latency speech generation
           if (isVoiceActive) {
-            voiceManager.feedSpeechToken(chunk);
+            voiceManager.feedSpeechToken(chunk, vSettings);
           }
         },
         onDone: async (finalText) => {
           // Complete streaming speech session
           if (isVoiceActive) {
-            voiceManager.finishStreamingSpeech();
+            voiceManager.finishStreamingSpeech(vSettings);
           }
 
           const contentToSave = finalText || streamAccumulator;

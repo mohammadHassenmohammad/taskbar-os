@@ -61,14 +61,13 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
     talkbackEnabled: voiceSettings.talkbackEnabled ?? false,
     selectedVoice: voiceSettings.selectedVoice || 'cinematic_jarvis',
     language: voiceSettings.language || 'en',
-    speed: voiceSettings.speed ?? 1.0,
+    speed: voiceSettings.speed ?? 1.05,
     volume: voiceSettings.volume ?? 1.0,
     emotion: voiceSettings.emotion || 'cinematic',
-    autoEmotionEnabled: voiceSettings.autoEmotionEnabled ?? true,
+    autoEmotionEnabled: voiceSettings.autoEmotionEnabled ?? false,
     sarcasmIntensity: voiceSettings.sarcasmIntensity ?? 0.75,
     expressiveness: voiceSettings.expressiveness ?? 0.8,
-    ttsProvider: 'indic_parler',
-    voiceEngine: 'hf_neural'
+    voiceEngine: voiceSettings.voiceEngine || 'rapid'
   };
 
   // Poll status & bind real-time indicators when opened
@@ -171,12 +170,10 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
   };
 
   const handlePlaySample = async (emotionKey, sampleText) => {
-    if (playingSampleId) {
-      indicParlerTTS.stop(true);
-      if (playingSampleId === emotionKey) {
-        setPlayingSampleId(null);
-        return;
-      }
+    voiceManager.stopSpeaking();
+    if (playingSampleId === emotionKey) {
+      setPlayingSampleId(null);
+      return;
     }
 
     setPlayingSampleId(emotionKey);
@@ -185,18 +182,20 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
     const safetyTimer = setTimeout(() => {
       setPlayingSampleId(null);
       setIsSpeaking(false);
-    }, 25000);
+    }, 15000);
 
     try {
-      await indicParlerTTS.speak(sampleText, {
+      const engine = voiceManager.getActiveTTSEngine(currentSettings);
+      await engine.speak(sampleText, {
         emotion: emotionKey,
         language: currentSettings.language,
         intensity: currentSettings.sarcasmIntensity,
         voice: currentSettings.selectedVoice,
-        volume: currentSettings.volume
+        volume: currentSettings.volume,
+        speed: currentSettings.speed ?? 1.05
       });
     } catch (err) {
-      toast.error('Voice playback error: ' + (err.message || 'Check audio device'));
+      toast.error('Voice playback notice: ' + (err.message || 'Check audio device'));
     } finally {
       clearTimeout(safetyTimer);
       setPlayingSampleId(null);
@@ -275,6 +274,53 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
           </button>
         </div>
 
+        {/* Active Engine Selector */}
+        <div style={{
+          padding: 12, background: 'rgba(0,0,0,0.3)', borderRadius: 16,
+          border: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: 8
+        }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: '#9499b8', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            Active Voice Engine
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <button
+              onClick={() => handleUpdate({ voiceEngine: 'rapid' })}
+              style={{
+                padding: '10px 14px', borderRadius: 12, cursor: 'pointer', textAlign: 'left',
+                background: currentSettings.voiceEngine !== 'neural' ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.35) 0%, rgba(168, 85, 247, 0.25) 100%)' : 'rgba(255, 255, 255, 0.03)',
+                border: currentSettings.voiceEngine !== 'neural' ? '1px solid #6366f1' : '1px solid rgba(255, 255, 255, 0.08)',
+                color: '#ffffff', display: 'flex', flexDirection: 'column', gap: 3
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13, color: '#818cf8' }}>
+                <Zap size={14} color="#f59e0b" />
+                <span>⚡ Rapid JARVIS (Sub-20ms)</span>
+              </div>
+              <div style={{ fontSize: 11, color: '#9499b8' }}>
+                Instant millisecond response · Zero delay · Butter smooth
+              </div>
+            </button>
+
+            <button
+              onClick={() => handleUpdate({ voiceEngine: 'neural' })}
+              style={{
+                padding: '10px 14px', borderRadius: 12, cursor: 'pointer', textAlign: 'left',
+                background: currentSettings.voiceEngine === 'neural' ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(99, 102, 241, 0.2) 100%)' : 'rgba(255, 255, 255, 0.03)',
+                border: currentSettings.voiceEngine === 'neural' ? '1px solid #10b981' : '1px solid rgba(255, 255, 255, 0.08)',
+                color: '#ffffff', display: 'flex', flexDirection: 'column', gap: 3
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13, color: '#10b981' }}>
+                <Cpu size={14} color="#10b981" />
+                <span>🧠 Local Neural GPU</span>
+              </div>
+              <div style={{ fontSize: 11, color: '#9499b8' }}>
+                AI4Bharat Indic Parler-TTS on RTX 3050 (4GB)
+              </div>
+            </button>
+          </div>
+        </div>
+
         {/* Section 7: Dedicated Status Panel for Active Engine */}
         <div style={{
           padding: 16, background: 'rgba(255, 255, 255, 0.025)',
@@ -286,7 +332,7 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 10px #10b981' }} />
               <span style={{ fontSize: 13, fontWeight: 800, color: '#f1f3f9' }}>
-                Voice Engine: <span style={{ color: '#818cf8' }}>Local Neural — AI4Bharat Indic Parler-TTS (RTX 3050)</span>
+                Active Mode: <span style={{ color: '#818cf8' }}>{currentSettings.voiceEngine === 'neural' ? 'Local Neural — Indic Parler-TTS (RTX 3050)' : 'Rapid JARVIS — Millisecond Cinematic Synthesis'}</span>
               </span>
             </div>
 
@@ -311,7 +357,9 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
             {/* 1. Voice Engine */}
             <div style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.3)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#9499b8', textTransform: 'uppercase' }}>Engine</div>
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#f1f3f9', marginTop: 2 }}>Local Neural</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#f1f3f9', marginTop: 2 }}>
+                {currentSettings.voiceEngine === 'neural' ? 'Neural GPU' : 'Rapid Engine'}
+              </div>
             </div>
 
             {/* 2. GPU Status */}
@@ -325,9 +373,9 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
 
             {/* 3. VRAM Allocated */}
             <div style={{ padding: '8px 12px', background: 'rgba(0,0,0,0.3)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.06)' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#9499b8', textTransform: 'uppercase' }}>VRAM Usage</div>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#9499b8', textTransform: 'uppercase' }}>Latency</div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', marginTop: 2 }}>
-                {serviceStatus?.vram_allocated_mb ? `${Math.round(serviceStatus.vram_allocated_mb)} MB / 4 GB` : '1.8 GB / 4 GB'}
+                {currentSettings.voiceEngine === 'neural' ? 'GPU Batch' : '< 20 ms'}
               </div>
             </div>
 
@@ -518,61 +566,51 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Default / Override Speaking Style (25 Emotions) */}
+        {/* Speaking Personality & Emotion Presets */}
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <label style={{ fontSize: 11, fontWeight: 800, color: '#9499b8', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              EMOTION & SPEAKING STYLE (25 PRESETS)
-            </label>
-            <button
-              onClick={() => handleUpdate({ autoEmotionEnabled: !currentSettings.autoEmotionEnabled })}
-              style={{
-                background: currentSettings.autoEmotionEnabled ? 'rgba(99, 102, 241, 0.2)' : 'transparent',
-                color: currentSettings.autoEmotionEnabled ? '#818cf8' : '#5e6285',
-                border: '1px solid rgba(99, 102, 241, 0.3)', borderRadius: 8, padding: '3px 10px', fontSize: 11,
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 700
-              }}
-            >
-              <Sparkles size={12} />
-              <span>Auto-Detect Emotion: {currentSettings.autoEmotionEnabled ? 'ON' : 'FIXED'}</span>
-            </button>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8, maxHeight: 120, overflowY: 'auto', paddingRight: 4 }}>
-            {Object.entries(INDIC_PARLER_EMOTIONS).map(([key, style]) => {
-              const isSelected = currentSettings.emotion === key;
+          <label style={{ fontSize: 11, fontWeight: 800, color: '#9499b8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8, display: 'block' }}>
+            CORE JARVIS SPEAKING STYLE
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
+            {[
+              { id: 'cinematic', label: 'Cinematic' },
+              { id: 'sarcastic', label: 'Sarcastic' },
+              { id: 'calm', label: 'Calm' },
+              { id: 'serious', label: 'Serious' },
+              { id: 'empathetic', label: 'Empathetic' }
+            ].map(style => {
+              const isSelected = currentSettings.emotion === style.id;
               return (
                 <button
-                  key={key}
-                  onClick={() => handleUpdate({ emotion: key, autoEmotionEnabled: false })}
+                  key={style.id}
+                  onClick={() => handleUpdate({ emotion: style.id, autoEmotionEnabled: false })}
                   style={{
-                    padding: '8px 10px', borderRadius: 10,
+                    padding: '9px 10px', borderRadius: 10,
                     background: isSelected ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.3) 0%, rgba(99, 102, 241, 0.1) 100%)' : 'rgba(255, 255, 255, 0.03)',
                     border: isSelected ? '1px solid #6366f1' : '1px solid rgba(255, 255, 255, 0.06)',
                     color: isSelected ? '#ffffff' : '#9499b8',
                     fontSize: 12, fontWeight: isSelected ? 800 : 500, cursor: 'pointer',
-                    textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+                    textAlign: 'center'
                   }}
-                  title={style.description}
                 >
-                  {style.name}
+                  {style.label}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Emotion Intensity & Sarcasm Sliders */}
+        {/* Speed & Speech Volume */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, marginBottom: 6 }}>
-              <span style={{ color: '#9499b8', textTransform: 'uppercase' }}>Sarcasm & Wit Intensity</span>
-              <span style={{ color: '#818cf8' }}>{Math.round(currentSettings.sarcasmIntensity * 100)}%</span>
+              <span style={{ color: '#9499b8', textTransform: 'uppercase' }}>Speech Speed</span>
+              <span style={{ color: '#818cf8' }}>{currentSettings.speed.toFixed(2)}x</span>
             </div>
             <input
-              type="range" min="0.2" max="1.0" step="0.05"
-              value={currentSettings.sarcasmIntensity}
-              onChange={(e) => handleUpdate({ sarcasmIntensity: parseFloat(e.target.value) })}
+              type="range" min="0.8" max="1.4" step="0.05"
+              value={currentSettings.speed}
+              onChange={(e) => handleUpdate({ speed: parseFloat(e.target.value) })}
               style={{ width: '100%', accentColor: '#6366f1' }}
             />
           </div>

@@ -10,6 +10,7 @@
  */
 
 import { indicParlerTTS } from './tts/indicParlerProvider.js';
+import { rapidJarvisTTS } from './tts/rapidJarvisProvider.js';
 import { speechRecognition } from './stt/speechRecognitionService.js';
 import { EmotionDetectionService } from './emotionDetectionService.js';
 
@@ -190,6 +191,32 @@ export class VoiceStateManager {
       this.lastMetrics = metrics;
       this.notify();
     };
+
+    // Rapid JARVIS Handlers
+    rapidJarvisTTS.onPlaybackStart = () => {
+      this.transition(VOICE_STATES.SPEAKING);
+    };
+
+    rapidJarvisTTS.onPlaybackEnd = () => {
+      if (this.talkbackEnabled) {
+        this.scheduleRestartListening(400);
+      } else {
+        this.transition(VOICE_STATES.IDLE);
+      }
+    };
+
+    rapidJarvisTTS.onPlaybackInterrupted = () => {
+      if (this.isBargeInActive) {
+        this.startListening();
+      } else {
+        this.transition(VOICE_STATES.IDLE);
+      }
+    };
+
+    rapidJarvisTTS.onMetricUpdate = (metrics) => {
+      this.lastMetrics = metrics;
+      this.notify();
+    };
   }
 
   /**
@@ -247,6 +274,7 @@ export class VoiceStateManager {
    */
   bargeIn() {
     this.isBargeInActive = true;
+    rapidJarvisTTS.stop(true);
     indicParlerTTS.stop(true);
     if (this.state === VOICE_STATES.SPEAKING || this.state === VOICE_STATES.GENERATING_AUDIO) {
       this.startListening();
@@ -262,6 +290,7 @@ export class VoiceStateManager {
    */
   stopSpeaking() {
     if (this.restartTimeout) clearTimeout(this.restartTimeout);
+    rapidJarvisTTS.stop(true);
     indicParlerTTS.stop(true);
     this.transition(VOICE_STATES.IDLE);
   }
@@ -292,6 +321,14 @@ export class VoiceStateManager {
     return this.talkbackEnabled;
   }
 
+  getActiveTTSEngine(voiceConfig = {}) {
+    const engineMode = voiceConfig.voiceEngine || voiceConfig.ttsEngine || 'rapid';
+    if (engineMode === 'neural' || engineMode === 'indic_parler' || engineMode === 'hf_neural') {
+      return indicParlerTTS;
+    }
+    return rapidJarvisTTS;
+  }
+
   /**
    * Initializes real-time streaming speech generation for an incoming LLM token stream
    */
@@ -301,47 +338,40 @@ export class VoiceStateManager {
       return null;
     }
 
-    // Determine delivery style & language directly from prompt without extra AI overhead
+    const engine = this.getActiveTTSEngine(voiceConfig);
     const language = voiceConfig.language || 'en';
-    const deliveryBundle = EmotionDetectionService.getEmotionDelivery(
+
+    this.transition(VOICE_STATES.GENERATING_AUDIO);
+
+    return engine.startStreamingSession({
       userPrompt,
-      '',
-      {},
       language,
-      voiceConfig
-    );
-
-    this.lastDetectedDelivery = deliveryBundle;
-    this.transition(VOICE_STATES.GENERATING_AUDIO, { lastDetectedDelivery: deliveryBundle });
-
-    return indicParlerTTS.startStreamingSession({
-      userPrompt,
-      language: deliveryBundle.language,
-      emotion: deliveryBundle.emotion,
-      intensity: deliveryBundle.intensity,
       voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
-      volume: voiceConfig.volume ?? 1.0
+      volume: voiceConfig.volume ?? 1.0,
+      speed: voiceConfig.speed ?? 1.05
     });
   }
 
   /**
    * Forwards a streamed token chunk from LLM into the sentence buffer
    */
-  feedSpeechToken(tokenChunk) {
-    if (!indicParlerTTS.isStreamingSessionActive) return;
-    indicParlerTTS.feedTokenChunk(tokenChunk);
+  feedSpeechToken(tokenChunk, voiceConfig = {}) {
+    const engine = this.getActiveTTSEngine(voiceConfig);
+    if (!engine.isStreamingSessionActive) return;
+    engine.feedTokenChunk(tokenChunk);
   }
 
   /**
    * Completes the stream and flushes remaining speech
    */
-  finishStreamingSpeech() {
-    if (!indicParlerTTS.isStreamingSessionActive) return;
-    indicParlerTTS.finishTokenStream();
+  finishStreamingSpeech(voiceConfig = {}) {
+    const engine = this.getActiveTTSEngine(voiceConfig);
+    if (!engine.isStreamingSessionActive) return;
+    engine.finishTokenStream();
   }
 
   /**
-   * Dispatches assistant response to Indic Parler-TTS with intelligent emotion detection (Single engine: HF Neural GPU)
+   * Dispatches assistant response with millisecond rapid delivery or neural engine
    */
   async speakAssistantResponse(userPrompt, assistantResponse, voiceConfig = {}) {
     const isOutputActive = (voiceConfig.voiceOutputEnabled ?? voiceConfig.voiceEnabled ?? this.voiceOutputEnabled ?? true);
@@ -352,27 +382,17 @@ export class VoiceStateManager {
       return;
     }
 
-    // 1. Detect conversation delivery style & emotion bundle
+    const engine = this.getActiveTTSEngine(voiceConfig);
     const language = voiceConfig.language || 'en';
-    const deliveryBundle = EmotionDetectionService.getEmotionDelivery(
+
+    this.transition(VOICE_STATES.GENERATING_AUDIO);
+
+    await engine.speak(assistantResponse, {
       userPrompt,
-      assistantResponse,
-      {},
       language,
-      voiceConfig
-    );
-
-    this.lastDetectedDelivery = deliveryBundle;
-    this.transition(VOICE_STATES.GENERATING_AUDIO, { lastDetectedDelivery: deliveryBundle });
-
-    // 2. Synthesize & speak via AI4Bharat Indic Parler-TTS on HF Cloud GPU
-    await indicParlerTTS.speak(assistantResponse, {
-      userPrompt,
-      emotion: deliveryBundle.emotion,
-      language: deliveryBundle.language,
-      intensity: deliveryBundle.intensity,
       voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
-      volume: voiceConfig.volume ?? 1.0
+      volume: voiceConfig.volume ?? 1.0,
+      speed: voiceConfig.speed ?? 1.05
     });
   }
 

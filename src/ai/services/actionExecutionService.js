@@ -916,12 +916,18 @@ export class ActionExecutionService {
     if (!trimmed) return null;
 
     // 1. Direct Meal / Food Logging Command
-    const isFoodLog = (
+    const isQuestionOrInquiry = (
+      trimmed.includes('?') ||
+      trimmed.match(/^(?:what|did|have|how|show|tell|list|review|is|are|can)\b/i) ||
+      trimmed.match(/\b(?:what did i|what have i|what was|what were|what is|how much|how many)\b/i)
+    );
+
+    const isFoodLog = !isQuestionOrInquiry && (
       trimmed.match(/\b(log\s+it|log\s+this|track\s+it|record\s+it)\b/i) ||
       trimmed.match(/\b(i have it|i have had|i have eaten|i ate|i had|i consumed)\b/i) ||
       trimmed.match(/^(?:log|record|add)\s+(?:meal|food|diet|lunch|dinner|breakfast|snack)[:\s]*/i) ||
       trimmed.match(/^(?:log|record|add)\s+\d+\s*(?:g|grams?|kg|bowl|bowls?|piece|pieces?|plate|plates?|serving|servings?|glass|cups?)\b/i)
-    ) && !trimmed.match(/\b(what did i|what have i|what's in my|how many calories|list everything|show my meals|review my)\b/i);
+    );
 
     if (isFoodLog) {
       const parsed = parseNaturalFoodDescription(trimmed, store.customFoods || []);

@@ -457,8 +457,8 @@ const defaultState = {
     expressiveness: 0.8,
     autoInterruption: true,
     silenceThresholdMs: 1800,
-    ttsProvider: 'indic_parler',
-    voiceEngine: 'hf_neural' // Single exclusive engine: HF Neural (AI4Bharat Indic Parler-TTS)
+    ttsProvider: 'rapid_jarvis',
+    voiceEngine: 'rapid' // Ultra-fast sub-20ms rapid response JARVIS by default (can be toggled to 'neural')
   },
 
   // 9. Calendar Integrations & Permissions

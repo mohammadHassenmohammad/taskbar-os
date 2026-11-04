@@ -67,8 +67,13 @@ export async function handleAIRequest(req, res, urlPath, body = {}) {
 
   // 4. Resolve Active Provider
   const requestedProvider = body.provider || null;
-  const provider = getProvider(requestedProvider);
+  let provider = getProvider(requestedProvider);
   const localFallback = new LocalDeterministicProvider();
+
+  // If cloud provider is temporarily rate limited or unconfigured, dispatch immediately to local companion
+  if (provider.isAvailable && !provider.isAvailable()) {
+    provider = localFallback;
+  }
 
   try {
     // A. Real-time Streaming Chat Endpoint (Server-Sent Events)
