@@ -47,6 +47,11 @@ import {
 import { 
   detectPersonalRecords
 } from "../lib/workoutProgressService";
+import {
+  DEFAULT_DIARY_CATEGORIES,
+  DEFAULT_REFLECTION_PROMPTS,
+  calculateTextMetrics
+} from "../lib/diaryService";
 import { 
   checkAndUnlockAchievements
 } from "../lib/achievementService";
@@ -435,21 +440,25 @@ const defaultState = {
   // 7. Backup & Restore History
   backupHistory: [],
 
-  // 8. Voice & Audio Settings
+  // 8. Voice & Audio Settings (AI4Bharat Indic Parler-TTS)
   voiceSettings: {
     voiceInputEnabled: true,
     voiceOutputEnabled: true,
     talkbackEnabled: false,
-    selectedVoice: 'bm_george',
-    language: 'en-US',
-    speed: 1.2,
+    selectedVoice: 'cinematic_jarvis',
+    language: 'en',
+    speed: 1.0,
     volume: 1.0,
     pitch: 1.0,
+    emotion: 'cinematic',
     autoEmotionEnabled: true,
     emotionIntensity: 1.0,
+    sarcasmIntensity: 0.7,
+    expressiveness: 0.8,
     autoInterruption: true,
     silenceThresholdMs: 1800,
-    ttsProvider: 'kokoro'
+    ttsProvider: 'indic_parler',
+    voiceEngine: 'hf_neural' // Single exclusive engine: HF Neural (AI4Bharat Indic Parler-TTS)
   },
 
   // 9. Calendar Integrations & Permissions
@@ -469,6 +478,12 @@ const defaultState = {
     notifications: true
   },
   toolExecutionHistory: [],
+
+  // 10. Diary OS (Personal Journal, Reflections & Memory)
+  diaryEntries: [],
+  diaryCategories: DEFAULT_DIARY_CATEGORIES,
+  diaryDraft: null,
+  diaryReflectionPrompts: DEFAULT_REFLECTION_PROMPTS,
 };
 
 export const useStore = create(
@@ -2716,6 +2731,148 @@ export const useStore = create(
         get().setVoiceSettings(updates);
       },
 
+      // --- 10. DIARY OS ACTIONS ---
+      addDiaryEntry: (entryData) => {
+        let createdEntry = null;
+        set((s) => {
+          const textMetrics = calculateTextMetrics(entryData.content || '');
+          const newEntry = {
+            id: entryData.id || `diary_${uuidv4()}`,
+            userId: s.user?.uid || 'local_user',
+            title: (entryData.title || '').trim() || 'Untitled Diary Entry',
+            content: entryData.content || '',
+            date: entryData.date || format(new Date(), 'yyyy-MM-dd'),
+            time: entryData.time || format(new Date(), 'HH:mm'),
+            createdAt: entryData.createdAt || new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            categoryId: entryData.categoryId || 'daily_journal',
+            category: entryData.category || s.diaryCategories.find(c => c.id === entryData.categoryId)?.name || 'Daily Journal',
+            tags: Array.isArray(entryData.tags) ? entryData.tags.map(t => t.trim().toLowerCase()).filter(Boolean) : [],
+            mood: entryData.mood || null,
+            favorite: Boolean(entryData.favorite),
+            pinned: Boolean(entryData.pinned),
+            isDraft: Boolean(entryData.isDraft),
+            privateNotes: entryData.privateNotes || '',
+            reflectionAnswers: entryData.reflectionAnswers || {},
+            linkedRecords: entryData.linkedRecords || {},
+            wordCount: textMetrics.wordCount,
+            charCount: textMetrics.charCount,
+            readingTimeMinutes: textMetrics.readingTimeMinutes
+          };
+
+          s.diaryEntries = [newEntry, ...(s.diaryEntries || [])];
+          if (s.diaryDraft && s.diaryDraft.id === newEntry.id) {
+            s.diaryDraft = null;
+          }
+          createdEntry = newEntry;
+          toast.success(newEntry.isDraft ? 'Draft saved' : 'Diary entry preserved', { icon: '📖' });
+        });
+        return createdEntry;
+      },
+
+      updateDiaryEntry: (id, updates) => set((s) => {
+        const idx = (s.diaryEntries || []).findIndex(e => e.id === id);
+        if (idx === -1) return;
+        const current = s.diaryEntries[idx];
+        const updatedContent = updates.content !== undefined ? updates.content : current.content;
+        const textMetrics = calculateTextMetrics(updatedContent || '');
+        
+        let categoryName = current.category;
+        if (updates.categoryId && updates.categoryId !== current.categoryId) {
+          categoryName = updates.category || s.diaryCategories.find(c => c.id === updates.categoryId)?.name || categoryName;
+        }
+
+        s.diaryEntries[idx] = {
+          ...current,
+          ...updates,
+          category: categoryName,
+          wordCount: textMetrics.wordCount,
+          charCount: textMetrics.charCount,
+          readingTimeMinutes: textMetrics.readingTimeMinutes,
+          updatedAt: new Date().toISOString()
+        };
+        toast.success('Diary entry updated', { icon: '✍️' });
+      }),
+
+      deleteDiaryEntry: (id) => set((s) => {
+        s.diaryEntries = (s.diaryEntries || []).filter(e => e.id !== id);
+        toast.success('Diary entry removed', { icon: '🗑️' });
+      }),
+
+      saveDiaryDraft: (draft) => set((s) => {
+        s.diaryDraft = {
+          ...draft,
+          updatedAt: new Date().toISOString()
+        };
+      }),
+
+      clearDiaryDraft: () => set((s) => {
+        s.diaryDraft = null;
+      }),
+
+      toggleFavoriteDiary: (id) => set((s) => {
+        const entry = (s.diaryEntries || []).find(e => e.id === id);
+        if (entry) {
+          entry.favorite = !entry.favorite;
+          entry.updatedAt = new Date().toISOString();
+        }
+      }),
+
+      togglePinDiary: (id) => set((s) => {
+        const entry = (s.diaryEntries || []).find(e => e.id === id);
+        if (entry) {
+          entry.pinned = !entry.pinned;
+          entry.updatedAt = new Date().toISOString();
+        }
+      }),
+
+      addDiaryCategory: (cat) => set((s) => {
+        const newCat = {
+          id: cat.id || `cat_${uuidv4().slice(0, 8)}`,
+          name: cat.name.trim(),
+          icon: cat.icon || 'BookOpen',
+          color: cat.color || '#3b82f6',
+          isSystem: false,
+          description: cat.description || ''
+        };
+        s.diaryCategories = [...(s.diaryCategories || DEFAULT_DIARY_CATEGORIES), newCat];
+        toast.success(`Category "${newCat.name}" created`, { icon: '🏷️' });
+      }),
+
+      updateDiaryCategory: (id, updates) => set((s) => {
+        const idx = (s.diaryCategories || []).findIndex(c => c.id === id);
+        if (idx !== -1) {
+          s.diaryCategories[idx] = { ...s.diaryCategories[idx], ...updates };
+          if (updates.name) {
+            (s.diaryEntries || []).forEach(e => {
+              if (e.categoryId === id) e.category = updates.name;
+            });
+          }
+          toast.success('Category updated', { icon: '🏷️' });
+        }
+      }),
+
+      deleteDiaryCategory: (id) => set((s) => {
+        const cat = (s.diaryCategories || []).find(c => c.id === id);
+        if (cat?.isSystem) {
+          toast.error('System categories cannot be deleted');
+          return;
+        }
+        s.diaryCategories = (s.diaryCategories || []).filter(c => c.id !== id);
+        (s.diaryEntries || []).forEach(e => {
+          if (e.categoryId === id) {
+            e.categoryId = 'daily_journal';
+            e.category = 'Daily Journal';
+          }
+        });
+        toast.success('Category deleted, entries safely moved to Daily Journal', { icon: '🏷️' });
+      }),
+
+      updateReflectionPrompts: (prompts) => set((s) => {
+        s.diaryReflectionPrompts = prompts;
+        toast.success('Reflection prompts updated', { icon: '✨' });
+      }),
+
       syncFirestore: async () => {
         const { user, syncLocked, isDataLoaded } = get();
         if (!user || syncLocked || !isDataLoaded) return;
@@ -2786,7 +2943,11 @@ export const useStore = create(
           automations: state.automations,
           dashboardWidgets: state.dashboardWidgets,
           backupHistory: state.backupHistory,
-          voiceSettings: state.voiceSettings
+          voiceSettings: state.voiceSettings,
+          diaryEntries: state.diaryEntries,
+          diaryCategories: state.diaryCategories,
+          diaryDraft: state.diaryDraft,
+          diaryReflectionPrompts: state.diaryReflectionPrompts
         });
 
         if (!dataToSync) return;
@@ -2961,6 +3122,10 @@ export const useStore = create(
         calendarSyncStatus: state.calendarSyncStatus,
         integrationPermissions: state.integrationPermissions,
         toolExecutionHistory: state.toolExecutionHistory,
+        diaryEntries: state.diaryEntries,
+        diaryCategories: state.diaryCategories,
+        diaryDraft: state.diaryDraft,
+        diaryReflectionPrompts: state.diaryReflectionPrompts,
         lastSyncTimestamp: state.lastSyncTimestamp
       }),
       onRehydrateStorage: () => (state) => {

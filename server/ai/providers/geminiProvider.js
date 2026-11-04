@@ -9,10 +9,10 @@ export class GeminiProvider extends BaseAIProvider {
   constructor(config = {}) {
     super('gemini');
     this.apiKey = config.apiKey || process.env.GEMINI_API_KEY || '';
-    this.preferredModel = config.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+    this.preferredModel = config.model || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
     this.model = this.preferredModel;
-    this.analysisModel = config.analysisModel || process.env.GEMINI_ANALYSIS_MODEL || 'gemini-3.5-flash';
-    this.fallbackModel = config.fallbackModel || process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
+    this.analysisModel = config.analysisModel || process.env.GEMINI_ANALYSIS_MODEL || 'gemini-3.1-flash-lite';
+    this.fallbackModel = config.fallbackModel || process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite-preview';
     this.endpoint = 'https://generativelanguage.googleapis.com/v1beta';
     
     // Model Discovery Cache & Retirement Tracking
@@ -34,12 +34,12 @@ export class GeminiProvider extends BaseAIProvider {
    * Ensures 'gemini-3.5-flash' -> 'models/gemini-3.5-flash'
    */
   _normalizeModelName(modelName) {
-    if (!modelName) return 'models/gemini-3.5-flash';
+    if (!modelName) return 'models/gemini-3.1-flash-lite';
     return modelName.startsWith('models/') ? modelName : `models/${modelName}`;
   }
 
   _cleanModelName(modelName) {
-    if (!modelName) return 'gemini-3.5-flash';
+    if (!modelName) return 'gemini-3.1-flash-lite';
     return modelName.replace(/^models\//, '');
   }
 
@@ -122,11 +122,12 @@ export class GeminiProvider extends BaseAIProvider {
 
     // Priority candidate models for free-tier eligible generation
     const priorityOrder = [
-      'gemini-3.5-flash',
+      'gemini-3.1-flash-lite',
+      'gemini-3.1-flash-lite-preview',
+      'gemini-flash-lite-latest',
       'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-2.0-flash',
-      'gemini-1.5-flash'
+      'gemini-3.5-flash',
+      'gemini-3.8-flash'
     ];
 
     if (available.length > 0) {
@@ -316,23 +317,29 @@ export class GeminiProvider extends BaseAIProvider {
         },
         generationConfig: {
           temperature: options.temperature ?? 0.6,
-          maxOutputTokens: options.maxTokens ?? 500,
+          maxOutputTokens: options.maxTokens ?? 400,
         }
       };
 
       try {
+        const streamController = new AbortController();
+        const connectTimeout = setTimeout(() => streamController.abort(), 6000);
+
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: streamController.signal
         });
+
+        clearTimeout(connectTimeout);
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
           const msg = errorData.error?.message || response.statusText;
           
-          if (response.status === 404 || response.status === 429) {
-            console.warn(`[GeminiProvider Stream] Model ${resolvedModelName} status ${response.status}: ${msg}. Retrying...`);
+          if (response.status === 404 || response.status === 429 || response.status === 503) {
+            console.warn(`[GeminiProvider Stream] Model ${resolvedModelName} status ${response.status}: ${msg}. Retrying with fast backup...`);
             this.retiredModels.add(this._cleanModelName(resolvedModelName));
             this.retiredModels.add(this._normalizeModelName(resolvedModelName));
 

@@ -199,12 +199,28 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
     // 7B. Log meal proposal (Multi-item meal)
     const mealMatch = text.match(/Log meal[:\s]+"([^"]+)"/i) ||
                       text.match(/Preview meal[:\s]+"([^"]+)"/i) ||
-                      text.match(/(?:log|record)\s+meal[:\s]+"([^"]+)"/i);
+                      text.match(/(?:log|record)\s+meal[:\s]+"([^"]+)"/i) ||
+                      text.match(/Logging\s+([^\n.]+?)\s+to your nutrition tracker/i) ||
+                      text.match(/Logging\s+([^\n.]+?)\s+(?:right away|now)/i) ||
+                      text.match(/Log meal[:\s]+([^\n.,]+)/i);
     if (mealMatch) {
       return {
         type: 'log_meal',
         title: `Meal: ${mealMatch[1].trim()}`,
         description: mealMatch[1].trim(),
+        risk: 'low'
+      };
+    }
+
+    // 7C. Diary entry proposal
+    const diaryMatch = text.match(/(?:write|add|create|save)\s+(?:to\s+)?(?:diary|journal)[:\s]+"([^"]+)"/i) ||
+                       text.match(/Create diary entry[:\s]+"([^"]+)"/i) ||
+                       text.match(/Diary entry[:\s]+"([^"]+)"/i);
+    if (diaryMatch) {
+      return {
+        type: 'create_diary_entry',
+        title: diaryMatch[1].trim(),
+        text: diaryMatch[1].trim(),
         risk: 'low'
       };
     }
@@ -350,6 +366,24 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
             <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
               {message.timestamp ? format(new Date(message.timestamp), 'h:mm a') : ''}
             </span>
+            {message.metrics && (message.metrics.timeToFirstTokenMs > 0 || message.metrics.timeToFirstAudioMs > 0) && (
+              <span style={{
+                fontSize: 10,
+                fontWeight: 700,
+                color: '#818cf8',
+                background: 'rgba(99, 102, 241, 0.12)',
+                border: '1px solid rgba(99, 102, 241, 0.25)',
+                padding: '1px 7px',
+                borderRadius: 6,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4
+              }}>
+                ⚡ TTFT: {message.metrics.timeToFirstTokenMs}ms
+                {message.metrics.timeToFirstAudioMs > 0 && ` · Voice: ${(message.metrics.timeToFirstAudioMs / 1000).toFixed(2)}s`}
+                {message.metrics.totalResponseTimeMs > 0 && ` · Total: ${(message.metrics.totalResponseTimeMs / 1000).toFixed(2)}s`}
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -405,8 +439,28 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
           </div>
         )}
 
+        {/* Direct Autonomous Execution Confirmation Badge */}
+        {message.directExecution && (
+          <div style={{
+            marginTop: 8,
+            padding: '8px 12px',
+            borderRadius: 8,
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.3)',
+            color: '#10b981',
+            fontSize: 12,
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8
+          }}>
+            <CheckCircle2 size={14} />
+            <span>{message.directExecution.message}</span>
+          </div>
+        )}
+
         {/* Action Proposal Card (Requires Explicit Approval) */}
-        {actionProposal && !actionHandled && onApproveAction && (
+        {actionProposal && !actionHandled && !message.directExecution && onApproveAction && (
           <div style={{
             marginTop: 12,
             padding: '14px 16px',
@@ -437,6 +491,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
                     {actionProposal.type === 'create_note' && `Capture Note: "${actionProposal.text || actionProposal.title}"`}
                     {actionProposal.type === 'delete_note' && `Delete Note: "${actionProposal.text || actionProposal.title}"`}
+                    {actionProposal.type === 'create_diary_entry' && `Capture Diary Entry: "${actionProposal.text || actionProposal.title}"`}
                     {actionProposal.type === 'create_task' && `Create Task: "${actionProposal.title}"`}
                     {actionProposal.type === 'complete_task' && `Complete Task: "${actionProposal.title}"`}
                     {actionProposal.type === 'delete_task' && `Delete Task: "${actionProposal.title}"`}
@@ -450,7 +505,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                     {actionProposal.type === 'log_food' && `Log Food: "${actionProposal.title || actionProposal.name}"`}
                     {actionProposal.type === 'log_meal' && `Log Meal: "${actionProposal.description || actionProposal.title}"`}
                     {actionProposal.type === 'delete_food' && `Delete Food: "${actionProposal.title || actionProposal.name}"`}
-                    {!['create_note', 'delete_note', 'create_task', 'complete_task', 'delete_task', 'create_routine', 'delete_routine', 'create_habit', 'delete_habit', 'start_focus', 'log_water', 'log_habit', 'log_food', 'log_meal', 'delete_food'].includes(actionProposal.type) &&
+                    {!['create_note', 'delete_note', 'create_diary_entry', 'create_task', 'complete_task', 'delete_task', 'create_routine', 'delete_routine', 'create_habit', 'delete_habit', 'start_focus', 'log_water', 'log_habit', 'log_food', 'log_meal', 'delete_food'].includes(actionProposal.type) &&
                       `${actionProposal.type.replace('_', ' ')}: "${actionProposal.title}"`}
                   </div>
                   {actionProposal.warning && (
@@ -485,7 +540,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                 >
                   <CheckCircle2 size={12} />
                   <span>
-                    {actionProposal.risk === 'consequential' ? 'Authorize & Delete' : actionProposal.type === 'create_note' ? 'Save Note' : 'Approve & Execute'}
+                    {actionProposal.risk === 'consequential' ? 'Authorize & Delete' : actionProposal.type === 'create_note' ? 'Save Note' : actionProposal.type === 'create_diary_entry' ? 'Save to Diary' : actionProposal.type === 'log_meal' ? 'Log Meal' : actionProposal.type === 'log_food' ? 'Log Food' : 'Approve & Execute'}
                   </span>
                 </button>
                 <button

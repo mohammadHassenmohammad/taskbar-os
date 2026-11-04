@@ -148,7 +148,7 @@ export default function Jarvis() {
           <button
             className="btn btn-ghost btn-icon btn-sm"
             onClick={() => setShowVoiceSettings(true)}
-            title="JARVIS Voice & Kokoro Settings"
+            title="JARVIS Voice & Indic Parler-TTS Settings"
             style={{ color: 'var(--text-muted)' }}
           >
             <Settings size={15} />

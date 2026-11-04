@@ -139,9 +139,11 @@ async function runTestSuite() {
 
   // --- 4. CONTEXT PREPARATION & DATA SANITIZATION ---
   console.log('\n--- 4. CONTEXT PREPARATION & DATA SANITIZATION ---');
+  const d = new Date();
+  const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const mockStore = {
     tasks: {
-      '2026-11-03': [
+      [todayKey]: [
         { id: 't1', title: 'Write tests', priority: 'High', category: 'Work', completed: true, timeTaken: 1800 },
         { id: 't2', title: 'Prepare brief', priority: 'Medium', category: 'Work', completed: false, timeTaken: 900 }
       ]
@@ -150,17 +152,17 @@ async function runTestSuite() {
       { id: 'h1', title: 'Morning Run', streak: 4, category: 'Fitness', archived: false }
     ],
     habitLogs: {
-      '2026-11-03': { 'h1': true }
+      [todayKey]: { 'h1': true }
     },
     workouts: {
-      '2026-11-03': {
+      [todayKey]: {
         completed: true,
         name: 'Upper Body Blast',
         exercises: [{ sets: [{ weight: 80, reps: 10, completed: true }] }]
       }
     },
     dietEntries: {
-      '2026-11-03': [
+      [todayKey]: [
         { calculatedNutrients: { calories: 500, protein: 40 } }
       ]
     },
@@ -177,7 +179,7 @@ async function runTestSuite() {
   };
 
   const fullContext = prepareFullContext(mockStore);
-  assert(fullContext.today === '2026-11-03', 'Context normalizes today date');
+  assert(fullContext.today === todayKey, 'Context normalizes today date');
   assert(fullContext.productivity.totalTasks === 2, 'Productivity context aggregates 2 tasks in window');
   assert(fullContext.productivity.completedTasks === 1, 'Productivity context aggregates 1 completed task');
   assert(fullContext.productivity.focusMinutes === 45, '1800s + 900s = 2700s = 45 focus minutes');

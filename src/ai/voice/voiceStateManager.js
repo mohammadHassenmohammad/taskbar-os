@@ -1,5 +1,6 @@
 /**
  * TaskBar OS — JARVIS Voice Conversation State Machine
+ * Powered by AI4Bharat Indic Parler-TTS
  *
  * Implements strict state transitions for hands-free conversation loops,
  * robust acoustic feedback guards, and instant barge-in handling.
@@ -8,7 +9,7 @@
  * IDLE -> LISTENING -> TRANSCRIBING -> PROCESSING -> GENERATING_AUDIO -> SPEAKING -> RESTARTING_LISTENING -> LISTENING
  */
 
-import { kokoroTTS } from './tts/kokoroProvider.js';
+import { indicParlerTTS } from './tts/indicParlerProvider.js';
 import { speechRecognition } from './stt/speechRecognitionService.js';
 import { EmotionDetectionService } from './emotionDetectionService.js';
 
@@ -40,7 +41,7 @@ export class VoiceStateManager {
     // Listeners
     this.listeners = new Set();
 
-    // Hook up STT and TTS callbacks
+    // Hook up STT and Indic Parler-TTS callbacks
     this.bindServiceEvents();
   }
 
@@ -88,8 +89,8 @@ export class VoiceStateManager {
     if (newState === VOICE_STATES.SPEAKING && speechRecognition.isListening) {
       speechRecognition.stopListening();
     }
-    if (newState === VOICE_STATES.LISTENING && kokoroTTS.isPlaying) {
-      kokoroTTS.stop();
+    if (newState === VOICE_STATES.LISTENING && indicParlerTTS.isPlaying) {
+      indicParlerTTS.stop();
     }
 
     this.state = newState;
@@ -162,12 +163,12 @@ export class VoiceStateManager {
       }
     };
 
-    // TTS Handlers
-    kokoroTTS.onPlaybackStart = () => {
+    // Indic Parler-TTS Handlers
+    indicParlerTTS.onPlaybackStart = () => {
       this.transition(VOICE_STATES.SPEAKING);
     };
 
-    kokoroTTS.onPlaybackEnd = () => {
+    indicParlerTTS.onPlaybackEnd = () => {
       // Speech finished! If Talkback is enabled, cycle automatically back to listening
       if (this.talkbackEnabled) {
         this.scheduleRestartListening(450);
@@ -176,14 +177,18 @@ export class VoiceStateManager {
       }
     };
 
-    kokoroTTS.onPlaybackInterrupted = () => {
+    indicParlerTTS.onPlaybackInterrupted = () => {
       if (this.isBargeInActive) {
-        this.isBargeInActive = false;
         // User interrupted to speak: immediately activate microphone
         this.startListening();
       } else {
         this.transition(VOICE_STATES.IDLE);
       }
+    };
+
+    indicParlerTTS.onMetricUpdate = (metrics) => {
+      this.lastMetrics = metrics;
+      this.notify();
     };
   }
 
@@ -206,8 +211,8 @@ export class VoiceStateManager {
    */
   startListening(options = {}) {
     // Acoustic Feedback Guard: Never listen while JARVIS is speaking
-    if (kokoroTTS.isPlaying) {
-      kokoroTTS.stop();
+    if (indicParlerTTS.isPlaying) {
+      indicParlerTTS.stop();
     }
 
     this.errorMessage = null;
@@ -242,7 +247,7 @@ export class VoiceStateManager {
    */
   bargeIn() {
     this.isBargeInActive = true;
-    kokoroTTS.stop(true);
+    indicParlerTTS.stop(true);
     if (this.state === VOICE_STATES.SPEAKING || this.state === VOICE_STATES.GENERATING_AUDIO) {
       this.startListening();
     }
@@ -257,7 +262,7 @@ export class VoiceStateManager {
    */
   stopSpeaking() {
     if (this.restartTimeout) clearTimeout(this.restartTimeout);
-    kokoroTTS.stop(true);
+    indicParlerTTS.stop(true);
     this.transition(VOICE_STATES.IDLE);
   }
 
@@ -288,7 +293,54 @@ export class VoiceStateManager {
   }
 
   /**
-   * Dispatches assistant response to Kokoro TTS with intelligent emotion detection
+   * Initializes real-time streaming speech generation for an incoming LLM token stream
+   */
+  startStreamingSpeech(userPrompt, voiceConfig = {}) {
+    const isOutputActive = (voiceConfig.voiceOutputEnabled ?? voiceConfig.voiceEnabled ?? this.voiceOutputEnabled ?? true);
+    if (!isOutputActive && !this.talkbackEnabled) {
+      return null;
+    }
+
+    // Determine delivery style & language directly from prompt without extra AI overhead
+    const language = voiceConfig.language || 'en';
+    const deliveryBundle = EmotionDetectionService.getEmotionDelivery(
+      userPrompt,
+      '',
+      {},
+      language,
+      voiceConfig
+    );
+
+    this.lastDetectedDelivery = deliveryBundle;
+    this.transition(VOICE_STATES.GENERATING_AUDIO, { lastDetectedDelivery: deliveryBundle });
+
+    return indicParlerTTS.startStreamingSession({
+      userPrompt,
+      language: deliveryBundle.language,
+      emotion: deliveryBundle.emotion,
+      intensity: deliveryBundle.intensity,
+      voice: voiceConfig.selectedVoice || 'cinematic_jarvis'
+    });
+  }
+
+  /**
+   * Forwards a streamed token chunk from LLM into the sentence buffer
+   */
+  feedSpeechToken(tokenChunk) {
+    if (!indicParlerTTS.isStreamingSessionActive) return;
+    indicParlerTTS.feedTokenChunk(tokenChunk);
+  }
+
+  /**
+   * Completes the stream and flushes remaining speech
+   */
+  finishStreamingSpeech() {
+    if (!indicParlerTTS.isStreamingSessionActive) return;
+    indicParlerTTS.finishTokenStream();
+  }
+
+  /**
+   * Dispatches assistant response to Indic Parler-TTS with intelligent emotion detection (Single engine: HF Neural GPU)
    */
   async speakAssistantResponse(userPrompt, assistantResponse, voiceConfig = {}) {
     const isOutputActive = (voiceConfig.voiceOutputEnabled ?? voiceConfig.voiceEnabled ?? this.voiceOutputEnabled ?? true);
@@ -299,19 +351,26 @@ export class VoiceStateManager {
       return;
     }
 
-    // 1. Detect conversation delivery style
-    const deliveryStyle = EmotionDetectionService.detectDeliveryStyle(userPrompt, assistantResponse);
-    const speechParams = EmotionDetectionService.getSpeechParameters(deliveryStyle, voiceConfig);
+    // 1. Detect conversation delivery style & emotion bundle
+    const language = voiceConfig.language || 'en';
+    const deliveryBundle = EmotionDetectionService.getEmotionDelivery(
+      userPrompt,
+      assistantResponse,
+      {},
+      language,
+      voiceConfig
+    );
 
-    this.lastDetectedDelivery = speechParams;
-    this.transition(VOICE_STATES.GENERATING_AUDIO, { lastDetectedDelivery: speechParams });
+    this.lastDetectedDelivery = deliveryBundle;
+    this.transition(VOICE_STATES.GENERATING_AUDIO, { lastDetectedDelivery: deliveryBundle });
 
-    // 2. Synthesize & speak
-    await kokoroTTS.speak(assistantResponse, {
-      voice: voiceConfig.selectedVoice || 'bm_george',
-      speed: speechParams.speed,
-      pitch: speechParams.pitch,
-      volume: speechParams.volume ?? 1.0
+    // 2. Synthesize & speak via AI4Bharat Indic Parler-TTS on HF Cloud GPU
+    await indicParlerTTS.speak(assistantResponse, {
+      userPrompt,
+      emotion: deliveryBundle.emotion,
+      language: deliveryBundle.language,
+      intensity: deliveryBundle.intensity,
+      voice: voiceConfig.selectedVoice || 'cinematic_jarvis'
     });
   }
 
@@ -320,8 +379,9 @@ export class VoiceStateManager {
    */
   teardown() {
     if (this.restartTimeout) clearTimeout(this.restartTimeout);
+    this.isBargeInActive = false;
     speechRecognition.cancel();
-    kokoroTTS.stop();
+    indicParlerTTS.stop();
     this.state = VOICE_STATES.IDLE;
     this.currentTranscript = '';
     this.interimTranscript = '';
@@ -330,3 +390,4 @@ export class VoiceStateManager {
 }
 
 export const voiceManager = new VoiceStateManager();
+export default voiceManager;

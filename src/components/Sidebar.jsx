@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { 
   ChevronLeft, ChevronRight, LayoutDashboard, CheckSquare, Calendar, BarChart3, 
   Timer, Sparkles, FileText, Archive, Settings, Repeat, Zap, X, Dumbbell, 
-  Utensils, LogOut, HelpCircle, RefreshCw, Shield, Target, Bot, FolderKanban, Flag, Brain, GraduationCap, Clock, Cpu, Database, ShieldCheck
+  Utensils, LogOut, HelpCircle, RefreshCw, Shield, Target, Bot, FolderKanban, Flag, Brain, GraduationCap, Clock, Cpu, Database, ShieldCheck, BookOpen
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,6 +13,7 @@ const NAV_ITEMS = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'jarvis', label: 'JARVIS Control', icon: Bot, badge: 'AI' },
     { id: 'today', label: 'Today Tasks', icon: CheckSquare },
+    { id: 'diary', label: 'Diary', icon: BookOpen },
     { id: 'calendar', label: 'Calendar', icon: Calendar },
   ]},
   { section: 'Execution & Roadmaps', items: [

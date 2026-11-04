@@ -3,10 +3,53 @@ import { calculateEntryNutrients } from './nutritionEngine.js';
 
 // Number words mapping
 const NUMBER_WORDS = {
-  'zero': 0, 'half': 0.5, 'a': 1, 'an': 1, 'one': 1, 'single': 1,
-  'two': 2, 'couple': 2, 'pair': 2,
-  'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
-  'dozen': 12, 'half a dozen': 6
+  'one hundred fifty': 150,
+  'two hundred fifty': 250,
+  'three hundred fifty': 350,
+  'four hundred fifty': 450,
+  'one hundred': 100,
+  'two hundred': 200,
+  'three hundred': 300,
+  'four hundred': 400,
+  'five hundred': 500,
+  'half a dozen': 6,
+  'dozen': 12,
+  'hundred': 100,
+  'thousand': 1000,
+  'ninety': 90,
+  'eighty': 80,
+  'seventy': 70,
+  'sixty': 60,
+  'fifty': 50,
+  'forty': 40,
+  'thirty': 30,
+  'twenty': 20,
+  'nineteen': 19,
+  'eighteen': 18,
+  'seventeen': 17,
+  'sixteen': 16,
+  'fifteen': 15,
+  'fourteen': 14,
+  'thirteen': 13,
+  'twelve': 12,
+  'eleven': 11,
+  'ten': 10,
+  'nine': 9,
+  'eight': 8,
+  'seven': 7,
+  'six': 6,
+  'five': 5,
+  'four': 4,
+  'three': 3,
+  'two': 2,
+  'couple': 2,
+  'pair': 2,
+  'one': 1,
+  'single': 1,
+  'a': 1,
+  'an': 1,
+  'half': 0.5,
+  'zero': 0
 };
 
 // Common unit tokens and canonical unit IDs
@@ -59,11 +102,13 @@ export const COMMON_FOOD_ALIASES = [
   { keywords: ['egg white', 'egg whites'], targetId: 'food_10', defaultUnit: 'egg', defaultQty: 2 },
   { keywords: ['boiled egg', 'boiled eggs', 'egg', 'eggs'], targetId: 'food_9', defaultUnit: 'egg', defaultQty: 2 },
   { keywords: ['egg bhurji'], targetId: 'food_9b', defaultUnit: 'serving', defaultQty: 1 },
+  { keywords: ['chicken biryani', 'chicken dum biryani', 'murgh biryani'], targetId: 'food_4h', defaultUnit: 'bowl', defaultQty: 1 },
+  { keywords: ['mutton biryani', 'gosht biryani'], targetId: 'food_4h', defaultUnit: 'bowl', defaultQty: 1 },
+  { keywords: ['veg biryani', 'vegetable biryani', 'dum biryani', 'biryani'], targetId: 'food_4g', defaultUnit: 'bowl', defaultQty: 1 },
   { keywords: ['chicken curry'], targetId: 'food_meat_curry1', defaultUnit: 'bowl', defaultQty: 1 },
   { keywords: ['fish curry'], targetId: 'food_meat_curry2', defaultUnit: 'bowl', defaultQty: 1 },
   { keywords: ['raw chicken', 'chicken breast raw'], targetId: 'food_7', defaultUnit: 'g', defaultQty: 150 },
   { keywords: ['cooked chicken', 'grilled chicken', 'chicken breast', 'chicken'], targetId: 'food_8', defaultUnit: 'g', defaultQty: 150 },
-  { keywords: ['biryani', 'veg biryani', 'dum biryani'], targetId: 'food_4g', defaultUnit: 'bowl', defaultQty: 1 },
   { keywords: ['whey', 'protein scoop', 'whey protein'], targetId: 'food_14', defaultUnit: 'serving', defaultQty: 1 },
   { keywords: ['oats', 'rolled oats'], targetId: 'food_s7', defaultUnit: 'g', defaultQty: 50 },
   { keywords: ['soya chunks'], targetId: 'food_11', defaultUnit: 'g', defaultQty: 50 }
@@ -101,14 +146,15 @@ export function extractMealCategory(text = '') {
 function splitMealClauses(text = '') {
   // Clean prefix phrases
   let clean = text
-    .replace(/^(i ate|i had|i consumed|log|add|record|track|for (breakfast|lunch|dinner|snack))\s+/i, '')
-    .replace(/(for (breakfast|lunch|dinner|snack|morning snack|evening snack))$/i, '')
-    .replace(/to (breakfast|lunch|dinner|snack)$/i, '')
+    .replace(/^(i have it|i have had|i had|i have eaten|i ate|i consumed|i drank|please log|can you log|log it|log this|log meal|log food|log|add|record|track|for (breakfast|lunch|dinner|snack))\s+/i, '')
+    .replace(/\s+(log it|log this|track it|track this|record it|save it|please log it|for me|today|for (breakfast|lunch|dinner|snack|morning snack|evening snack)|to (breakfast|lunch|dinner|snack))$/i, '')
     .trim();
 
   // Split by "and", "with", "along with", "+", ",", "&"
   const rawSegments = clean.split(/\band\b|\bwith\b|\balong with\b|\bplus\b|,|&|\+/i);
-  return rawSegments.map(s => s.trim()).filter(s => s.length > 0);
+  return rawSegments
+    .map(s => s.replace(/\b(log it|log this|track it|save it)\b/gi, '').trim())
+    .filter(s => s.length > 0);
 }
 
 /**
@@ -118,6 +164,9 @@ function extractQuantityAndUnit(clause = '', foodItem = null) {
   let text = clause.toLowerCase().trim();
   let quantity = null;
   let unit = null;
+
+  // Clean trailing commands from clause
+  text = text.replace(/\b(log it|log this|track it|save it|record it)\b/gi, '').trim();
 
   // 1. Check for number words at start or within clause
   for (const [word, val] of Object.entries(NUMBER_WORDS)) {
@@ -148,7 +197,7 @@ function extractQuantityAndUnit(clause = '', foodItem = null) {
 
   // Clean residual filler words from name
   text = text
-    .replace(/\b(of|some|a little|glass of|cup of|plate of|bowl of|piece of|cooked|raw|fresh|steamed|boiled)\b/gi, ' ')
+    .replace(/\b(of|some|a little|glass of|cup of|plate of|bowl of|piece of|cooked|raw|fresh|steamed|boiled|log it|log this|track it)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -331,3 +380,4 @@ export function parseNaturalFoodDescription(text = '', customFoods = [], current
     isValid: parsedItems.length > 0
   };
 }
+

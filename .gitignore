@@ -41,3 +41,19 @@ android/app/build/
 android/.gradle/
 android/build/
 android/capacitor-cordova-android-plugins/build/
+
+
+# Python Virtual Environments & TTS Model Caches
+venv/
+.venv*/
+server/tts/venv/
+__pycache__/
+*.py[cod]
+.cache/
+*.onnx
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.wav
+*.mp3

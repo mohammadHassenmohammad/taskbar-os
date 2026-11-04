@@ -127,10 +127,12 @@ Forgive today. Log off, get a solid night of rest, and tomorrow morning we start
       const glasses = match && match[1] ? parseInt(match[1], 10) : 1;
       responseText = `Hydration tracking ready. Tap below to update your daily water log:\n\nLog water: ${glasses} glasses`;
     }
-    // 5G. Historical Activity Intelligence & Timeline
-    else if (lower.match(/\b(what did i do|what have i done|what did i accomplish|what was i planning|what activities did i miss|activity report|what did i miss|tell me what i have done)\b/i) ||
-             lower.match(/\b(second half of october|first half of october|second half of|first half of)\b/i) ||
-             lower.match(/\b(october|oct|november|nov|december|dec|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep)\s+\d{1,2}(?:st|nd|rd|th)?\b/i)) {
+    // 5G. Historical Activity Intelligence & Timeline (when not specifically asking about personal diary/journal)
+    else if (!lower.includes('diary') && !lower.includes('journal') && (
+      lower.match(/\b(what did i do|what have i done|what did i accomplish|what was i planning|what activities did i miss|activity report|what did i miss|tell me what i have done)\b/i) ||
+      lower.match(/\b(second half of october|first half of october|second half of|first half of)\b/i) ||
+      lower.match(/\b(october|oct|november|nov|december|dec|january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep)\s+\d{1,2}(?:st|nd|rd|th)?\b/i)
+    )) {
       const range = resolveDateRange(lower, todayStr);
       const report = buildHistoricalActivityReport(context, range);
       responseText = report.markdownReport;
@@ -215,14 +217,47 @@ ${habitsList.map(h => `- **${h.title}**: ${h.streak || 0} day streak ${h.complet
 ${sessions > 0 ? `Consistent resistance training stimulates neuroplasticity and elevates sustained focus. Ensure adequate protein and 7-8 hours of sleep for recovery.` : `No completed workouts recorded in the past 14 days. Even a brisk 20-minute walk or bodyweight circuit will jumpstart energy levels!`}`;
     }
     // 9. Diet & Nutrition
-    else if (lower.includes('diet') || lower.includes('food') || lower.includes('nutrition') || lower.includes('calories') || lower.includes('protein')) {
-      const v = context.verifiedNutritionToday;
-      if (lower.includes('today') || lower.includes('protein') || lower.includes('eat') || lower.includes('ate') || lower.includes('consumed')) {
+    else if (
+      lower.includes('diet') || 
+      lower.includes('food') || 
+      lower.includes('nutrition') || 
+      lower.includes('calories') || 
+      lower.includes('protein') ||
+      lower.includes('eat') ||
+      lower.includes('eats') ||
+      lower.includes('eaten') ||
+      lower.includes('ate') ||
+      lower.includes('meal') ||
+      lower.includes('meals') ||
+      lower.includes('intake')
+    ) {
+      let v = context.verifiedNutritionToday;
+      if ((!v || v.entryCount === 0) && context.verifiedNutritionActiveDate && context.verifiedNutritionActiveDate.entryCount > 0) {
+        v = context.verifiedNutritionActiveDate;
+      }
+
+      if (
+        lower.includes('today') || 
+        lower.includes('protein') || 
+        lower.includes('eat') || 
+        lower.includes('eaten') || 
+        lower.includes('ate') || 
+        lower.includes('consumed') ||
+        lower.includes('list') ||
+        lower.includes('what')
+      ) {
         if (!v || v.entryCount === 0) {
           const targetP = v?.targetProtein || context.nutrition?.targetProtein || 120;
           responseText = `You haven't logged any meals or food today (${context.today || 'today'}). Your recorded protein intake is 0g (Daily target: ${targetP}g).`;
         } else {
-          responseText = `You've logged ${v.entryCount} meal(s) today totaling ${v.totalCalories} kcal and ${v.totalProtein}g of protein (Daily target: ${v.targetProtein}g).`;
+          const mealsFormatted = (v.meals || []).map(m => `• **${m.name}** (${m.quantity} ${m.unit}) — ${m.calories} kcal, ${m.protein}g protein [${m.meal}]`).join('\n');
+          responseText = `### 🥗 Measured Nutrition & Meals (${v.localDate || 'Today'})
+Here is everything recorded in your Diet OS:
+
+${mealsFormatted || '• No individual meal items found.'}
+
+**Total Intake:** ${v.totalCalories} kcal · ${v.totalProtein}g Protein · ${v.totalCarbs || 0}g Carbs · ${v.totalFat || 0}g Fat
+**Daily Target:** ${v.targetCalories || 2000} kcal · ${v.targetProtein || 120}g Protein (${v.entryCount} logged meal${v.entryCount === 1 ? '' : 's'})`;
         }
       } else {
         const diet = context.nutrition || {};
@@ -261,6 +296,66 @@ ${sessions > 0 ? `Consistent resistance training stimulates neuroplasticity and 
 ${routines.map(r => `- **${r.title}**: ${r.completedToday ? '✅ Completed' : '⏳ Pending'}`).join('\n') || '- *No routine protocols currently defined.*'}
 
 *Discipline note: Morning routines anchor cognitive momentum before reactive tasks pull your attention.*`;
+    }
+    // 9D. Diary & Personal Journal
+    else if (
+      lower.includes('diary') ||
+      lower.includes('journal') ||
+      lower.includes('memories') ||
+      lower.includes('what did i write') ||
+      lower.includes('what i wrote')
+    ) {
+      const diaryEntries = context.diaryEntries || [];
+      const published = diaryEntries.filter(e => !e.isDraft);
+      const today = context.today || new Date().toISOString().split('T')[0];
+
+      if (lower.includes('today') || lower.includes('what did i write') || lower.includes('what i wrote')) {
+        const todayEntries = published.filter(e => e.date === today);
+        if (todayEntries.length === 0) {
+          responseText = `You haven't written any diary entries today (${today}) yet. Open the Diary module to capture your daily thoughts, reflections, or highlights!`;
+        } else {
+          const list = todayEntries.map(e => `• **${e.title || 'Untitled'}** [${e.category || 'Daily Journal'}]: "${(e.content || '').slice(0, 140)}${(e.content || '').length > 140 ? '...' : ''}" (${e.wordCount || 0} words)`).join('\n');
+          responseText = `### 📖 Today's Diary Records (${today})
+Here is what you wrote today:
+
+${list}
+
+*Total written today: ${todayEntries.reduce((acc, e) => acc + (e.wordCount || 0), 0)} words across ${todayEntries.length} record(s).*`;
+        }
+      } else if (lower.includes('october') || lower.includes('oct')) {
+        const isSecondHalf = lower.includes('second half');
+        const isFirstHalf = lower.includes('first half');
+        let matched = published.filter(e => (e.date || '').startsWith('2026-10'));
+        if (isSecondHalf) matched = matched.filter(e => e.date >= '2026-10-16');
+        else if (isFirstHalf) matched = matched.filter(e => e.date <= '2026-10-15');
+
+        if (matched.length === 0) {
+          responseText = `No diary entries were recorded for ${isSecondHalf ? 'the second half of October' : isFirstHalf ? 'the first half of October' : 'October 2026'}.`;
+        } else {
+          const list = matched.map(e => `• **${e.date}** — **${e.title}**: ${(e.content || '').slice(0, 120)}${(e.content || '').length > 120 ? '...' : ''}`).join('\n');
+          responseText = `### 🍂 October Diary Records (${matched.length} entries)
+${list}`;
+        }
+      } else if (lower.includes('memor') || lower.includes('favorite')) {
+        const favs = published.filter(e => e.favorite);
+        if (favs.length === 0) {
+          responseText = `You haven't starred any entries as favorite memories yet. Star any entry in Diary OS to preserve it here!`;
+        } else {
+          const list = favs.map(e => `• **${e.title}** (${e.date}): "${(e.content || '').slice(0, 140)}..."`).join('\n');
+          responseText = `### ⭐ Favorite Memories & Milestones
+${list}`;
+        }
+      } else {
+        const recent = published.slice(0, 5);
+        if (recent.length === 0) {
+          responseText = `Your Diary OS currently has 0 entries. Click "Write Entry" in the Diary page to begin journaling!`;
+        } else {
+          const list = recent.map(e => `• **${e.title}** (${e.date}): ${(e.content || '').slice(0, 100)}...`).join('\n');
+          responseText = `### 📖 Diary OS Summary (${published.length} total entries)
+**Recent Entries:**
+${list}`;
+        }
+      }
     }
     // 9D. Search & Find
     else if (lower.match(/^(find|search for|look for|where is|search)\b/i)) {

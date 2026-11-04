@@ -122,7 +122,7 @@ export default function JARVISVoiceOverlay({
               {isListening && `Listening… (${formatDuration(duration)})`}
               {state === VOICE_STATES.TRANSCRIBING && 'Transcribing Speech…'}
               {isProcessing && 'JARVIS Processing Request…'}
-              {state === VOICE_STATES.GENERATING_AUDIO && 'Synthesizing Kokoro Audio…'}
+              {state === VOICE_STATES.GENERATING_AUDIO && 'Synthesizing Indic Parler Speech…'}
               {state === VOICE_STATES.SPEAKING && 'JARVIS Speaking…'}
               {state === VOICE_STATES.RESTARTING_LISTENING && 'Cycling Conversation Loop…'}
             </span>

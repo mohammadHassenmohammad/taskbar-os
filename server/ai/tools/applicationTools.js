@@ -508,13 +508,23 @@ export class ApplicationTools {
   }
 
   getVerifiedNutrition({ date = null } = {}) {
-    const targetDate = date || this.today;
-    if (targetDate === this.today && this.context.verifiedNutritionToday) {
+    let targetDate = date || this.today;
+    if (targetDate === this.today && this.context.verifiedNutritionToday && this.context.verifiedNutritionToday.entryCount > 0) {
       return this.context.verifiedNutritionToday;
+    }
+    if (targetDate === this.today && this.context.verifiedNutritionToday && this.context.verifiedNutritionToday.entryCount === 0 && this.context.dietActiveDate && this.context.verifiedNutritionActiveDate?.entryCount > 0) {
+      return this.context.verifiedNutritionActiveDate;
     }
 
     const dietEntries = this.context.dietEntries || {};
-    const entries = dietEntries[targetDate] || [];
+    let entries = dietEntries[targetDate] || [];
+
+    // Fallback if targetDate has no entries but dietActiveDate has entries
+    if (entries.length === 0 && this.context.dietActiveDate && dietEntries[this.context.dietActiveDate]?.length > 0) {
+      targetDate = this.context.dietActiveDate;
+      entries = dietEntries[targetDate];
+    }
+
     const summary = calculateDaySummary(entries);
     const goals = this.getDietGoals();
 
@@ -565,9 +575,15 @@ export class ApplicationTools {
   }
 
   getFoodEntries({ date = null } = {}) {
-    const targetDate = date || this.today;
+    let targetDate = date || this.today;
     const dietEntries = this.context.dietEntries || {};
-    const entries = dietEntries[targetDate] || [];
+    let entries = dietEntries[targetDate] || [];
+
+    if (entries.length === 0 && this.context.dietActiveDate && dietEntries[this.context.dietActiveDate]?.length > 0) {
+      targetDate = this.context.dietActiveDate;
+      entries = dietEntries[targetDate];
+    }
+
     const summary = calculateDaySummary(entries);
 
     return {
@@ -586,8 +602,8 @@ export class ApplicationTools {
         mealType: e.meal || e.mealType || 'meal',
         quantity: e.quantity,
         unit: e.unit,
-        calories: Math.round(e.calculatedNutrients?.calories || 0),
-        protein: Math.round((e.calculatedNutrients?.protein || 0) * 10) / 10
+        calories: Math.round(e.calculatedNutrients?.calories ?? e.calories ?? 0),
+        protein: Math.round(((e.calculatedNutrients?.protein ?? e.protein ?? 0)) * 10) / 10
       }))
     };
   }
@@ -1177,6 +1193,287 @@ export class ApplicationTools {
       habitsAnalyzed: habitBreakdown.length,
       consistentlyMissed,
       breakdown: habitBreakdown
+    };
+  }
+
+  // ==========================================
+  // ==========================================
+  // 14. DIARY OS TOOLS (Personal Journal & Memory)
+  // ==========================================
+
+  getAllDiaryEntries() {
+    return this.context.diaryEntries || [];
+  }
+
+  // 1. create_diary_entry
+  create_diary_entry(payload = {}) {
+    return {
+      action: 'create_diary_entry',
+      payload: {
+        date: payload.date || this.today,
+        time: payload.time || '12:00',
+        title: payload.title || 'Personal Reflection',
+        content: payload.content || '',
+        categoryId: payload.categoryId || 'daily_journal',
+        tags: payload.tags || [],
+        mood: payload.mood || null,
+        favorite: Boolean(payload.favorite),
+        pinned: Boolean(payload.pinned),
+        reflectionAnswers: payload.reflectionAnswers || {}
+      }
+    };
+  }
+
+  // 2. save_diary_draft
+  save_diary_draft(payload = {}) {
+    return {
+      action: 'save_diary_draft',
+      payload: {
+        date: payload.date || this.today,
+        title: payload.title || 'Untitled Draft',
+        content: payload.content || '',
+        ...payload
+      }
+    };
+  }
+
+  // 3. get_diary_entry
+  get_diary_entry({ id = null, title = null } = {}) {
+    const entries = this.getAllDiaryEntries();
+    const entry = entries.find(e => 
+      (id && e.id === id) || 
+      (title && (e.title || '').toLowerCase() === title.toLowerCase())
+    );
+    if (!entry) {
+      return { found: false, message: `Diary entry "${id || title}" not found in records.` };
+    }
+    return { found: true, entry };
+  }
+
+  // 4. get_today_diary
+  get_today_diary() {
+    const entries = this.getAllDiaryEntries().filter(e => !e.isDraft && e.date === this.today);
+    return {
+      date: this.today,
+      count: entries.length,
+      hasEntries: entries.length > 0,
+      entries: entries.map(e => ({
+        id: e.id,
+        title: e.title,
+        content: e.content,
+        category: e.category || e.categoryId,
+        mood: e.mood,
+        wordCount: e.wordCount,
+        tags: e.tags,
+        reflectionAnswers: e.reflectionAnswers
+      }))
+    };
+  }
+
+  // 5. search_diary_entries
+  search_diary_entries({ query = '', tag = '', category = '' } = {}) {
+    const all = this.getAllDiaryEntries().filter(e => !e.isDraft);
+    const q = (query || '').toLowerCase().trim();
+    let matches = all;
+
+    if (q) {
+      matches = matches.filter(e => 
+        (e.title || '').toLowerCase().includes(q) ||
+        (e.content || '').toLowerCase().includes(q) ||
+        (e.tags || []).some(t => t.toLowerCase().includes(q)) ||
+        (e.privateNotes || '').toLowerCase().includes(q) ||
+        (e.reflectionAnswers && Object.values(e.reflectionAnswers).some(a => (a || '').toLowerCase().includes(q)))
+      );
+    }
+
+    if (tag) {
+      const cleanTag = tag.toLowerCase().trim();
+      matches = matches.filter(e => (e.tags || []).some(t => t.toLowerCase() === cleanTag));
+    }
+
+    if (category && category !== 'all') {
+      matches = matches.filter(e => (e.categoryId === category || (e.category || '').toLowerCase() === category.toLowerCase()));
+    }
+
+    return {
+      query,
+      count: matches.length,
+      entries: matches.slice(0, 15).map(e => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        category: e.category || e.categoryId,
+        summary: (e.content || '').slice(0, 160) + ((e.content || '').length > 160 ? '...' : ''),
+        wordCount: e.wordCount,
+        tags: e.tags,
+        favorite: e.favorite,
+        pinned: e.pinned
+      }))
+    };
+  }
+
+  // 6. get_diary_by_date_range
+  get_diary_by_date_range({ startDate = null, endDate = null } = {}) {
+    const start = startDate || '2000-01-01';
+    const end = endDate || this.today;
+    const all = this.getAllDiaryEntries().filter(e => !e.isDraft && e.date >= start && e.date <= end);
+
+    return {
+      startDate: start,
+      endDate: end,
+      count: all.length,
+      entries: all.map(e => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        category: e.category || e.categoryId,
+        excerpt: (e.content || '').slice(0, 200) + ((e.content || '').length > 200 ? '...' : ''),
+        wordCount: e.wordCount,
+        mood: e.mood,
+        tags: e.tags
+      }))
+    };
+  }
+
+  // 7. update_diary_entry
+  update_diary_entry(payload = {}) {
+    return {
+      action: 'update_diary_entry',
+      payload: {
+        id: payload.id,
+        updates: payload
+      }
+    };
+  }
+
+  // 8. delete_diary_entry
+  delete_diary_entry(payload = {}) {
+    return {
+      action: 'delete_diary_entry',
+      payload: {
+        id: payload.id
+      }
+    };
+  }
+
+  // 9. get_recent_entries
+  get_recent_entries({ limit = 5 } = {}) {
+    const published = this.getAllDiaryEntries()
+      .filter(e => !e.isDraft)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.time || '').localeCompare(a.time || ''));
+
+    return {
+      count: Math.min(limit, published.length),
+      entries: published.slice(0, limit).map(e => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        category: e.category || e.categoryId,
+        wordCount: e.wordCount,
+        excerpt: (e.content || '').slice(0, 150)
+      }))
+    };
+  }
+
+  // 10. get_favorite_entries
+  get_favorite_entries() {
+    const favorites = this.getAllDiaryEntries().filter(e => !e.isDraft && e.favorite);
+    return {
+      count: favorites.length,
+      entries: favorites.map(e => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        category: e.category || e.categoryId,
+        excerpt: (e.content || '').slice(0, 200),
+        tags: e.tags
+      }))
+    };
+  }
+
+  // 11. get_pinned_entries
+  get_pinned_entries() {
+    const pinned = this.getAllDiaryEntries().filter(e => !e.isDraft && e.pinned);
+    return {
+      count: pinned.length,
+      entries: pinned.map(e => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        category: e.category || e.categoryId,
+        excerpt: (e.content || '').slice(0, 200)
+      }))
+    };
+  }
+
+  // 12. get_diary_statistics
+  get_diary_statistics() {
+    const published = this.getAllDiaryEntries().filter(e => !e.isDraft);
+    let totalWords = 0;
+    const dates = new Set();
+    const categories = {};
+    const moods = {};
+
+    published.forEach(e => {
+      totalWords += (e.wordCount || (e.content || '').split(/\s+/).filter(Boolean).length);
+      if (e.date) dates.add(e.date);
+      const cat = e.category || e.categoryId || 'General';
+      categories[cat] = (categories[cat] || 0) + 1;
+      if (e.mood) {
+        const m = typeof e.mood === 'object' ? e.mood.label || e.mood.id : e.mood;
+        moods[m] = (moods[m] || 0) + 1;
+      }
+    });
+
+    return {
+      totalEntries: published.length,
+      totalWords,
+      avgWordsPerEntry: published.length > 0 ? Math.round(totalWords / published.length) : 0,
+      uniqueDaysLogged: dates.size,
+      favoriteCount: published.filter(e => e.favorite).length,
+      pinnedCount: published.filter(e => e.pinned).length,
+      categories,
+      moods
+    };
+  }
+
+  // 13. get_monthly_diary_summary
+  get_monthly_diary_summary({ yearMonth = null } = {}) {
+    const targetMonth = yearMonth || this.today.slice(0, 7); // 'YYYY-MM'
+    const matched = this.getAllDiaryEntries().filter(e => !e.isDraft && (e.date || '').startsWith(targetMonth));
+    let totalWords = 0;
+    matched.forEach(e => totalWords += (e.wordCount || 0));
+
+    return {
+      month: targetMonth,
+      entryCount: matched.length,
+      totalWords,
+      entries: matched.map(e => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        category: e.category || e.categoryId,
+        wordCount: e.wordCount,
+        excerpt: (e.content || '').slice(0, 150)
+      }))
+    };
+  }
+
+  // 14. get_diary_categories
+  get_diary_categories() {
+    return {
+      categories: this.context.diaryCategories || [
+        { id: 'daily_journal', name: 'Daily Journal' },
+        { id: 'personal_thoughts', name: 'Personal Thoughts' },
+        { id: 'memories', name: 'Memories' },
+        { id: 'achievements', name: 'Achievements' },
+        { id: 'learning_journal', name: 'Learning Journal' },
+        { id: 'project_journal', name: 'Project Journal' },
+        { id: 'ideas', name: 'Ideas & Visions' },
+        { id: 'goals_reflections', name: 'Goals & Reflections' },
+        { id: 'travel_journal', name: 'Travel Journal' },
+        { id: 'important_events', name: 'Important Events' }
+      ]
     };
   }
 }

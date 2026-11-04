@@ -42,10 +42,27 @@ export function calculateEntryNutrients(food, quantity, unit) {
   // Base serving weight in grams (or equivalent)
   const baseServingSize = food.servingSize || 100;
   const baseServingUnit = food.servingUnit || 'g';
-  const baseWeightGrams = baseServingSize * (UNIT_WEIGHT_GRAMS[baseServingUnit] || 1);
+
+  // If baseServingSize > 10 (e.g. 200g for 1 bowl of dal, 250g for biryani, 100g for rice, 15g for tbsp),
+  // then baseServingSize is already the weight in grams/ml.
+  // If baseServingSize <= 10 (e.g. 1 piece roti, 1 piece idli, 1 egg), multiply by unit weight.
+  let baseWeightGrams = baseServingSize;
+  if (baseServingSize <= 10) {
+    baseWeightGrams = baseServingSize * (UNIT_WEIGHT_GRAMS[baseServingUnit] || 100);
+  }
 
   // Input total weight in grams
-  const inputWeightGrams = quantity * (UNIT_WEIGHT_GRAMS[unit] || 1);
+  let inputWeightGrams = quantity;
+  if (unit === 'g' || unit === 'ml') {
+    inputWeightGrams = quantity;
+  } else if (unit === 'kg') {
+    inputWeightGrams = quantity * 1000;
+  } else if (unit === baseServingUnit && baseServingSize > 10) {
+    // User logged e.g. "1 bowl" where 1 bowl is defined as 200g base serving
+    inputWeightGrams = quantity * baseWeightGrams;
+  } else {
+    inputWeightGrams = quantity * (UNIT_WEIGHT_GRAMS[unit] || 100);
+  }
 
   // Scaling factor
   const factor = inputWeightGrams / baseWeightGrams;
@@ -320,6 +337,14 @@ export function calculatePersonalNutritionGoals({
   };
 }
 
+function getLocalDateString() {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 /**
  * Authoritative nutrition verification service for TaskBar OS & JARVIS.
  * Directly inspects logged consumption records for a given date.
@@ -330,10 +355,17 @@ export function calculatePersonalNutritionGoals({
  * @returns {Object} Structured authoritative verification report
  */
 export function getAuthoritativeNutritionReport(state = {}, date = null) {
-  const targetDate = date || new Date().toISOString().split('T')[0];
+  let targetDate = date || getLocalDateString();
   const timezone = typeof Intl !== 'undefined' ? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata') : 'Asia/Kolkata';
   const dietEntries = state.dietEntries || {};
-  const entries = dietEntries[targetDate] || [];
+  let entries = dietEntries[targetDate] || [];
+
+  // Fallback if targetDate has no entries but state.dietActiveDate has entries
+  if (entries.length === 0 && state.dietActiveDate && dietEntries[state.dietActiveDate]?.length > 0) {
+    targetDate = state.dietActiveDate;
+    entries = dietEntries[targetDate];
+  }
+
   const goals = state.dietGoals || {};
 
   const summary = calculateDaySummary(entries);

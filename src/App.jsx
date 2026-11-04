@@ -23,6 +23,7 @@ import Routines from './pages/Routines';
 import Habits from './pages/Habits';
 import Gym from './pages/Gym';
 import Diet from './pages/Diet';
+import Diary from './pages/Diary';
 import Admin from './pages/Admin';
 import Projects from './pages/Projects';
 import Goals from './pages/Goals';
@@ -40,13 +41,12 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './lib/firebase';
 import { NotificationService } from './lib/notifications';
-import { App as CapApp } from '@capacitor/app';
 
 const PAGES = {
   dashboard: Dashboard, jarvis: Jarvis, today: TodayTasks, calendar: Calendar,
   analytics: Analytics, focus: FocusMode, report: MonthlyReport,
   settings: Settings, archive: Archive, ai: AIInsights,
-  routines: Routines, habits: Habits, gym: Gym, diet: Diet, guide: Guide,
+  routines: Routines, habits: Habits, gym: Gym, diet: Diet, diary: Diary, guide: Guide,
   admin: Admin,
   projects: Projects, goals: Goals, secondBrain: SecondBrain,
   learning: Learning, timeIntelligence: TimeIntelligence, automations: Automations,
@@ -90,6 +90,8 @@ export default function App() {
       const hash = window.location.hash.toLowerCase();
       if (path === '/admin' || hash === '#admin') {
         setPage('admin');
+      } else if (path === '/diary' || hash === '#diary') {
+        setPage('diary');
       }
     };
     handleUrlRoute();
@@ -239,28 +241,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', handle);
   }, []);
 
-  // Native Android Back Button Handler
+  // Web browser Back Button & History Handler
   useEffect(() => {
-    let listenerHandle = null;
-
-    CapApp.addListener('backButton', () => {
+    const handlePopState = () => {
       const { goBack } = useStore.getState();
       if (searchOpen) { setSearchOpen(false); return; }
       if (fabTaskOpen) { setFabTaskOpen(false); return; }
       if (mobileOpen) { setMobileOpen(false); return; }
-      
-      const movedBack = goBack();
-      if (!movedBack) {
-        CapApp.exitApp();
-      }
-    }).then(handle => {
-      listenerHandle = handle;
-    }).catch(() => {});
-
-    return () => {
-      if (listenerHandle) listenerHandle.remove();
+      goBack();
     };
-  }, [currentPage, setPage, searchOpen, fabTaskOpen, mobileOpen]);
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [searchOpen, fabTaskOpen, mobileOpen]);
 
   // Splash / Auth Loading screen
   if (authLoading || (user && !isDataLoaded)) {

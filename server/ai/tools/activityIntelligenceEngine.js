@@ -59,7 +59,8 @@ export function resolveDateRange(queryText = '', baseToday = null) {
 
   // 5. "Yesterday"
   if (q.includes('yesterday')) {
-    const d = new Date(Date.now() - 86400000);
+    const baseTime = baseToday ? new Date(baseToday + 'T12:00:00Z').getTime() : Date.now();
+    const d = new Date(baseTime - 86400000);
     const yStr = d.toISOString().split('T')[0];
     return {
       startDate: yStr,

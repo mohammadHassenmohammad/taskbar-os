@@ -21,6 +21,8 @@ import {
 import { parseNaturalFoodDescription, matchFoodItem, extractMealCategory } from '../dietNLPService.js';
 import { INITIAL_FOOD_DATABASE } from '../foodDatabase.js';
 import { ApplicationTools } from '../../../server/ai/tools/applicationTools.js';
+import { classifyIntent, INTENT_TYPES, orchestrateConversation } from '../../../server/ai/orchestrator.js';
+import { LocalDeterministicProvider } from '../../../server/ai/providers/localProvider.js';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -336,6 +338,117 @@ async function runSuite() {
   // Tool 20: update_nutrition_preferences
   const t20 = tools.update_nutrition_preferences({ dietaryPreference: 'vegetarian' });
   assert(t20.action === 'update_nutrition_preferences' && t20.payload.dietaryPreference === 'vegetarian', 'Tool 20: update_nutrition_preferences');
+
+  console.log('\n--- 7. INTENT CLASSIFICATION & DIET QUERY MATCHING ---');
+  assert(classifyIntent('list everything that I have eaten today') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "list everything that I have eaten today" -> DIET_QUERY');
+  assert(classifyIntent('what did I eat today') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "what did I eat today" -> DIET_QUERY');
+  assert(classifyIntent('what have I eaten today') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "what have I eaten today" -> DIET_QUERY');
+  assert(classifyIntent('what have I eaten') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "what have I eaten" -> DIET_QUERY');
+  assert(classifyIntent('what I ate') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "what I ate" -> DIET_QUERY');
+  assert(classifyIntent('list my meals') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "list my meals" -> DIET_QUERY');
+  assert(classifyIntent('how many calories did I eat') === INTENT_TYPES.DIET_QUERY, 'classifyIntent: "how many calories did I eat" -> DIET_QUERY');
+
+  console.log('\n--- 8. ORCHESTRATION & LOCAL PROVIDER DETAILED MEAL ENUMERATION ---');
+  const contextWithMeals = {
+    today: '2026-11-04',
+    dietEntries: {
+      '2026-11-04': [
+        {
+          id: 'meal-1',
+          foodName: 'Idli with Sambar',
+          meal: 'Breakfast',
+          quantity: 2,
+          unit: 'pieces',
+          calculatedNutrients: { calories: 130, protein: 4.2, carbs: 26, fat: 0.8 }
+        },
+        {
+          id: 'meal-2',
+          foodName: 'Cooked Basmati Rice',
+          meal: 'Lunch',
+          quantity: 150,
+          unit: 'g',
+          calculatedNutrients: { calories: 195, protein: 4.1, carbs: 42, fat: 0.6 }
+        },
+        {
+          id: 'meal-3',
+          foodName: 'Paneer Curry',
+          meal: 'Lunch',
+          quantity: 150,
+          unit: 'g',
+          calculatedNutrients: { calories: 390, protein: 21.0, carbs: 6.5, fat: 31.0 }
+        }
+      ]
+    },
+    dietGoals: {
+      targetCalories: 2100,
+      targetProtein: 140
+    }
+  };
+
+  // Test orchestrator conversation prompt with multiple meals
+  const orchResult = orchestrateConversation({
+    messages: [{ role: 'user', content: 'list everything that I have eaten today' }],
+    context: contextWithMeals
+  });
+
+  assert(orchResult.intent === INTENT_TYPES.DIET_QUERY, 'Orchestrator identifies DIET_QUERY for "list everything that I have eaten today"');
+  assert(orchResult.retrievedData.verifiedNutritionReport.entryCount === 3, 'Orchestrator retrieved all 3 genuine logged meals');
+  assert(orchResult.systemPrompt.includes('Idli with Sambar'), 'Prompt includes Idli with Sambar');
+  assert(orchResult.systemPrompt.includes('Cooked Basmati Rice'), 'Prompt includes Cooked Basmati Rice');
+  assert(orchResult.systemPrompt.includes('Paneer Curry'), 'Prompt includes Paneer Curry');
+  assert(orchResult.systemPrompt.includes('MANDATORY ITEMIZATION REQUIREMENT'), 'Prompt mandates itemizing every meal');
+  assert(!orchResult.systemPrompt.includes('chicken biryani'), 'Prompt strictly forbids hallucinating unlogged foods like biryani');
+
+  // Test LocalDeterministicProvider with multiple meals
+  const localProvider = new LocalDeterministicProvider();
+  const contextForLocal = {
+    ...contextWithMeals,
+    verifiedNutritionToday: {
+      localDate: '2026-11-04',
+      entryCount: 3,
+      totalCalories: 715,
+      totalProtein: 29.3,
+      totalCarbs: 74.5,
+      totalFat: 32.4,
+      targetCalories: 2100,
+      targetProtein: 140,
+      meals: [
+        { name: 'Idli with Sambar', quantity: 2, unit: 'pieces', calories: 130, protein: 4.2, meal: 'Breakfast' },
+        { name: 'Cooked Basmati Rice', quantity: 150, unit: 'g', calories: 195, protein: 4.1, meal: 'Lunch' },
+        { name: 'Paneer Curry', quantity: 150, unit: 'g', calories: 390, protein: 21.0, meal: 'Lunch' }
+      ]
+    }
+  };
+
+  const localResp = await localProvider.generateResponse([
+    { role: 'user', content: 'list everything that I have eaten today' }
+  ], { context: contextForLocal });
+
+  assert(localResp.text.includes('Idli with Sambar') && localResp.text.includes('2 pieces'), 'Local provider enumerates Idli with Sambar portion');
+  assert(localResp.text.includes('Cooked Basmati Rice') && localResp.text.includes('150 g'), 'Local provider enumerates Cooked Basmati Rice');
+  assert(localResp.text.includes('Paneer Curry') && localResp.text.includes('150 g'), 'Local provider enumerates Paneer Curry');
+  assert(localResp.text.includes('715 kcal'), 'Local provider calculates exact total calories 715');
+  assert(localResp.text.includes('29.3g Protein'), 'Local provider calculates exact total protein 29.3g');
+  assert(!localResp.text.toLowerCase().includes('biryani'), 'Local provider never hallucinates biryani');
+
+  // Test LocalDeterministicProvider with 0 meals logged
+  const localZeroResp = await localProvider.generateResponse([
+    { role: 'user', content: 'list everything that I have eaten today' }
+  ], {
+    context: {
+      today: '2026-11-04',
+      verifiedNutritionToday: {
+        localDate: '2026-11-04',
+        entryCount: 0,
+        totalCalories: 0,
+        totalProtein: 0,
+        meals: []
+      }
+    }
+  });
+
+  assert(localZeroResp.text.includes("haven't logged any meals"), 'Local provider truthfully states 0 meals logged');
+  assert(localZeroResp.text.includes("0g"), 'Local provider truthfully states 0g protein');
 
   console.log('\n====================================================================');
   console.log(`   TEST SUITE COMPLETE: ${passedTests}/${totalTests} TESTS PASSED CLEANLY`);

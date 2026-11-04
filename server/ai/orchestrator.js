@@ -33,7 +33,8 @@ export const INTENT_TYPES = {
   BRAIN_QUERY: 'BRAIN_QUERY',
   LEARNING_QUERY: 'LEARNING_QUERY',
   HISTORICAL_INTELLIGENCE: 'HISTORICAL_INTELLIGENCE',
-  CALENDAR_QUERY: 'CALENDAR_QUERY'
+  CALENDAR_QUERY: 'CALENDAR_QUERY',
+  DIARY_QUERY: 'DIARY_QUERY'
 };
 
 export function classifyIntent(userText = '', recentHistory = []) {
@@ -66,13 +67,38 @@ export function classifyIntent(userText = '', recentHistory = []) {
     return INTENT_TYPES.GENERAL_KNOWLEDGE;
   }
 
-  // 6. Action Execution Commands (create, complete, delete, start focus, log water, notes, food logging)
-  if (text.match(/\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save)\s+(task|habit|routine|note|notes|thought|food|meal|workout|focus|water|sleep|steps|session)\b/i) ||
+  // 5B. Inquiries about logged meals / food intake (must take precedence over logging commands)
+  if (
+    text.match(/\b(what did i eat|what have i eaten|what i have eaten|what i ate|what have i had|what did i have|what's in my diet|whats in my diet|list my meals|show my meals)\b/i) ||
+    (text.includes('list') && (text.includes('eat') || text.includes('eaten') || text.includes('food') || text.includes('meal')))
+  ) {
+    return INTENT_TYPES.DIET_QUERY;
+  }
+
+  // 5C. Diary & Journal Inquiries
+  if (
+    text.match(/\b(diary|journal|memories|memory|personal reflection|reflections?|what did i write|show my diary|summarize my diary|search my diary|diary entry|diary entries|entries related to|entry where i)\b/i) ||
+    text.includes('in my diary') || text.includes('to my diary') || text.includes('my journal') ||
+    (text.includes('october') && (text.includes('diary') || text.includes('journal') || text.includes('write') || text.includes('written'))) ||
+    text.includes('what did i write') ||
+    text.includes('what i wrote') ||
+    text.includes('entries related to') ||
+    text.includes('entry where i')
+  ) {
+    return INTENT_TYPES.DIARY_QUERY;
+  }
+
+  // 6. Action Execution Commands (create, complete, delete, start focus, log water, notes, food logging, diary)
+  if (text.match(/\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save)\s+(task|habit|routine|note|notes|thought|food|meal|workout|focus|water|sleep|steps|session|diary|journal)\b/i) ||
+      text.match(/\b(log\s+it|log\s+this|track\s+it|record\s+it|add\s+it|save\s+it|note\s+it|track\s+this)\b/i) ||
+      text.match(/\b(add this to my diary|write a diary entry|create a diary entry|add to my diary|save to diary|create a draft about|save draft)\b/i) ||
       text.match(/\b(note\s+down|take\s+note|take\s+a\s+note|add\s+note|add\s+notes|write\s+note|save\s+note|quick\s+note)\b/i) ||
       text.match(/\b(drink|log)\s+\d+\s*(glasses|ml|liters|cups)?\s*(of\s+)?(water)?/i) ||
       text.match(/\b(start|begin)\s+(\d+)\s*(min|minute|mins)?\s*(focus|pomodoro|timer)/i) ||
-      text.match(/\b(i ate|i had|i consumed|log meal|log food|add breakfast|add lunch|add dinner)\b/i) ||
-      (text.match(/\b(ate|had|consumed)\b/i) && text.match(/\b(idli|idlis|dosa|roti|rotis|chapati|chapatis|rice|dal|sambar|paneer|chicken|egg|eggs|banana|curd|milk|oats|poha|upma|biryani)\b/i))) {
+      (!text.match(/\b(what|list|show|tell me|did i)\b/i) && (
+        text.match(/\b(i have it|i have eaten|i have had|i ate|i had|i consumed|log meal|log food|add breakfast|add lunch|add dinner)\b/i) ||
+        (text.match(/\b(ate|had|consumed|have it|have had|eating)\b/i) && text.match(/\b(idli|idlis|dosa|roti|rotis|chapati|chapatis|rice|dal|sambar|paneer|chicken|egg|eggs|banana|curd|milk|oats|poha|upma|biryani)\b/i))
+      ))) {
     return INTENT_TYPES.ACTION_COMMAND;
   }
 
@@ -152,7 +178,14 @@ export function classifyIntent(userText = '', recentHistory = []) {
   }
 
   // 15. Diet & Nutrition
-  if (text.match(/\b(diet|food|foods|eat|eating|nutrition|calories?|protein|macro|macros)\b/i)) {
+  if (
+    text.match(/\b(diet|food|foods|eat|eats|eaten|ate|eating|meal|meals|intake|nutrition|calories?|protein|macros?|breakfast|lunch|dinner|snack|snacks)\b/i) ||
+    text.toLowerCase().includes('what did i eat') ||
+    text.toLowerCase().includes('what have i eaten') ||
+    text.toLowerCase().includes('what i have eaten') ||
+    text.toLowerCase().includes('what i ate') ||
+    (text.toLowerCase().includes('list') && (text.toLowerCase().includes('eat') || text.toLowerCase().includes('eaten') || text.toLowerCase().includes('food') || text.toLowerCase().includes('meal')))
+  ) {
     return INTENT_TYPES.DIET_QUERY;
   }
 
@@ -335,18 +368,92 @@ Acknowledge the foods and portions, state the exact totals, and output: \`Log me
       break;
 
     case INTENT_TYPES.DIET_QUERY: {
-      const verifiedNut = tools.getVerifiedNutrition({ date: tools.today });
+      let verifiedNut = tools.getVerifiedNutrition({ date: tools.today });
+      // If today has 0 entries, check if dietActiveDate or context has logged meals
+      if (verifiedNut.entryCount === 0 && tools.context.dietActiveDate && tools.context.dietActiveDate !== tools.today) {
+        const activeNut = tools.getVerifiedNutrition({ date: tools.context.dietActiveDate });
+        if (activeNut.entryCount > 0) {
+          verifiedNut = activeNut;
+        }
+      }
+      if (verifiedNut.entryCount === 0 && tools.context.verifiedNutritionToday && tools.context.verifiedNutritionToday.entryCount > 0) {
+        verifiedNut = tools.context.verifiedNutritionToday;
+      }
+
       retrievedData = {
         verifiedNutritionReport: verifiedNut,
-        todayMeals: tools.getFoodEntries({ date: tools.today }),
+        todayMeals: verifiedNut.meals || tools.getFoodEntries({ date: verifiedNut.localDate || tools.today }).meals,
         stats: tools.getNutritionStatistics(),
         goals: tools.getDietGoals()
       };
+
       if (verifiedNut.entryCount === 0) {
-        responseStyleGuidance = `MANDATORY NUTRITION TRUTHFULNESS: The user has logged EXACTLY 0 food entries today (${verifiedNut.localDate}). You MUST state clearly and directly: "You haven't logged any meals or food today, so your consumed protein is 0 grams (Daily target: ${verifiedNut.targetProtein}g)." You are STRICTLY FORBIDDEN from quoting averages, previous days, or fabricating any non-zero number. The recorded total today is strictly 0.`;
+        responseStyleGuidance = `MANDATORY NUTRITION TRUTHFULNESS: The user has logged EXACTLY 0 food entries for ${verifiedNut.localDate || 'today'}. You MUST state clearly and directly: "You haven't logged any meals or food today, so your consumed calories is 0 kcal and protein is 0 grams (Daily target: ${verifiedNut.targetProtein || 120}g)." You are STRICTLY FORBIDDEN from quoting past conversational assumptions, previous sessions, or fabricating any non-zero food (do NOT mention chicken biryani or any other food unless it is explicitly present in verifiedNutritionReport.meals). The recorded total today is strictly 0.`;
       } else {
-        responseStyleGuidance = `State the EXACT verified intake recorded today: ${verifiedNut.totalCalories} kcal, ${verifiedNut.totalProtein}g protein across ${verifiedNut.entryCount} logged meal(s). Compare truthfully against their daily goal (${verifiedNut.targetProtein}g protein).`;
+        const mealsBulletList = (verifiedNut.meals || []).map(m => 
+          `- **${m.name}** (${m.quantity} ${m.unit}) [${m.meal}]: ${m.calories} kcal, ${m.protein}g protein`
+        ).join('\n');
+
+        responseStyleGuidance = `MANDATORY ITEMIZATION REQUIREMENT: The user is asking about their logged diet or what they have eaten.
+You MUST list EVERY SINGLE food item from verifiedNutritionReport.meals below:
+${mealsBulletList}
+
+Summary Totals:
+- Total Calories: ${verifiedNut.totalCalories} kcal (Target: ${verifiedNut.targetCalories || 2000} kcal)
+- Total Protein: ${verifiedNut.totalProtein}g (Target: ${verifiedNut.targetProtein || 120}g)
+- Total Carbs: ${verifiedNut.totalCarbs || 0}g
+- Total Fat: ${verifiedNut.totalFat || 0}g
+- Total Meals Logged: ${verifiedNut.entryCount}
+
+RULES:
+1. When user asks what they have eaten or asks to list everything eaten, you MUST list ALL ${verifiedNut.entryCount} logged item(s) explicitly with their names and portion sizes.
+2. DO NOT state that there is only one meal if there are multiple meals.
+3. DO NOT hallucinate foods not in this list. Never repeat stale conversation history (such as biryani if it is not in the verified meals above).
+4. Clearly state whether they have met their daily protein and calorie goals based on these verified numbers.`;
       }
+      break;
+    }
+
+    case INTENT_TYPES.DIARY_QUERY: {
+      const lowerMsg = lastUserMsg.toLowerCase();
+      const isOctober = lowerMsg.includes('october') || lowerMsg.includes('oct');
+      const isMemories = lowerMsg.includes('memor');
+      const isSearch = lowerMsg.match(/(find|search|where|entries related to|all entries)/i);
+      
+      let dateRangeEntries = null;
+      if (isOctober) {
+        if (lowerMsg.includes('second half')) {
+          dateRangeEntries = tools.get_diary_by_date_range({ startDate: '2026-10-16', endDate: '2026-10-31' });
+        } else if (lowerMsg.includes('first half')) {
+          dateRangeEntries = tools.get_diary_by_date_range({ startDate: '2026-10-01', endDate: '2026-10-15' });
+        } else {
+          dateRangeEntries = tools.get_diary_by_date_range({ startDate: '2026-10-01', endDate: '2026-10-31' });
+        }
+      }
+
+      let searchResults = null;
+      if (isSearch) {
+        const cleanQuery = lowerMsg.replace(/^(find|search for|look for|where is|show|find all entries related to|entries related to)\s+/i, '').trim();
+        searchResults = tools.search_diary_entries({ query: cleanQuery });
+      }
+
+      retrievedData = {
+        todayDiary: tools.get_today_diary(),
+        recentEntries: tools.get_recent_entries({ limit: 5 }),
+        favoriteMemories: isMemories ? tools.get_favorite_entries() : undefined,
+        dateRangeEntries: dateRangeEntries || undefined,
+        searchResults: searchResults || undefined,
+        stats: tools.get_diary_statistics()
+      };
+
+      responseStyleGuidance = `MANDATORY DIARY & MEMORY TRUTHFULNESS:
+The user is asking about their personal Diary OS records, past reflections, memories, or daily writing.
+You MUST answer strictly using the real stored records provided in RETRIEVED APPLICATION DATA.
+- If asked "What did I write today?": Inspect todayDiary. If todayDiary.count === 0, state directly: "You haven't written any diary entries today yet." If entries exist, summarize each entry title, mood, and content accurately.
+- If asked about October or another date range: Inspect dateRangeEntries. State the exact entries, dates, titles, and excerpts found. If 0 entries exist for that date range, clearly state that no diary entries were logged during that period.
+- If asked about memories or favorites: Cite the exact favorite/memory entries recorded.
+- If asked to search for entries (e.g. "Find all entries related to Java" or project): Cite the matching entries found in searchResults.
+- STRICT DIRECTIVE: NEVER invent, hallucinate, or fabricate unrecorded diary entries or personal experiences.`;
       break;
     }
 
@@ -451,14 +558,53 @@ Cite dates and specific item titles accurately. If no records are found in a sec
       responseStyleGuidance = `Respond naturally, intelligently, and contextually to the user's message. Only cite TaskBar OS metrics if relevant to their inquiry.`;
   }
 
-  const systemPrompt = `You are JARVIS for TaskBar OS — an articulate, highly capable, witty, and thoughtful personal AI companion.
+  // Detect language of the current user input to enforce strict language consistency
+  const isTelugu = /[\u0C00-\u0C7F]/.test(lastUserMsg) || /\b(namaskaram|meeru|ela|unnaru|bagunnara|enti|cheppandi)\b/i.test(lastUserMsg);
+  const isHindi = /[\u0900-\u097F]/.test(lastUserMsg) || /\b(namaste|theek|kya|hai|badiya|accha|kaise|kripya|dost|dhanyawad|aapko|shukriya|mujhe|bataiye|karo|karein|bolo|haan|nahi)\b/i.test(lastUserMsg);
+  let languageDirective = '';
+  if (isTelugu) {
+    languageDirective = 'STRICT LANGUAGE DIRECTIVE: The user\'s input is in Telugu. You MUST reply in Telugu.';
+  } else if (isHindi) {
+    languageDirective = 'STRICT LANGUAGE DIRECTIVE: The user\'s input is in Hindi. You MUST reply in Hindi / conversational Hinglish.';
+  } else {
+    languageDirective = 'STRICT LANGUAGE DIRECTIVE: The user\'s latest message is in English. You MUST reply exclusively in clear, natural, sophisticated English. Never reply in Roman Hindi, Hinglish, or Telugu unless explicitly asked.';
+  }
+
+  // Two Internal Processing Paths:
+  // Path A: Quick Conversation Mode (greetings, casual questions, motivation, general knowledge) -> Lean prompt, sub-second TTFT
+  // Path B: Full Agent Execution Mode (application data queries, action commands, diary, diet, calendar) -> Authoritative data integration
+  const isQuickConversation = [
+    INTENT_TYPES.GREETING,
+    INTENT_TYPES.CASUAL,
+    INTENT_TYPES.GENERAL_KNOWLEDGE,
+    INTENT_TYPES.MOTIVATION,
+    INTENT_TYPES.EMOTIONAL_SUPPORT
+  ].includes(intent);
+
+  let systemPrompt = '';
+
+  if (isQuickConversation) {
+    systemPrompt = `You are JARVIS for TaskBar OS — an articulate, highly capable, witty, and thoughtful personal AI assistant.
+${languageDirective}
+
+CRITICAL FAST-RESPONSE DIRECTIVES:
+1. Start answering immediately with your very first sentence without introductory filler or delay.
+2. For greetings and casual social check-ins: Reply in 1 to 2 punchy, sophisticated sentences.
+3. For general knowledge and technical questions: Explain clearly and accurately with clean structure.
+4. For emotional support and motivation: Listen with warm empathy, deliver genuine grounded encouragement, and avoid corporate clichés.
+5. NEVER say "As an AI language model..." or output robotic headers like "TaskBar OS Intelligence Briefing".
+
+${responseStyleGuidance ? `STYLE & INTENT GUIDANCE:\n${responseStyleGuidance}\n` : ''}`;
+  } else {
+    systemPrompt = `You are JARVIS for TaskBar OS — an articulate, highly capable, witty, and thoughtful personal AI companion.
 You communicate naturally and intelligently like an exceptional colleague.
+${languageDirective}
 
 CRITICAL DIRECTIVES:
 1. NEVER output robotic system headings like "TaskBar OS Intelligence Briefing" or "I have evaluated your local metrics".
 2. NEVER say "As an AI language model..." or repeat "As your TaskBar OS Companion...".
-3. SUB-SECOND RAPID RESPONSE DIRECTIVE: Start your response with a direct answer in the very first sentence without hesitation or introductory filler phrases. For greetings, casual questions, and operational commands, reply in 1 to 2 direct, punchy sentences so streaming and voice playback start within 1 second. Never dump unsolicited statistics unless specifically requested.
-4. For technical, educational, or general knowledge questions (e.g. programming, science, history), explain thoroughly and accurately with clean markdown.
+3. SUB-SECOND RAPID RESPONSE DIRECTIVE: Start your response with a direct answer in the very first sentence without hesitation or introductory filler phrases. Never dump unsolicited statistics unless specifically requested.
+4. For technical, educational, or general knowledge questions, explain thoroughly and accurately with clean markdown.
 5. For emotional conversations (tired, burnout, bad day), listen with deep empathy and patience before offering advice.
 6. ABSOLUTE TRUTHFULNESS & ZERO INVENTED USER DATA: When answering questions about user activity, tasks, workouts, hydration, sleep, or nutrition, you MUST strictly use the RETRIEVED APPLICATION DATA below. If the retrieved records show 0 meals, 0g protein, 0 calories, 0 workouts, or no recorded events for a given date, you MUST report 0. You are strictly forbidden from estimating, fabricating numbers, or quoting averages as today's consumption. If no data exists, clearly report that no records have been logged. Never invent fictional numbers.
 7. Understand conversational references ("that", "it", "last week", "compare them", "what about yesterday") from the recent chat history.
@@ -477,13 +623,16 @@ CRITICAL DIRECTIVES:
 - To start a focus block: include \`Start focus session: <minutes> mins\` on its own line.
 - To log hydration: include \`Log water: <amount> glasses\` on its own line.
 - To mark habit complete: include \`Mark habit complete: "<Habit Name>"\` on its own line.
+- To create a diary entry: include \`Create diary entry: "<Title>"\` on its own line.
+- To update a diary entry: include \`Update diary entry: "<Title>"\` on its own line.
+- To delete a diary entry: include \`Delete diary entry: "<ID>"\` on its own line.
 The application engine renders an interactive action card allowing the user to approve and execute it with one click.
 CRITICAL DIRECTIVE: A NOTE is NOT a TASK. When a user asks to add or save a note (e.g. "add note 'fayaz'"), NEVER create a task for it. Always output \`Add note: "<Content>"\`.
-When creating items with customizable options (routines, tasks, habits), the UI embeds interactive selection chips (Domain, Priority, Frequency, Time) so the user can directly configure fields before approving.
 
 ${responseStyleGuidance ? `STYLE & INTENT GUIDANCE:\n${responseStyleGuidance}\n` : ''}
 ${retrievedData ? `RETRIEVED APPLICATION DATA (Real Stored Records):\n${JSON.stringify(retrievedData, null, 2)}\n` : ''}
 ${preferences && Object.keys(preferences).length > 0 ? `USER PREFERENCES:\n${JSON.stringify(preferences, null, 2)}\n` : ''}`;
+  }
 
   return {
     intent,

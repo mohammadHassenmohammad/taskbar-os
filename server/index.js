@@ -1,6 +1,7 @@
 import http from 'http';
 import { handleAIRequest } from './ai/handler.js';
 import { handleCalendarRequest } from './calendar/handler.js';
+import { handleTTSRequest } from './tts/handler.js';
 import { validatePayloadSize } from './ai/security.js';
 
 const PORT = parseInt(process.env.PORT || '5174', 10);
@@ -9,12 +10,14 @@ const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
-  if (pathname.startsWith('/api/ai') || pathname.startsWith('/api/calendar')) {
+  if (pathname.startsWith('/api/ai') || pathname.startsWith('/api/calendar') || pathname.startsWith('/api/tts')) {
     if (req.method === 'GET' || req.method === 'OPTIONS' || req.method === 'HEAD' || req.method === 'DELETE' || req.readableEnded) {
       if (pathname.startsWith('/api/ai')) {
         handleAIRequest(req, res, pathname, {});
       } else if (pathname.startsWith('/api/calendar')) {
         handleCalendarRequest(req, res, pathname, {});
+      } else if (pathname.startsWith('/api/tts')) {
+        handleTTSRequest(req, res, pathname, {});
       }
       return;
     }
@@ -47,6 +50,8 @@ const server = http.createServer((req, res) => {
         handleAIRequest(req, res, pathname, parsedBody);
       } else if (pathname.startsWith('/api/calendar')) {
         handleCalendarRequest(req, res, pathname, parsedBody);
+      } else if (pathname.startsWith('/api/tts')) {
+        handleTTSRequest(req, res, pathname, parsedBody);
       }
     });
   } else {

@@ -118,26 +118,23 @@ export function useAI() {
     toast.success('Conversation messages cleared');
   };
 
-  // Stop Generation
+  // Stop Generation & Interruption
   const stopGeneration = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    voiceManager.stopSpeaking();
     setIsStreaming(false);
     setLoading(false);
   };
 
-  // Send Message with Streaming support
+  // Send Message with Real-Time Streaming Speech support
   const sendMessage = async (userText) => {
     if (!userText || !userText.trim() || loading || isStreaming) return;
     
-    // Prime the browser SpeechSynthesis engine synchronously within the user click gesture
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      try {
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-      } catch {}
-    }
+    // Interrupt any previous audio or playback immediately
+    voiceManager.stopSpeaking();
     
     const userMsg = {
       id: `msg_${Date.now()}`,
@@ -163,8 +160,27 @@ export function useAI() {
     abortControllerRef.current = controller;
 
     try {
-      const context = prepareFullContext(store);
+      // 1. Direct Autonomous Action Execution (if user commanded a supported action)
+      let directExecution = null;
+      try {
+        directExecution = await ActionExecutionService.detectAndExecuteDirectCommand(userText.trim());
+      } catch (execErr) {
+        console.warn('[useAI] Pre-execution error:', execErr);
+      }
+
+      // Refresh store context so AI has the latest committed data (including just-logged food, tasks, etc.)
+      const currentFreshStore = useStore.getState();
+      const context = prepareFullContext(currentFreshStore);
       const preferences = aiMemoryService.getPreferences();
+
+      // Check if voice output is active
+      const vSettings = currentFreshStore.voiceSettings || {};
+      const isVoiceActive = (vSettings.voiceOutputEnabled ?? vSettings.voiceEnabled ?? true) || voiceManager.talkbackEnabled;
+
+      // Start streaming speech session immediately
+      if (isVoiceActive) {
+        voiceManager.startStreamingSpeech(userText.trim(), vSettings);
+      }
 
       let streamAccumulator = '';
 
@@ -177,30 +193,52 @@ export function useAI() {
         onChunk: (chunk, total) => {
           streamAccumulator = total;
           setStreamingContent(total);
+          
+          // Stream token directly to sentence buffer for low-latency speech generation
+          if (isVoiceActive) {
+            voiceManager.feedSpeechToken(chunk);
+          }
         },
-        onDone: (finalText) => {
+        onDone: async (finalText) => {
+          // Complete streaming speech session
+          if (isVoiceActive) {
+            voiceManager.finishStreamingSpeech();
+          }
+
           const contentToSave = finalText || streamAccumulator;
           if (contentToSave) {
+            const currentStore = useStore.getState();
+            const perms = currentStore.integrationPermissions || {};
+
+            // If autonomous actions enabled and proposal exists in contentToSave, auto-execute if not already done
+            if (perms.autonomousActions && !directExecution) {
+              const mealMatch = contentToSave.match(/Log meal[:\s]+"([^"]+)"/i) || 
+                                contentToSave.match(/Logging\s+([^\n.]+?)\s+to your nutrition tracker/i);
+              if (mealMatch) {
+                try {
+                  await ActionExecutionService.executeAction('log_meal', { description: mealMatch[1].trim() });
+                } catch (e) {
+                  console.warn('[useAI] Auto-executing meal proposal error:', e);
+                }
+              }
+            }
+
+            const metrics = voiceManager.lastMetrics || null;
+
             const aiMsg = {
               id: `msg_${Date.now() + 1}`,
               role: 'assistant',
               content: contentToSave,
               timestamp: new Date().toISOString(),
-              mode: currentMode
+              mode: currentMode,
+              directExecution,
+              metrics
             };
 
             updateActiveConversation(conv => ({
               ...conv,
               messages: [...newHistory, aiMsg]
             }));
-
-            // Dispatch spoken response if voice output or talkback active
-            const currentStore = useStore.getState();
-            const vSettings = currentStore.voiceSettings || {};
-            const isVoiceActive = (vSettings.voiceOutputEnabled ?? vSettings.voiceEnabled ?? true);
-            if (isVoiceActive || voiceManager.talkbackEnabled) {
-              voiceManager.speakAssistantResponse(userText.trim(), contentToSave, vSettings);
-            }
           }
           setStreamingContent('');
           setIsStreaming(false);
@@ -208,6 +246,9 @@ export function useAI() {
           abortControllerRef.current = null;
         },
         onError: (err) => {
+          if (isVoiceActive) {
+            voiceManager.stopSpeaking();
+          }
           throw err;
         }
       });

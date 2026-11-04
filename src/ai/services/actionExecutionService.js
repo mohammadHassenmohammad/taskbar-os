@@ -665,6 +665,44 @@ export class ActionExecutionService {
           };
         }
 
+        // ==========================================
+        // 9B. DIARY OS OPERATIONS
+        // ==========================================
+        case 'create_diary_entry':
+        case 'add_diary_entry': {
+          const raw = payload.title || payload.text || payload.content || 'Daily Reflection';
+          const clean = String(raw).replace(/^["']|["']$/g, '').trim();
+          const title = payload.title && payload.title !== clean ? payload.title : (clean.length > 50 ? clean.slice(0, 47) + '...' : clean);
+          const entry = store.addDiaryEntry({
+            title,
+            content: payload.content || clean,
+            date: targetDate,
+            categoryId: payload.categoryId || 'daily_journal',
+            tags: payload.tags || ['jarvis', 'reflection']
+          });
+          toast.success(`Preserved in Diary OS: "${title}"`, { icon: '📖' });
+          return {
+            success: true,
+            action: actionType,
+            message: `Recorded diary entry "${title}" in Diary OS for ${targetDate}.`,
+            entryId: entry?.id
+          };
+        }
+
+        case 'delete_diary_entry': {
+          const query = payload.id || payload.title;
+          const entries = store.diaryEntries || [];
+          const match = entries.find(e => e.id === query || normStr(e.title) === normStr(query));
+          if (!match) throw new Error(`Could not find diary entry matching "${query}".`);
+          store.deleteDiaryEntry(match.id);
+          toast.success(`Removed diary entry: "${match.title}"`);
+          return {
+            success: true,
+            action: actionType,
+            message: `Deleted diary entry "${match.title}".`
+          };
+        }
+
         case 'create_project': {
           store.addProject({
             title: payload.title || payload.name,
@@ -863,5 +901,159 @@ export class ActionExecutionService {
         error: err.message
       };
     }
+  }
+
+  /**
+   * Automatically detects and executes direct user commands (e.g. food logging,
+   * hydration, task creation, diary capture) autonomously when permissions allow.
+   */
+  static async detectAndExecuteDirectCommand(userText = '', options = {}) {
+    const store = useStore.getState();
+    const permissions = store.integrationPermissions || {};
+    if (permissions.autonomousActions === false) return null;
+
+    const trimmed = (userText || '').trim();
+    if (!trimmed) return null;
+
+    // 1. Direct Meal / Food Logging Command
+    const isFoodLog = (
+      trimmed.match(/\b(log\s+it|log\s+this|track\s+it|record\s+it)\b/i) ||
+      trimmed.match(/\b(i have it|i have had|i have eaten|i ate|i had|i consumed)\b/i) ||
+      trimmed.match(/^(?:log|record|add)\s+(?:meal|food|diet|lunch|dinner|breakfast|snack)[:\s]*/i) ||
+      trimmed.match(/^(?:log|record|add)\s+\d+\s*(?:g|grams?|kg|bowl|bowls?|piece|pieces?|plate|plates?|serving|servings?|glass|cups?)\b/i)
+    ) && !trimmed.match(/\b(what did i|what have i|what's in my|how many calories|list everything|show my meals|review my)\b/i);
+
+    if (isFoodLog) {
+      const parsed = parseNaturalFoodDescription(trimmed, store.customFoods || []);
+      if (parsed.isValid && parsed.items.length > 0) {
+        const targetDate = resolveNaturalDate(options.date || 'today');
+        store.logMeal(parsed.mealType, parsed.items, targetDate);
+        
+        const summary = parsed.items.map(i => `${i.quantity}${i.unit} ${i.foodName}`).join(', ');
+        toast.success(`Logged ${summary} (${parsed.totals.calories} kcal)`, { icon: '🥗' });
+        
+        store.recordToolExecution({
+          tool: 'log_meal',
+          payload: { text: trimmed, mealType: parsed.mealType, items: parsed.items, targetDate },
+          result: { totals: parsed.totals, itemsCount: parsed.items.length },
+          status: 'success'
+        });
+
+        return {
+          executed: true,
+          action: 'log_meal',
+          message: `Logged ${parsed.items.length} item(s) to ${parsed.mealType} (${parsed.totals.calories} kcal, ${parsed.totals.protein}g protein): ${summary}.`,
+          parsed
+        };
+      }
+    }
+
+    // 2. Direct Hydration Command (e.g. "log 2 glasses of water", "drank 3 glasses of water")
+    const waterMatch = trimmed.match(/(?:drink|drank|log|hydrate)\s+(\d+)\s*(?:glasses|glass|cups|cups of|glasses of)?\s*(?:water)?/i) ||
+                       trimmed.match(/(?:log|add)\s+(\d+)\s*(?:glasses|glass)\s*of\s*water/i);
+    if (waterMatch) {
+      const amount = parseInt(waterMatch[1], 10);
+      if (amount > 0 && amount <= 30) {
+        const targetDate = resolveNaturalDate(options.date || 'today');
+        store.logWater(targetDate, amount);
+        toast.success(`Logged ${amount} glass${amount > 1 ? 'es' : ''} of water`, { icon: '💧' });
+        return {
+          executed: true,
+          action: 'log_water',
+          message: `Logged ${amount} glass${amount > 1 ? 'es' : ''} of water to hydration tracker.`
+        };
+      }
+    }
+
+    // 3. Direct Task Creation Command (e.g. "create task Buy milk", "add task Prepare slides for tomorrow")
+    const taskMatch = trimmed.match(/^(?:create|add|schedule)\s+task[:\s]+"([^"]+)"/i) ||
+                      trimmed.match(/^(?:create|add)\s+task[:\s]+(.+)$/i) ||
+                      trimmed.match(/^(?:remind me to|create a task to)\s+(.+)$/i);
+    if (taskMatch) {
+      const taskTitle = taskMatch[1].trim();
+      if (taskTitle.length > 1 && !taskTitle.toLowerCase().startsWith('what') && !taskTitle.toLowerCase().startsWith('show')) {
+        const targetDate = resolveNaturalDate(options.date || 'today');
+        store.addTask({
+          title: taskTitle,
+          priority: 'Medium',
+          category: 'Work',
+          completed: false
+        }, targetDate);
+        toast.success(`Task scheduled: "${taskTitle}"`, { icon: '✅' });
+        return {
+          executed: true,
+          action: 'create_task',
+          message: `Scheduled task "${taskTitle}" for ${targetDate}.`
+        };
+      }
+    }
+
+    // 4. Direct Quick Note (e.g. "add note Review codebase", "note down Call client")
+    const noteMatch = trimmed.match(/^(?:note down|take note|add note|save note)[:\s]+(.+)$/i);
+    if (noteMatch) {
+      const noteText = noteMatch[1].trim();
+      if (noteText.length > 1) {
+        const targetDate = resolveNaturalDate(options.date || 'today');
+        store.addQuickNote(targetDate, noteText);
+        store.addMissionNote(targetDate, noteText);
+        toast.success(`Note captured: "${noteText}"`, { icon: '📝' });
+        return {
+          executed: true,
+          action: 'create_note',
+          message: `Captured note "${noteText}" in scratchpad & mission debrief.`
+        };
+      }
+    }
+
+    // 5. Direct Diary OS Entry (e.g. "add to diary Today was great", "write diary entry Learned WebAssembly")
+    const diaryMatch = trimmed.match(/^(?:add to diary|write in diary|write diary entry|dear diary|save to diary)[:\s]+(.+)$/i);
+    if (diaryMatch) {
+      const diaryText = diaryMatch[1].trim();
+      if (diaryText.length > 1) {
+        const targetDate = resolveNaturalDate(options.date || 'today');
+        store.addDiaryEntry({
+          title: diaryText.length > 40 ? diaryText.slice(0, 37) + '...' : diaryText,
+          content: diaryText,
+          date: targetDate,
+          categoryId: 'daily_journal',
+          tags: ['jarvis']
+        });
+        toast.success(`Diary entry preserved`, { icon: '📖' });
+        return {
+          executed: true,
+          action: 'create_diary_entry',
+          message: `Saved entry to Diary OS for ${targetDate}.`
+        };
+      }
+    }
+
+    // 6. Direct Workout Complete
+    if (trimmed.match(/^(?:mark workout complete|workout complete|workout done|finished workout)$/i)) {
+      const targetDate = resolveNaturalDate(options.date || 'today');
+      await store.completeWorkout(targetDate);
+      toast.success(`Workout completed for ${targetDate}!`, { icon: '🏋️' });
+      return {
+        executed: true,
+        action: 'complete_workout',
+        message: `Marked workout completed for ${targetDate}.`
+      };
+    }
+
+    // 7. Direct Focus Timer (e.g. "start 25 min focus", "start focus session")
+    const focusMatch = trimmed.match(/^(?:start|begin)\s+(\d+)\s*(?:min|mins|minute|minutes)?\s*(?:focus|pomodoro)/i);
+    if (focusMatch) {
+      const mins = parseInt(focusMatch[1], 10) || 25;
+      if (typeof store.startFocusSession === 'function') {
+        store.startFocusSession(mins);
+      }
+      toast.success(`Focus session primed: ${mins}m`, { icon: '⏱️' });
+      return {
+        executed: true,
+        action: 'start_focus',
+        message: `Primed a ${mins}-minute focus session.`
+      };
+    }
+
+    return null;
   }
 }

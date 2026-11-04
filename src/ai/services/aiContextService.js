@@ -297,9 +297,18 @@ export function prepareFullContext(state) {
 
   if (privacy.includeNutrition !== false) {
     context.nutrition = prepareNutritionContext(state, 7);
-    context.verifiedNutritionToday = getAuthoritativeNutritionReport(state, todayStr);
+    const activeDate = state.dietActiveDate || todayStr;
+    context.dietActiveDate = activeDate;
     
-    // Pruned 7-day diet entries for historical queries
+    // Authoritative report for today and active date
+    const todayReport = getAuthoritativeNutritionReport(state, todayStr);
+    const activeReport = activeDate !== todayStr ? getAuthoritativeNutritionReport(state, activeDate) : todayReport;
+    
+    // If today has 0 entries but activeDate has entries, prefer activeReport for context
+    context.verifiedNutritionToday = todayReport.entryCount > 0 ? todayReport : (activeReport.entryCount > 0 ? activeReport : todayReport);
+    context.verifiedNutritionActiveDate = activeReport;
+    
+    // Complete recent diet entries for accurate tool queries
     const prunedDiet = {};
     const dateInterval = eachDayOfInterval({
       start: subDays(new Date(), 7),
@@ -318,6 +327,19 @@ export function prepareFullContext(state) {
         }));
       }
     });
+
+    // Guarantee active date entries are included
+    if (state.dietEntries?.[activeDate] && state.dietEntries[activeDate].length > 0) {
+      prunedDiet[activeDate] = state.dietEntries[activeDate].map(e => ({
+        id: e.id,
+        foodName: e.foodName || e.name || 'Food item',
+        meal: e.meal || e.mealType || 'Meal',
+        quantity: e.quantity,
+        unit: e.unit,
+        calculatedNutrients: e.calculatedNutrients
+      }));
+    }
+
     context.dietEntries = prunedDiet;
     context.dietGoals = state.dietGoals || {};
   }
@@ -381,6 +403,25 @@ export function prepareFullContext(state) {
   context.notes = state.quickNotes || [];
   context.habitLogs = state.habitLogs || {};
   context.focusSessions = state.focusSessions || [];
+
+  // Diary OS Context
+  const allDiary = state.diaryEntries || [];
+  context.diaryEntries = allDiary.map(e => ({
+    id: e.id,
+    title: e.title,
+    content: e.content,
+    date: e.date,
+    time: e.time,
+    category: e.category || e.categoryId,
+    tags: e.tags,
+    mood: e.mood,
+    favorite: e.favorite,
+    pinned: e.pinned,
+    isDraft: e.isDraft,
+    wordCount: e.wordCount,
+    reflectionAnswers: e.reflectionAnswers
+  }));
+  context.diaryCategories = state.diaryCategories || [];
 
   return context;
 }
