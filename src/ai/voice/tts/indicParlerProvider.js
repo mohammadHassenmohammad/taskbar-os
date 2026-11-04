@@ -342,9 +342,8 @@ export class IndicParlerTTSProvider {
       const sentenceCandidate = match[1];
       const wordCount = sentenceCandidate.trim().split(/\s+/).filter(Boolean).length;
 
-      // Immediate sentence dispatch: slice off as soon as a complete sentence unit forms
-      // Even single-word exclamations ("Remarkable.", "Understood.", "Certainly.") are dispatched immediately
-      if (wordCount >= 1 || this.streamingSentenceBuffer.length > 50) {
+      // Complete grammatical sentence unit (ending in . ! ? । \n)
+      if (wordCount >= 1) {
         this.streamingSentenceBuffer = match[2];
         const cleanedSentence = sanitizeTextForSpeech(sentenceCandidate);
         if (cleanedSentence && cleanedSentence.length >= 2) {
@@ -352,20 +351,7 @@ export class IndicParlerTTSProvider {
         }
         match = this.streamingSentenceBuffer.match(sentenceBoundaryRegex);
       } else {
-        // Buffer very short incomplete fragments
         break;
-      }
-    }
-
-    // Safety clause boundary: if buffer is getting long (> 65 chars) and contains a natural clause
-    if (this.streamingSentenceBuffer.length > 65) {
-      const clauseMatch = this.streamingSentenceBuffer.match(/^([\s\S]*?[,:\u2014-]\s+)([\s\S]*)$/);
-      if (clauseMatch) {
-        const clause = sanitizeTextForSpeech(clauseMatch[1]);
-        if (clause && clause.length >= 6) {
-          this._enqueueSentence(clause);
-          this.streamingSentenceBuffer = clauseMatch[2];
-        }
       }
     }
   }

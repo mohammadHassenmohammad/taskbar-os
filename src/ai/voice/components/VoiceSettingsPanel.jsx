@@ -16,39 +16,29 @@ import toast from 'react-hot-toast';
 
 const TEST_EMOTION_SAMPLES = [
   {
+    emotion: 'cinematic',
+    label: 'Cinematic',
+    sample: "JARVIS neural systems fully calibrated and ready for operations."
+  },
+  {
     emotion: 'sarcastic',
     label: 'Sarcastic',
     sample: "Remarkable. Your to-do list is beginning to look like an archaeological expedition."
   },
   {
-    emotion: 'funny',
-    label: 'Funny',
-    sample: "Why do programmers prefer dark mode? Because light attracts bugs, obviously."
-  },
-  {
-    emotion: 'emotional',
-    label: 'Emotional',
-    sample: "I understand how hard this has been. Take a quiet moment to breathe; you are not alone."
-  },
-  {
-    emotion: 'motivational',
-    label: 'Motivational',
-    sample: "Greatness is not handed down. Stand tall, lock in your focus, and crush today's objectives."
+    emotion: 'calm',
+    label: 'Calm',
+    sample: "All telemetry parameters are steady. Take a breath; we are right on track."
   },
   {
     emotion: 'serious',
     label: 'Serious',
-    sample: "System parameters detected anomalies. We must proceed with methodical precision."
+    sample: "Anomalies detected in active sector. We must proceed with methodical precision."
   },
   {
-    emotion: 'calm',
-    label: 'Calm',
-    sample: "Let us unwind for the evening. Steady your breath, release the tension, and rest well."
-  },
-  {
-    emotion: 'excited',
-    label: 'Excited',
-    sample: "Outstanding breakthrough! Every single task crushed ahead of schedule!"
+    emotion: 'empathetic',
+    label: 'Empathetic',
+    sample: "I understand how challenging this has been. Take a quiet moment; you are not alone."
   }
 ];
 

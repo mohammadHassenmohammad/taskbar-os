@@ -18,17 +18,17 @@ export const INDIC_PARLER_EMOTIONS = {
   cinematic: {
     id: 'cinematic',
     name: 'Cinematic',
-    description: 'A mature male speaker with a deep, composed and sophisticated voice. He speaks clearly with measured pacing, natural pauses, refined articulation and subtle expressive intonation.',
+    description: "A mature male speaker with a deep, composed and articulate voice. He speaks clearly at a fluent, continuous conversational pace with crystal-clear delivery.",
     pitch: 'deep',
-    pace: 'measured',
+    pace: 'fluent',
     indic_accent: 'refined'
   },
   sarcastic: {
     id: 'sarcastic',
     name: 'Sarcastic',
-    description: 'A mature male speaker delivering the sentence with dry humour, understated irony and a slightly amused tone. His delivery is controlled, intelligent, natural and playfully sarcastic without exaggeration.',
+    description: "A mature male speaker delivering the sentence with intelligent dry wit and understated irony. His delivery is smooth, continuous and naturally conversational.",
     pitch: 'balanced',
-    pace: 'measured',
+    pace: 'smooth',
     indic_accent: 'wry'
   },
   dry_humour: {
