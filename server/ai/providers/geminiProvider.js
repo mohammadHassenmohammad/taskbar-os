@@ -9,17 +9,17 @@ export class GeminiProvider extends BaseAIProvider {
   constructor(config = {}) {
     super('gemini');
     this.apiKey = config.apiKey || process.env.GEMINI_API_KEY || '';
-    this.preferredModel = config.model || process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+    this.preferredModel = config.model || process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     this.model = this.preferredModel;
-    this.analysisModel = config.analysisModel || process.env.GEMINI_ANALYSIS_MODEL || 'gemini-3.1-flash-lite';
-    this.fallbackModel = config.fallbackModel || process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite-preview';
+    this.analysisModel = config.analysisModel || process.env.GEMINI_ANALYSIS_MODEL || 'gemini-flash-lite-latest';
+    this.fallbackModel = config.fallbackModel || process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
     this.endpoint = 'https://generativelanguage.googleapis.com/v1beta';
     
     // Model Discovery Cache & Retirement Tracking
     this.discoveredModels = [];
     this.modelsLastDiscoveredAt = 0;
     this.modelDiscoveryTtlMs = 60 * 60 * 1000; // 1 hour
-    this.retiredModels = new Set(); // Tracks models reported as retired/unavailable by Google
+    this.retiredModels = new Set(['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']); // Avoid quota-exhausted & retired models
     this.lastResolvedModel = this.preferredModel;
     this.lastSuccessfulRequestAt = null;
     this.lastConnectionError = null;
@@ -122,11 +122,9 @@ export class GeminiProvider extends BaseAIProvider {
 
     // Priority candidate models for free-tier eligible generation
     const priorityOrder = [
-      'gemini-3.1-flash-lite',
-      'gemini-3.1-flash-lite-preview',
       'gemini-flash-lite-latest',
+      'gemini-3.1-flash-lite',
       'gemini-3.5-flash-lite',
-      'gemini-3.5-flash',
       'gemini-3.8-flash'
     ];
 
@@ -323,7 +321,7 @@ export class GeminiProvider extends BaseAIProvider {
 
       try {
         const streamController = new AbortController();
-        const connectTimeout = setTimeout(() => streamController.abort(), 6000);
+        const connectTimeout = setTimeout(() => streamController.abort(), 10000);
 
         const response = await fetch(url, {
           method: 'POST',

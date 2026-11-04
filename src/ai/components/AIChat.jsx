@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import AIMessage from './AIMessage';
 import { voiceManager, VOICE_STATES } from '../voice/voiceStateManager';
+import { indicParlerTTS } from '../voice/tts/indicParlerProvider';
 import { ContextualSpeechCorrector } from '../voice/contextualCorrector';
 import { useStore } from '../../store/useStore';
 
@@ -123,6 +124,9 @@ export default function AIChat({ ai }) {
     e?.preventDefault();
     const textToSend = inputText.trim();
     if (!textToSend || loading || isStreaming) return;
+    try {
+      indicParlerTTS.getAudioContext()?.resume().catch(() => {});
+    } catch (_e) {}
     setInputText('');
     voiceManager.clearTranscripts();
     sendMessage(textToSend);

@@ -342,8 +342,9 @@ export class IndicParlerTTSProvider {
       const sentenceCandidate = match[1];
       const wordCount = sentenceCandidate.trim().split(/\s+/).filter(Boolean).length;
 
-      // Immediate sentence dispatch: slice off as soon as a complete sentence unit (>= 2 words) forms
-      if (wordCount >= 2 || this.streamingSentenceBuffer.length > 50) {
+      // Immediate sentence dispatch: slice off as soon as a complete sentence unit forms
+      // Even single-word exclamations ("Remarkable.", "Understood.", "Certainly.") are dispatched immediately
+      if (wordCount >= 1 || this.streamingSentenceBuffer.length > 50) {
         this.streamingSentenceBuffer = match[2];
         const cleanedSentence = sanitizeTextForSpeech(sentenceCandidate);
         if (cleanedSentence && cleanedSentence.length >= 2) {
@@ -356,12 +357,12 @@ export class IndicParlerTTSProvider {
       }
     }
 
-    // Safety clause boundary: if buffer is getting long (> 110 chars) and contains a natural clause
-    if (this.streamingSentenceBuffer.length > 110) {
+    // Safety clause boundary: if buffer is getting long (> 65 chars) and contains a natural clause
+    if (this.streamingSentenceBuffer.length > 65) {
       const clauseMatch = this.streamingSentenceBuffer.match(/^([\s\S]*?[,:\u2014-]\s+)([\s\S]*)$/);
       if (clauseMatch) {
         const clause = sanitizeTextForSpeech(clauseMatch[1]);
-        if (clause && clause.length >= 10) {
+        if (clause && clause.length >= 6) {
           this._enqueueSentence(clause);
           this.streamingSentenceBuffer = clauseMatch[2];
         }
@@ -391,8 +392,8 @@ export class IndicParlerTTSProvider {
       this.streamingSentenceBuffer = '';
     }
 
-    // If no sentences were generated at all, end session
-    if (this.sentenceQueue.length === 0 && this.audioPlayQueue.length === 0 && !this.isAudioSourceActive) {
+    // Only end playback if NOTHING is queued, NOTHING is synthesizing, and NO audio is active
+    if (this.sentenceQueue.length === 0 && this.audioPlayQueue.length === 0 && !this.isAudioSourceActive && !this.isSynthesizing) {
       this._endPlayback();
     }
   }
@@ -445,7 +446,7 @@ export class IndicParlerTTSProvider {
           this.sessionConfig.description
         );
 
-        if (item.sessionId !== this.currentSessionId) break;
+        if (!this.isStreamingSessionActive || item.sessionId !== this.currentSessionId) break;
 
         const now = performance.now();
         if (!this.activeMetrics.firstAudioReadyAt) {
@@ -460,8 +461,10 @@ export class IndicParlerTTSProvider {
             sessionId: item.sessionId
           });
 
-          // Trigger playback pipeline
-          this._playNextAudioInQueue();
+          // Trigger playback pipeline if idle
+          if (!this.isAudioSourceActive) {
+            this._playNextAudioInQueue();
+          }
         }
       } catch (err) {
         if (err.name === 'AbortError') break;
@@ -474,6 +477,11 @@ export class IndicParlerTTSProvider {
     }
 
     this.isProcessingSynthesis = false;
+
+    // Check if session has completely finished playing while synthesis was running
+    if (!this.isAudioSourceActive && this.audioPlayQueue.length === 0 && this.sentenceQueue.length === 0 && !this.isSynthesizing && this.isStreamFinished) {
+      this._endPlayback();
+    }
   }
 
   /**
@@ -481,8 +489,8 @@ export class IndicParlerTTSProvider {
    */
   async _playNextAudioInQueue() {
     if (this.isAudioSourceActive || this.audioPlayQueue.length === 0 || !this.isStreamingSessionActive) {
-      // Check if session is completely finished
-      if (!this.isAudioSourceActive && this.audioPlayQueue.length === 0 && this.sentenceQueue.length === 0 && this.isStreamFinished) {
+      // Check if session is completely finished: nothing active, queues empty, not synthesizing, stream done
+      if (!this.isAudioSourceActive && this.audioPlayQueue.length === 0 && this.sentenceQueue.length === 0 && !this.isSynthesizing && this.isStreamFinished) {
         this._endPlayback();
       }
       return;
@@ -653,10 +661,13 @@ export class IndicParlerTTSProvider {
         resolve();
       };
 
-      // Split static text into natural sentences and stream into queue
-      const sentences = raw.match(/[^.!?;\n।]+[.!?;\n।]+/g) || [raw];
+      // Split static text into natural sentences and enqueue each sentence directly
+      const sentences = raw.match(/[^.!?;\n।]+[.!?;\n।]+(?:\s+|$)|[^.!?;\n।]+$/g) || [raw];
       for (const s of sentences) {
-        this.feedTokenChunk(s + ' ');
+        const cleaned = sanitizeTextForSpeech(s);
+        if (cleaned && cleaned.length >= 2) {
+          this._enqueueSentence(cleaned);
+        }
       }
       this.finishTokenStream();
     });
