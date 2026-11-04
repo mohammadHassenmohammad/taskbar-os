@@ -319,7 +319,8 @@ export class VoiceStateManager {
       language: deliveryBundle.language,
       emotion: deliveryBundle.emotion,
       intensity: deliveryBundle.intensity,
-      voice: voiceConfig.selectedVoice || 'cinematic_jarvis'
+      voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
+      volume: voiceConfig.volume ?? 1.0
     });
   }
 
@@ -370,7 +371,8 @@ export class VoiceStateManager {
       emotion: deliveryBundle.emotion,
       language: deliveryBundle.language,
       intensity: deliveryBundle.intensity,
-      voice: voiceConfig.selectedVoice || 'cinematic_jarvis'
+      voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
+      volume: voiceConfig.volume ?? 1.0
     });
   }
 

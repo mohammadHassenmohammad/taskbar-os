@@ -202,7 +202,8 @@ export default function VoiceSettingsPanel({ isOpen, onClose }) {
         emotion: emotionKey,
         language: currentSettings.language,
         intensity: currentSettings.sarcasmIntensity,
-        voice: currentSettings.selectedVoice
+        voice: currentSettings.selectedVoice,
+        volume: currentSettings.volume
       });
     } catch (err) {
       toast.error('Voice playback error: ' + (err.message || 'Check audio device'));

@@ -202,6 +202,7 @@ export class IndicParlerTTSProvider {
   }
 
   getAudioContext() {
+    if (typeof window === 'undefined') return null;
     if (!this.audioContext || this.audioContext.state === 'closed') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -263,6 +264,12 @@ export class IndicParlerTTSProvider {
     // Barge-in: immediately stop any previous audio or in-flight chunk
     this.stop(false);
 
+    // Synchronously unlock and prime AudioContext during user activation
+    const ctx = this.getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
     const sessionId = ++this.currentSessionId;
     const now = performance.now();
 
@@ -304,7 +311,8 @@ export class IndicParlerTTSProvider {
       emotion,
       description,
       voice: options.voice || 'cinematic_jarvis',
-      intensity: options.intensity ?? 0.8
+      intensity: options.intensity ?? 0.8,
+      volume: options.volume ?? 1.0
     };
 
     return sessionId;
@@ -515,16 +523,23 @@ export class IndicParlerTTSProvider {
       this._emitMetrics();
     }
 
-    const source = ctx.createBufferSource();
-    source.buffer = item.buffer;
-    source.connect(ctx.destination);
-    this.activeSource = source;
-
     if (ctx.state === 'suspended') {
       try {
         await ctx.resume();
       } catch (_e) {}
     }
+
+    const source = ctx.createBufferSource();
+    source.buffer = item.buffer;
+
+    // Apply speech volume via GainNode
+    const gainNode = ctx.createGain();
+    const vol = typeof this.sessionConfig?.volume === 'number' ? Math.max(0, Math.min(1, this.sessionConfig.volume)) : 1.0;
+    gainNode.gain.setValueAtTime(vol, ctx.currentTime);
+
+    source.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    this.activeSource = source;
 
     source.onended = () => {
       this.activeSource = null;
