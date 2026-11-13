@@ -290,41 +290,60 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
     return lines.map((line, idx) => {
       // Headers
       if (line.startsWith('### ')) {
-        return <h4 key={idx} style={{ fontSize: 14, fontWeight: 800, margin: '10px 0 4px', color: 'var(--text-primary)' }}>{line.replace('### ', '')}</h4>;
+        return <h4 key={idx} style={{ fontSize: 14, fontWeight: 800, margin: '10px 0 4px', color: '#00f0ff', letterSpacing: 0.3 }}>{line.replace('### ', '')}</h4>;
       }
       if (line.startsWith('## ')) {
-        return <h3 key={idx} style={{ fontSize: 16, fontWeight: 900, margin: '14px 0 6px', color: 'var(--text-primary)' }}>{line.replace('## ', '')}</h3>;
+        return <h3 key={idx} style={{ fontSize: 15, fontWeight: 900, margin: '14px 0 6px', color: '#ffffff', letterSpacing: 0.4 }}>{line.replace('## ', '')}</h3>;
       }
       if (line.startsWith('# ')) {
-        return <h2 key={idx} style={{ fontSize: 18, fontWeight: 900, margin: '16px 0 8px', color: 'var(--text-primary)' }}>{line.replace('# ', '')}</h2>;
+        return <h2 key={idx} style={{ fontSize: 17, fontWeight: 900, margin: '16px 0 8px', color: '#00f0ff', letterSpacing: 0.5 }}>{line.replace('# ', '')}</h2>;
       }
-      // Bullet points
-      if (line.trim().startsWith('- ') || line.trim().startsWith('* ')) {
-        const clean = line.trim().substring(2);
+      
+      const trimmed = line.trim();
+      // Bullet points (handles standard markdown, unicode bullets, and sub-bullets)
+      if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || trimmed.startsWith('• ') || trimmed.startsWith('◈ ')) {
+        const clean = trimmed.replace(/^[-*•◈]\s*/, '');
         return (
-          <div key={idx} style={{ display: 'flex', gap: 8, margin: '3px 0 3px 6px', fontSize: 13, lineHeight: 1.5 }}>
-            <span style={{ color: 'var(--accent-primary)', fontWeight: 800 }}>•</span>
-            <span>{renderInlineStyles(clean)}</span>
+          <div key={idx} style={{ display: 'flex', gap: 8, margin: '4px 0 4px 4px', fontSize: 13, lineHeight: 1.6, alignItems: 'flex-start' }}>
+            <span style={{ color: '#00f0ff', fontWeight: 900, fontSize: 13, lineHeight: '20px' }}>◈</span>
+            <span style={{ flex: 1, color: 'rgba(255, 255, 255, 0.92)' }}>{renderInlineStyles(clean)}</span>
           </div>
         );
       }
+      
+      // Numbered items e.g. "1. "
+      const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+      if (numMatch) {
+        return (
+          <div key={idx} style={{ display: 'flex', gap: 8, margin: '4px 0 4px 4px', fontSize: 13, lineHeight: 1.6, alignItems: 'flex-start' }}>
+            <span style={{ color: '#38bdf8', fontWeight: 800, fontSize: 12, lineHeight: '20px' }}>[{numMatch[1]}]</span>
+            <span style={{ flex: 1, color: 'rgba(255, 255, 255, 0.92)' }}>{renderInlineStyles(numMatch[2])}</span>
+          </div>
+        );
+      }
+
       // Empty lines
-      if (!line.trim()) {
+      if (!trimmed) {
         return <div key={idx} style={{ height: 6 }} />;
       }
       // Standard line
-      return <p key={idx} style={{ margin: '3px 0', fontSize: 13, lineHeight: 1.6 }}>{renderInlineStyles(line)}</p>;
+      return <p key={idx} style={{ margin: '3px 0', fontSize: 13, lineHeight: 1.6, color: 'rgba(255, 255, 255, 0.9)' }}>{renderInlineStyles(line)}</p>;
     });
   };
 
   const renderInlineStyles = (str) => {
-    const parts = str.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    if (!str) return '';
+    // Match **bold**, *emphasis/terms*, and `code`
+    const parts = str.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
     return parts.map((part, i) => {
       if (part.startsWith('**') && part.endsWith('**')) {
-        return <strong key={i} style={{ color: 'var(--text-primary)', fontWeight: 800 }}>{part.slice(2, -2)}</strong>;
+        return <strong key={i} style={{ color: '#ffffff', fontWeight: 800 }}>{part.slice(2, -2)}</strong>;
+      }
+      if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+        return <strong key={i} style={{ color: '#38bdf8', fontWeight: 700 }}>{part.slice(1, -1)}</strong>;
       }
       if (part.startsWith('`') && part.endsWith('`')) {
-        return <code key={i} style={{ padding: '1px 5px', borderRadius: 4, background: 'rgba(255,255,255,0.08)', fontSize: 12, fontFamily: 'monospace' }}>{part.slice(1, -1)}</code>;
+        return <code key={i} style={{ padding: '2px 6px', borderRadius: 4, background: 'rgba(0, 240, 255, 0.12)', border: '1px solid rgba(0, 240, 255, 0.25)', color: '#00f0ff', fontSize: 12, fontFamily: 'monospace' }}>{part.slice(1, -1)}</code>;
       }
       return part;
     });
@@ -335,63 +354,64 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
       display: 'flex',
       gap: 12,
       padding: '14px 16px',
-      borderRadius: 'var(--radius-lg, 16px)',
-      background: isAssistant ? 'var(--bg-card)' : 'rgba(99, 102, 241, 0.08)',
-      border: isAssistant ? '1px solid var(--border-subtle)' : '1px solid rgba(99, 102, 241, 0.25)',
+      borderRadius: 14,
+      background: isAssistant 
+        ? 'linear-gradient(135deg, rgba(8, 14, 28, 0.9) 0%, rgba(15, 23, 42, 0.8) 100%)' 
+        : 'linear-gradient(135deg, rgba(2, 44, 75, 0.45) 0%, rgba(6, 18, 38, 0.65) 100%)',
+      border: isAssistant 
+        ? '1px solid rgba(56, 189, 248, 0.22)' 
+        : '1px solid rgba(0, 240, 255, 0.35)',
+      borderLeft: isAssistant ? '3px solid #00f0ff' : undefined,
+      borderRight: !isAssistant ? '3px solid #38bdf8' : undefined,
+      boxShadow: isAssistant 
+        ? '0 4px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05)' 
+        : '0 4px 16px rgba(0, 240, 255, 0.08)',
       position: 'relative'
     }}>
       {/* Avatar */}
       <div style={{
         width: 32,
         height: 32,
-        borderRadius: 10,
+        borderRadius: '50%',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: isAssistant ? 'rgba(99, 102, 241, 0.15)' : 'var(--accent-primary)',
-        color: isAssistant ? 'var(--accent-primary)' : 'white',
+        background: isAssistant 
+          ? 'radial-gradient(circle, #00f0ff 0%, #0369a1 70%, #021428 100%)' 
+          : 'linear-gradient(135deg, #0284c7, #00f0ff)',
+        color: '#ffffff',
+        boxShadow: isAssistant 
+          ? '0 0 12px rgba(0, 240, 255, 0.6)' 
+          : '0 0 10px rgba(0, 240, 255, 0.4)',
+        border: '1.5px solid rgba(255, 255, 255, 0.6)',
         flexShrink: 0,
         marginTop: 2
       }}>
-        {isAssistant ? <Bot size={18} /> : <User size={18} />}
+        {isAssistant ? (
+          <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px #ffffff' }} />
+        ) : (
+          <User size={16} />
+        )}
       </div>
 
       {/* Content */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-primary)' }}>
-              {isAssistant ? 'JARVIS' : 'Operative'}
+            <span style={{ fontSize: 12, fontWeight: 900, color: isAssistant ? '#00f0ff' : '#38bdf8', letterSpacing: 0.6 }}>
+              {isAssistant ? 'J.A.R.V.I.S.' : 'OPERATIVE DIRECTIVE'}
             </span>
-            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: 10, color: 'rgba(148, 163, 184, 0.7)', fontWeight: 600 }}>
               {message.timestamp ? format(new Date(message.timestamp), 'h:mm a') : ''}
             </span>
-            {message.metrics && (message.metrics.timeToFirstTokenMs > 0 || message.metrics.timeToFirstAudioMs > 0) && (
-              <span style={{
-                fontSize: 10,
-                fontWeight: 700,
-                color: '#818cf8',
-                background: 'rgba(99, 102, 241, 0.12)',
-                border: '1px solid rgba(99, 102, 241, 0.25)',
-                padding: '1px 7px',
-                borderRadius: 6,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4
-              }}>
-                ⚡ TTFT: {message.metrics.timeToFirstTokenMs}ms
-                {message.metrics.timeToFirstAudioMs > 0 && ` · Voice: ${(message.metrics.timeToFirstAudioMs / 1000).toFixed(2)}s`}
-                {message.metrics.totalResponseTimeMs > 0 && ` · Total: ${(message.metrics.totalResponseTimeMs / 1000).toFixed(2)}s`}
-              </span>
-            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <button
               className="btn btn-ghost btn-icon btn-xs"
               onClick={handleCopy}
-              title="Copy message text"
-              style={{ padding: 4, color: 'var(--text-muted)' }}
+              title="Copy transmission"
+              style={{ padding: 4, color: 'rgba(255, 255, 255, 0.45)' }}
             >
               {copied ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
             </button>
@@ -399,7 +419,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
               <button
                 className="btn btn-ghost btn-icon btn-xs text-danger"
                 onClick={() => onDelete(message.id)}
-                title="Delete message"
+                title="Purge transmission"
                 style={{ padding: 4 }}
               >
                 <Trash2 size={13} />
@@ -408,14 +428,14 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
           </div>
         </div>
 
-        <div style={{ color: 'var(--text-secondary)' }}>
+        <div style={{ color: 'rgba(255, 255, 255, 0.92)' }}>
           {renderFormattedContent(message.content)}
         </div>
 
         {/* Quick Selection Options / Questions Chips */}
         {quickOptions.length > 0 && onSelectOption && (
           <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Select Option:</span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.5 }}>Directive Option:</span>
             {quickOptions.map((opt, i) => (
               <button
                 key={i}
@@ -426,9 +446,9 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                   borderRadius: 8,
                   fontSize: 11,
                   fontWeight: 700,
-                  background: 'rgba(99, 102, 241, 0.12)',
-                  border: '1px solid rgba(99, 102, 241, 0.3)',
-                  color: 'var(--accent-primary)',
+                  background: 'rgba(0, 240, 255, 0.1)',
+                  border: '1px solid rgba(0, 240, 255, 0.3)',
+                  color: '#00f0ff',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}

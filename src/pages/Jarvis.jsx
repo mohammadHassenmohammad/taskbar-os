@@ -669,7 +669,7 @@ export default function Jarvis() {
           transition={{ duration: 0.15 }}
           style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', overflow: 'hidden' }}
         >
-          <AIChat ai={ai} />
+          <AIChat ai={ai} onReturnToHud={() => setViewMode('hud')} />
         </motion.div>
       )}
 
