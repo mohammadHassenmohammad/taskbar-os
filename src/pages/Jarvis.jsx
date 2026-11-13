@@ -207,13 +207,15 @@ export default function Jarvis() {
     <div className="jarvis-control-module" style={{
       display: 'flex',
       flexDirection: 'column',
-      gap: 12,
+      gap: 10,
       height: '100%',
-      minHeight: 'calc(100vh - 90px)',
+      maxHeight: '100%',
+      overflow: 'hidden',
       position: 'relative',
       maxWidth: 1200,
       margin: '0 auto',
-      width: '100%'
+      width: '100%',
+      boxSizing: 'border-box'
     }}>
       {/* Embedded CSS for Keen, Simple & Immersive HUD */}
       <style>{`
@@ -284,7 +286,8 @@ export default function Jarvis() {
           border: '1px solid rgba(56, 189, 248, 0.2)',
           borderRadius: 16,
           backdropFilter: 'blur(16px)',
-          zIndex: 10
+          zIndex: 10,
+          flexShrink: 0
         }}
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -418,9 +421,10 @@ export default function Jarvis() {
             background: 'radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.7), rgba(6, 8, 16, 0.96))',
             border: '1px solid rgba(56, 189, 248, 0.2)',
             borderRadius: 20,
-            padding: '16px 20px',
+            padding: '12px 18px',
             position: 'relative',
-            overflow: 'hidden'
+            overflow: 'hidden',
+            maxHeight: '100%'
           }}
         >
           {/* Subtle Radial Glow Backlight */}
@@ -429,8 +433,8 @@ export default function Jarvis() {
             top: '25%',
             left: '50%',
             transform: 'translate(-50%, -50%)',
-            width: 480,
-            height: 480,
+            width: 440,
+            height: 440,
             borderRadius: '50%',
             background: 'radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(2, 132, 199, 0.04) 50%, transparent 75%)',
             pointerEvents: 'none',
@@ -442,7 +446,7 @@ export default function Jarvis() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 12,
+            gap: 10,
             flexWrap: 'wrap',
             zIndex: 1
           }}>
@@ -470,14 +474,14 @@ export default function Jarvis() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            margin: '8px 0',
+            margin: '2px 0',
             zIndex: 1
           }}>
             <JarvisHologramSphere
               voiceState={voiceState}
               isThinking={ai.loading || ai.isStreaming}
               onCoreClick={handleCoreClick}
-              size={340}
+              size={275}
             />
           </div>
 
@@ -659,41 +663,13 @@ export default function Jarvis() {
       {viewMode === 'chat' && (
         <motion.div
           key="chat-view"
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 10 }}
-          transition={{ duration: 0.2 }}
-          style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
+          exit={{ opacity: 0, y: 8 }}
+          transition={{ duration: 0.15 }}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', overflow: 'hidden' }}
         >
-          {/* Holographic Mode Return Bar */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 14px',
-            background: 'rgba(0, 240, 255, 0.05)',
-            border: '1px solid rgba(0, 240, 255, 0.25)',
-            borderRadius: 12,
-            marginBottom: 10
-          }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <MessageSquare size={14} />
-              <span>Conversational Chat Stream Mode</span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-xs jarvis-hud-pill"
-              onClick={() => setViewMode('hud')}
-              style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800 }}
-            >
-              <Compass size={12} />
-              <span>Return to JARVIS HUD</span>
-            </button>
-          </div>
-
-          <div style={{ flex: 1, minHeight: 0 }}>
-            <AIChat ai={ai} />
-          </div>
+          <AIChat ai={ai} />
         </motion.div>
       )}
 
@@ -701,37 +677,12 @@ export default function Jarvis() {
       {viewMode === 'charts' && (
         <motion.div
           key="charts-view"
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 10 }}
-          transition={{ duration: 0.2 }}
-          style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}
+          exit={{ opacity: 0, y: 8 }}
+          transition={{ duration: 0.15 }}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0, overflowY: 'auto', paddingRight: 4 }}
         >
-          {/* Charts Top Return Bar */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '8px 14px',
-            background: 'rgba(0, 240, 255, 0.05)',
-            border: '1px solid rgba(0, 240, 255, 0.25)',
-            borderRadius: 12
-          }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <BarChart2 size={14} />
-              <span>Productivity & Velocity Telemetry</span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-xs jarvis-hud-pill"
-              onClick={() => setViewMode('hud')}
-              style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800 }}
-            >
-              <Compass size={12} />
-              <span>Return to JARVIS HUD</span>
-            </button>
-          </div>
-
           {/* Quick Metrics KPI Pods */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
             <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 14 }}>

@@ -69,27 +69,25 @@ export default function AIChat({ ai }) {
   }, [sendMessage]);
 
   useEffect(() => {
-    const unsub = voiceManager.subscribe(snapshot => {
+    const unsubVoice = voiceManager.subscribe(snapshot => {
       setVoiceState(snapshot);
       if (snapshot.isListening) {
         setInputText(snapshot.interimTranscript || '');
       }
     });
 
-    voiceManager.onMessageReady = (transcript) => {
+    const unsubMsg = voiceManager.onMessage((transcript) => {
       if (transcript && transcript.trim() && sendMessageRef.current) {
         const textToSend = transcript.trim();
         setInputText('');
         voiceManager.clearTranscripts();
         sendMessageRef.current(textToSend);
       }
-    };
+    });
 
     return () => {
-      unsub();
-      if (voiceManager.onMessageReady) {
-        voiceManager.onMessageReady = null;
-      }
+      unsubVoice();
+      unsubMsg();
     };
   }, []);
 
@@ -158,23 +156,28 @@ export default function AIChat({ ai }) {
   return (
     <div style={{
       display: 'flex',
-      height: '620px',
-      background: 'var(--bg-card)',
+      flex: 1,
+      height: '100%',
+      minHeight: 0,
+      background: 'rgba(6, 8, 16, 0.9)',
       borderRadius: 'var(--radius-xl, 20px)',
-      border: '1px solid var(--border-subtle)',
+      border: '1px solid rgba(56, 189, 248, 0.25)',
       overflow: 'hidden',
-      position: 'relative'
+      position: 'relative',
+      boxSizing: 'border-box'
     }}>
       {/* 1. CONVERSATIONS SIDEBAR */}
       <div style={{
         width: '240px',
-        borderRight: '1px solid var(--border-subtle)',
-        background: 'rgba(0, 0, 0, 0.2)',
+        borderRight: '1px solid rgba(56, 189, 248, 0.15)',
+        background: 'rgba(3, 5, 12, 0.6)',
         display: 'flex',
         flexDirection: 'column',
         position: 'relative',
         zIndex: 10,
-        flexShrink: 0
+        flexShrink: 0,
+        height: '100%',
+        minHeight: 0
       }} className="ai-chat-sidebar">
         {/* Sidebar Header */}
         <div style={{
@@ -321,17 +324,18 @@ export default function AIChat({ ai }) {
       </div>
 
       {/* 2. MAIN CHAT ARENA */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, height: '100%', minHeight: 0 }}>
         {/* Header Bar */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '10px 16px',
-          borderBottom: '1px solid var(--border-subtle)',
-          background: 'rgba(255, 255, 255, 0.02)',
+          borderBottom: '1px solid rgba(56, 189, 248, 0.15)',
+          background: 'rgba(6, 8, 16, 0.65)',
           flexWrap: 'wrap',
-          gap: 8
+          gap: 8,
+          flexShrink: 0
         }}>
           {/* Left: JARVIS Profile & Context Indicators */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -472,7 +476,8 @@ export default function AIChat({ ai }) {
           padding: '16px 20px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 12
+          gap: 12,
+          minHeight: 0
         }}>
           {messages.length === 0 && !streamingContent ? (
             <div style={{
@@ -607,11 +612,12 @@ export default function AIChat({ ai }) {
         {/* Composer Input Area */}
         <form onSubmit={handleSubmit} style={{
           padding: '12px 16px',
-          borderTop: '1px solid var(--border-subtle)',
-          background: 'rgba(255, 255, 255, 0.02)',
+          borderTop: '1px solid rgba(56, 189, 248, 0.15)',
+          background: 'rgba(3, 5, 12, 0.75)',
           display: 'flex',
           gap: 10,
-          alignItems: 'flex-end'
+          alignItems: 'flex-end',
+          flexShrink: 0
         }}>
           <textarea
             value={inputText}

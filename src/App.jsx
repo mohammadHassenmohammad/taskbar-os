@@ -375,16 +375,32 @@ export default function App() {
 
   if (!user) return <Auth />;
 
+  const isJarvisPage = currentPage === 'jarvis' || currentPage === 'ai';
+
   return (
     <div className="app-layout" data-theme={theme}>
       {!focusMode && (
         <Sidebar mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} />
       )}
-      <div className="main-content">
-        {!focusMode && (
+      <div 
+        className="main-content" 
+        style={isJarvisPage ? { height: '100vh', maxHeight: '100vh', overflow: 'hidden', boxSizing: 'border-box' } : undefined}
+      >
+        {!focusMode && !isJarvisPage && (
           <Topbar onMobileMenuClick={() => setMobileOpen(true)} onSearchOpen={() => setSearchOpen(true)} />
         )}
-        <div className="page-content">
+        <div 
+          className="page-content"
+          style={isJarvisPage ? { 
+            padding: '10px 16px', 
+            overflow: 'hidden', 
+            height: '100%', 
+            maxHeight: '100%',
+            display: 'flex', 
+            flexDirection: 'column',
+            boxSizing: 'border-box'
+          } : undefined}
+        >
           <ErrorBoundary>
             <PageComponent />
           </ErrorBoundary>
