@@ -17,6 +17,7 @@ import { useAI } from '../ai/hooks/useAI';
 import AIChat from '../ai/components/AIChat';
 import AIStatus from '../ai/components/AIStatus';
 import VoiceSettingsPanel from '../ai/voice/components/VoiceSettingsPanel';
+import JarvisHologramSphere from '../ai/components/JarvisHologramSphere';
 import { voiceManager } from '../ai/voice/voiceStateManager';
 import { useStore } from '../store/useStore';
 
@@ -662,125 +663,21 @@ export default function Jarvis() {
               zIndex: 0
             }} />
 
-            {/* THE HOLOGRAPHIC ARC REACTOR UNIT */}
+            {/* AUTHENTIC 3D HOLOGRAPHIC JARVIS NEURAL SPHERE (MCU HUD STYLING IN ELECTRIC BLUE) */}
             <div style={{
               position: 'relative',
-              width: 270,
-              height: 270,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              margin: '6px 0',
+              margin: '2px 0',
               zIndex: 1
             }}>
-              {/* Outer Rotating Segmented HUD Ring (Clockwise) */}
-              <div style={{
-                position: 'absolute',
-                width: 260,
-                height: 260,
-                borderRadius: '50%',
-                border: '2px dashed rgba(0, 240, 255, 0.35)',
-                animation: 'jarvisRingRotateCw 35s linear infinite',
-                pointerEvents: 'none'
-              }} />
-
-              {/* Mid Orbital Ring with Tick Marks (Counter-Clockwise) */}
-              <div style={{
-                position: 'absolute',
-                width: 215,
-                height: 215,
-                borderRadius: '50%',
-                border: '1px solid rgba(56, 189, 248, 0.45)',
-                borderTopColor: 'transparent',
-                borderBottomColor: 'transparent',
-                animation: 'jarvisRingRotateCcw 22s linear infinite',
-                boxShadow: '0 0 20px rgba(0, 240, 255, 0.2)',
-                pointerEvents: 'none'
-              }} />
-
-              {/* Radar Sweep Beam */}
-              <div style={{
-                position: 'absolute',
-                width: 195,
-                height: 195,
-                borderRadius: '50%',
-                background: 'conic-gradient(from 0deg, rgba(0, 240, 255, 0.2) 0deg, transparent 60deg, transparent 360deg)',
-                animation: 'jarvisRadarSweep 6s linear infinite',
-                pointerEvents: 'none'
-              }} />
-
-              {/* Inner Pulsing Core / Tactile Interaction Button (No ugly browser tooltip) */}
-              <motion.div
-                onClick={handleCoreClick}
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.96 }}
-                style={{
-                  width: 145,
-                  height: 145,
-                  borderRadius: '50%',
-                  background: voiceState.isSpeaking
-                    ? 'radial-gradient(circle, #00f0ff 0%, #0284c7 50%, #032b4b 100%)'
-                    : voiceState.isListening
-                      ? 'radial-gradient(circle, #f59e0b 0%, #d97706 50%, #451a03 100%)'
-                      : ai.loading || ai.isStreaming
-                        ? 'radial-gradient(circle, #a855f7 0%, #7c3aed 50%, #2e1065 100%)'
-                        : 'radial-gradient(circle, #38bdf8 0%, #0284c7 45%, #071e3d 100%)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  border: '3px solid rgba(255, 255, 255, 0.7)',
-                  boxShadow: voiceState.isSpeaking
-                    ? '0 0 50px #00f0ff, inset 0 0 25px #ffffff'
-                    : voiceState.isListening
-                      ? '0 0 45px #f59e0b, inset 0 0 20px #ffffff'
-                      : '0 0 35px rgba(0, 240, 255, 0.5), inset 0 0 15px rgba(255, 255, 255, 0.4)',
-                  position: 'relative',
-                  userSelect: 'none',
-                  animation: 'jarvisPulseCore 3s infinite ease-in-out'
-                }}
-              >
-                {/* Arc Reactor Center Graphic */}
-                <div style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: '50%',
-                  background: 'rgba(255, 255, 255, 0.95)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#0369a1',
-                  boxShadow: '0 0 20px #ffffff'
-                }}>
-                  {voiceState.isSpeaking ? (
-                    <Volume2 size={24} color="#0284c7" />
-                  ) : voiceState.isListening ? (
-                    <Mic size={24} color="#d97706" />
-                  ) : ai.loading || ai.isStreaming ? (
-                    <RefreshCw size={22} color="#7c3aed" className="animate-spin" />
-                  ) : (
-                    <Bot size={24} color="#0284c7" />
-                  )}
-                </div>
-
-                <div style={{
-                  marginTop: 8,
-                  fontSize: 10,
-                  fontWeight: 900,
-                  letterSpacing: 1.1,
-                  color: '#ffffff',
-                  textShadow: '0 0 8px rgba(0, 0, 0, 0.8)'
-                }}>
-                  {voiceState.isSpeaking 
-                    ? 'CLICK TO STOP' 
-                    : voiceState.isListening 
-                      ? (voiceState.interimTranscript ? 'CLICK TO SEND' : 'LISTENING') 
-                      : ai.loading || ai.isStreaming 
-                        ? 'PROCESSING' 
-                        : 'CLICK TO SPEAK'}
-                </div>
-              </motion.div>
+              <JarvisHologramSphere
+                voiceState={voiceState}
+                isThinking={ai.loading || ai.isStreaming}
+                onCoreClick={handleCoreClick}
+                size={320}
+              />
             </div>
 
             {/* LIVE AUDIO FREQUENCY WAVEFORM VISUALIZER */}
