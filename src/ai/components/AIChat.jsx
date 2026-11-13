@@ -12,6 +12,7 @@ import {
   Search,
   Check,
   X,
+  Bot,
   Mic, MicOff, Volume2, VolumeX,
   Compass, Archive, Shield, Zap, ChevronLeft, ChevronRight
 } from 'lucide-react';

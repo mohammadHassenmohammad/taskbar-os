@@ -44,9 +44,26 @@ export class ErrorBoundary extends React.Component {
           <h3 style={{ fontSize: 20, fontWeight: 900, marginBottom: 8, letterSpacing: '-0.5px' }}>
             Something went wrong
           </h3>
-          <p style={{ fontSize: 13, color: 'var(--text-muted, #94a3b8)', marginBottom: 24, lineHeight: 1.5 }}>
+          <p style={{ fontSize: 13, color: 'var(--text-muted, #94a3b8)', marginBottom: this.state.error ? 12 : 24, lineHeight: 1.5 }}>
             We couldn't load this section. An isolated runtime exception occurred.
           </p>
+          {this.state.error && (
+            <div style={{
+              fontSize: 11,
+              color: '#ef4444',
+              background: 'rgba(239, 68, 68, 0.1)',
+              border: '1px solid rgba(239, 68, 68, 0.25)',
+              padding: '6px 12px',
+              borderRadius: 8,
+              margin: '0 auto 20px',
+              maxWidth: 420,
+              wordBreak: 'break-word',
+              fontFamily: 'monospace',
+              textAlign: 'left'
+            }}>
+              {this.state.error.message || String(this.state.error)}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
             <button
               onClick={this.handleReset}
