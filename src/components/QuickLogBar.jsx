@@ -12,8 +12,8 @@ export default function QuickLogBar() {
   const [showWeightModal, setShowWeightModal] = useState(false);
   const [weightInput, setWeightInput] = useState('70');
 
-  // Contextual visibility: Do not render on administrative, settings, reports, or focus views
-  const HIDDEN_PAGES = ['admin', 'settings', 'guide', 'archive', 'report', 'focus'];
+  // Contextual visibility: Do not render on administrative, settings, reports, focus, or JARVIS views
+  const HIDDEN_PAGES = ['admin', 'settings', 'guide', 'archive', 'report', 'focus', 'jarvis', 'ai'];
   if (HIDDEN_PAGES.includes(currentPage)) {
     return null;
   }

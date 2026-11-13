@@ -4,7 +4,8 @@ import {
   Bot, Sparkles, CheckSquare, Dumbbell, Utensils, Timer, Droplets, Calendar, 
   FileText, Repeat, Mic, MicOff, Radio, Settings, Volume2, Square,
   Activity, Cpu, Zap, BarChart2, MessageSquare, ArrowRight, Compass,
-  ShieldCheck, Terminal, Flame, TrendingUp, RefreshCw, Layers, Send, CheckCircle2
+  ShieldCheck, Terminal, Flame, TrendingUp, RefreshCw, Layers, Send, CheckCircle2,
+  X, CornerDownLeft
 } from 'lucide-react';
 import { format, subDays } from 'date-fns';
 import { 
@@ -35,8 +36,14 @@ export default function Jarvis() {
 
   // Subscribe to voice state updates and hook message dispatch
   useEffect(() => {
-    const unsubscribe = voiceManager.subscribe((snapshot) => {
+    const unsubState = voiceManager.subscribe((snapshot) => {
       setVoiceState(snapshot);
+    });
+
+    const unsubMsg = voiceManager.onMessage((transcript) => {
+      if (sendMessageRef.current && transcript && transcript.trim()) {
+        sendMessageRef.current(transcript.trim());
+      }
     });
 
     voiceManager.onMessageReady = (transcript) => {
@@ -46,8 +53,11 @@ export default function Jarvis() {
     };
 
     return () => {
-      unsubscribe();
-      voiceManager.onMessageReady = null;
+      unsubState();
+      unsubMsg();
+      if (voiceManager.onMessageReady) {
+        voiceManager.onMessageReady = null;
+      }
     };
   }, []);
 
@@ -136,9 +146,6 @@ export default function Jarvis() {
   }, [store.tasks, store.focusSessions]);
 
   // Active or last assistant message for live HUD transcription
-  const lastMessage = ai.messages && ai.messages.length > 0 
-    ? ai.messages[ai.messages.length - 1] 
-    : null;
   const lastAssistantMessage = [...(ai.messages || [])]
     .reverse()
     .find(m => m.role === 'assistant');
@@ -149,7 +156,12 @@ export default function Jarvis() {
 
   const handleStartListening = () => {
     if (voiceState.isListening) {
-      voiceManager.stopListening();
+      const text = (voiceState.interimTranscript || voiceState.currentTranscript || '').trim();
+      if (text) {
+        voiceManager.commitCurrentSpeech();
+      } else {
+        voiceManager.stopListening(false);
+      }
     } else {
       voiceManager.startListening();
     }
@@ -158,26 +170,43 @@ export default function Jarvis() {
   const handleCoreClick = () => {
     if (voiceState.isSpeaking) {
       voiceManager.stopSpeaking(); // Instant Barge-in
+    } else if (voiceState.isListening) {
+      const text = (voiceState.interimTranscript || voiceState.currentTranscript || '').trim();
+      if (text) {
+        voiceManager.commitCurrentSpeech();
+      } else {
+        voiceManager.stopListening(false);
+      }
     } else {
-      handleStartListening();
+      voiceManager.startListening();
     }
   };
 
   const handleSendHudInput = (e) => {
     e?.preventDefault();
-    if (!hudInputText.trim() || ai.loading || ai.isStreaming) return;
-    const text = hudInputText.trim();
-    setHudInputText('');
-    ai.sendMessage(text);
+    if (ai.loading || ai.isStreaming) return;
+
+    // If input text is present, send it
+    if (hudInputText.trim()) {
+      const text = hudInputText.trim();
+      setHudInputText('');
+      ai.sendMessage(text);
+      return;
+    }
+
+    // If speech was captured while listening, commit and send it!
+    if (voiceState.interimTranscript && voiceState.interimTranscript.trim()) {
+      voiceManager.commitCurrentSpeech();
+    }
   };
 
   return (
     <div className="jarvis-control-module" style={{
       display: 'flex',
       flexDirection: 'column',
-      gap: 16,
+      gap: 14,
       height: '100%',
-      minHeight: 'calc(100vh - 110px)',
+      minHeight: 'calc(100vh - 100px)',
       position: 'relative'
     }}>
       {/* HUD Embedded CSS for Holographic Glow and Keyframe Animations */}
@@ -197,10 +226,6 @@ export default function Jarvis() {
         @keyframes jarvisRadarSweep {
           0% { transform: rotate(0deg); }
           100% { transform: rotate(360deg); }
-        }
-        @keyframes jarvisScanline {
-          0% { background-position: 0 0; }
-          100% { background-position: 0 100%; }
         }
         .jarvis-hud-glow-btn {
           position: relative;
@@ -232,16 +257,24 @@ export default function Jarvis() {
         .jarvis-hud-card:hover {
           border-color: rgba(56, 189, 248, 0.35);
         }
+        @media (max-width: 1100px) {
+          .jarvis-hud-main-grid {
+            grid-template-columns: 1fr !important;
+          }
+          .jarvis-header-bar {
+            flex-direction: column !important;
+            align-items: stretch !important;
+          }
+        }
       `}</style>
 
       {/* TOP CONTROL BAR: Stark Holographic Header & Central Mode Switcher */}
       <motion.div
-        className="jarvis-hud-card"
+        className="jarvis-hud-card jarvis-header-bar"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          flexWrap: 'wrap',
           gap: 12,
           padding: '12px 18px',
           zIndex: 10
@@ -250,12 +283,12 @@ export default function Jarvis() {
         animate={{ opacity: 1, y: 0 }}
       >
         {/* Left: JARVIS Identity & Holographic Arc Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 260 }}>
           <div 
             onClick={handleCoreClick}
             style={{
-              width: 44,
-              height: 44,
+              width: 42,
+              height: 42,
               borderRadius: '50%',
               background: 'radial-gradient(circle, #00f0ff 0%, #0369a1 60%, #021428 100%)',
               display: 'flex',
@@ -266,9 +299,9 @@ export default function Jarvis() {
                 : '0 0 15px rgba(0, 240, 255, 0.4)',
               cursor: 'pointer',
               border: '2px solid rgba(255, 255, 255, 0.4)',
-              position: 'relative'
+              position: 'relative',
+              flexShrink: 0
             }}
-            title="Click to activate voice or interrupt"
           >
             <div style={{
               width: 14,
@@ -295,7 +328,7 @@ export default function Jarvis() {
                 MARK VII • HUD
               </span>
             </div>
-            <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.55)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.55)', display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
               <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
               Autonomous Neural Bus • Rapid Conversational Voice Engine
             </div>
@@ -310,7 +343,8 @@ export default function Jarvis() {
           background: 'rgba(0, 0, 0, 0.45)',
           padding: 4,
           borderRadius: 12,
-          border: '1px solid rgba(56, 189, 248, 0.25)'
+          border: '1px solid rgba(56, 189, 248, 0.25)',
+          flexShrink: 0
         }}>
           <button
             type="button"
@@ -325,7 +359,6 @@ export default function Jarvis() {
               padding: '6px 12px',
               borderRadius: 8
             }}
-            title="Switch to Holographic Arc Reactor HUD"
           >
             <Compass size={14} />
             <span>Holographic HUD</span>
@@ -344,7 +377,6 @@ export default function Jarvis() {
               padding: '6px 12px',
               borderRadius: 8
             }}
-            title="Switch to Full Conversational Chat Stream"
           >
             <MessageSquare size={14} />
             <span>Chat Stream</span>
@@ -363,7 +395,6 @@ export default function Jarvis() {
               padding: '6px 12px',
               borderRadius: 8
             }}
-            title="Switch to Productivity Charts & Telemetry"
           >
             <BarChart2 size={14} />
             <span>Charts & Telemetry</span>
@@ -371,7 +402,7 @@ export default function Jarvis() {
         </div>
 
         {/* Right: Functional Voice Controls, Barge-In & Settings */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'nowrap', flexShrink: 0 }}>
           {/* Live Voice Input Trigger */}
           <button
             type="button"
@@ -382,9 +413,10 @@ export default function Jarvis() {
               alignItems: 'center',
               gap: 6,
               fontWeight: 800,
+              padding: '6px 12px',
+              borderRadius: 8,
               boxShadow: voiceState.isListening ? '0 0 14px rgba(239, 68, 68, 0.6)' : undefined
             }}
-            title={voiceState.isListening ? 'Click to stop listening' : 'Start voice listening'}
           >
             {voiceState.isListening ? <MicOff size={14} /> : <Mic size={14} />}
             <span>{voiceState.isListening ? 'Listening…' : 'Voice Input'}</span>
@@ -400,11 +432,12 @@ export default function Jarvis() {
               alignItems: 'center',
               gap: 6,
               fontWeight: 700,
+              padding: '6px 12px',
+              borderRadius: 8,
               background: voiceState.talkbackEnabled ? '#10b981' : undefined,
               borderColor: voiceState.talkbackEnabled ? '#10b981' : undefined,
               boxShadow: voiceState.talkbackEnabled ? '0 0 12px rgba(16, 185, 129, 0.4)' : undefined
             }}
-            title={voiceState.talkbackEnabled ? 'Continuous talkback enabled: JARVIS answers and listens back' : 'Enable hands-free continuous talkback loop'}
           >
             <Radio size={14} />
             <span>Talkback: {voiceState.talkbackEnabled ? 'ON' : 'OFF'}</span>
@@ -421,12 +454,13 @@ export default function Jarvis() {
                 alignItems: 'center',
                 gap: 5,
                 fontWeight: 800,
+                padding: '6px 12px',
+                borderRadius: 8,
                 boxShadow: '0 0 15px rgba(239, 68, 68, 0.8)'
               }}
-              title="Interrupt JARVIS vocalization"
             >
               <Square size={13} fill="currentColor" />
-              <span>Interrupt / Stop</span>
+              <span>Stop / Interrupt</span>
             </button>
           )}
 
@@ -435,7 +469,6 @@ export default function Jarvis() {
             type="button"
             className="btn btn-ghost btn-icon btn-sm"
             onClick={() => setShowVoiceSettings(true)}
-            title="JARVIS Voice & Speech Engine Settings"
             style={{ color: '#38bdf8' }}
           >
             <Settings size={15} />
@@ -453,6 +486,7 @@ export default function Jarvis() {
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.98 }}
           transition={{ duration: 0.25 }}
+          className="jarvis-hud-main-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(260px, 310px) 1fr minmax(260px, 310px)',
@@ -611,7 +645,7 @@ export default function Jarvis() {
 
           {/* CENTER POD: The Authentic Stark Holographic Arc Reactor Core */}
           <div className="jarvis-hud-card" style={{
-            padding: 24,
+            padding: 20,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -631,19 +665,19 @@ export default function Jarvis() {
             {/* THE HOLOGRAPHIC ARC REACTOR UNIT */}
             <div style={{
               position: 'relative',
-              width: 280,
-              height: 280,
+              width: 270,
+              height: 270,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              margin: '10px 0',
+              margin: '6px 0',
               zIndex: 1
             }}>
               {/* Outer Rotating Segmented HUD Ring (Clockwise) */}
               <div style={{
                 position: 'absolute',
-                width: 270,
-                height: 270,
+                width: 260,
+                height: 260,
                 borderRadius: '50%',
                 border: '2px dashed rgba(0, 240, 255, 0.35)',
                 animation: 'jarvisRingRotateCw 35s linear infinite',
@@ -653,8 +687,8 @@ export default function Jarvis() {
               {/* Mid Orbital Ring with Tick Marks (Counter-Clockwise) */}
               <div style={{
                 position: 'absolute',
-                width: 220,
-                height: 220,
+                width: 215,
+                height: 215,
                 borderRadius: '50%',
                 border: '1px solid rgba(56, 189, 248, 0.45)',
                 borderTopColor: 'transparent',
@@ -667,22 +701,22 @@ export default function Jarvis() {
               {/* Radar Sweep Beam */}
               <div style={{
                 position: 'absolute',
-                width: 200,
-                height: 200,
+                width: 195,
+                height: 195,
                 borderRadius: '50%',
                 background: 'conic-gradient(from 0deg, rgba(0, 240, 255, 0.2) 0deg, transparent 60deg, transparent 360deg)',
                 animation: 'jarvisRadarSweep 6s linear infinite',
                 pointerEvents: 'none'
               }} />
 
-              {/* Inner Pulsing Core / Tactile Interaction Button */}
+              {/* Inner Pulsing Core / Tactile Interaction Button (No ugly browser tooltip) */}
               <motion.div
                 onClick={handleCoreClick}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
                 style={{
-                  width: 150,
-                  height: 150,
+                  width: 145,
+                  height: 145,
                   borderRadius: '50%',
                   background: voiceState.isSpeaking
                     ? 'radial-gradient(circle, #00f0ff 0%, #0284c7 50%, #032b4b 100%)'
@@ -696,7 +730,7 @@ export default function Jarvis() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  border: '3px solid rgba(255, 255, 255, 0.65)',
+                  border: '3px solid rgba(255, 255, 255, 0.7)',
                   boxShadow: voiceState.isSpeaking
                     ? '0 0 50px #00f0ff, inset 0 0 25px #ffffff'
                     : voiceState.isListening
@@ -706,18 +740,11 @@ export default function Jarvis() {
                   userSelect: 'none',
                   animation: 'jarvisPulseCore 3s infinite ease-in-out'
                 }}
-                title={
-                  voiceState.isSpeaking 
-                    ? 'Click to barge-in / interrupt' 
-                    : voiceState.isListening 
-                      ? 'Click to stop listening' 
-                      : 'Click to speak to JARVIS'
-                }
               >
                 {/* Arc Reactor Center Graphic */}
                 <div style={{
-                  width: 54,
-                  height: 54,
+                  width: 52,
+                  height: 52,
                   borderRadius: '50%',
                   background: 'rgba(255, 255, 255, 0.95)',
                   display: 'flex',
@@ -727,13 +754,13 @@ export default function Jarvis() {
                   boxShadow: '0 0 20px #ffffff'
                 }}>
                   {voiceState.isSpeaking ? (
-                    <Volume2 size={26} color="#0284c7" />
+                    <Volume2 size={24} color="#0284c7" />
                   ) : voiceState.isListening ? (
-                    <Mic size={26} color="#d97706" />
+                    <Mic size={24} color="#d97706" />
                   ) : ai.loading || ai.isStreaming ? (
-                    <RefreshCw size={24} color="#7c3aed" className="animate-spin" />
+                    <RefreshCw size={22} color="#7c3aed" className="animate-spin" />
                   ) : (
-                    <Bot size={26} color="#0284c7" />
+                    <Bot size={24} color="#0284c7" />
                   )}
                 </div>
 
@@ -741,17 +768,17 @@ export default function Jarvis() {
                   marginTop: 8,
                   fontSize: 10,
                   fontWeight: 900,
-                  letterSpacing: 1.2,
+                  letterSpacing: 1.1,
                   color: '#ffffff',
                   textShadow: '0 0 8px rgba(0, 0, 0, 0.8)'
                 }}>
                   {voiceState.isSpeaking 
-                    ? 'SPEAKING' 
+                    ? 'CLICK TO STOP' 
                     : voiceState.isListening 
-                      ? 'LISTENING' 
+                      ? (voiceState.interimTranscript ? 'CLICK TO SEND' : 'LISTENING') 
                       : ai.loading || ai.isStreaming 
                         ? 'PROCESSING' 
-                        : 'JARVIS CORE'}
+                        : 'CLICK TO SPEAK'}
                 </div>
               </motion.div>
             </div>
@@ -764,8 +791,8 @@ export default function Jarvis() {
               gap: 3,
               width: '100%',
               maxWidth: 420,
-              height: 48,
-              padding: '4px 10px',
+              height: 40,
+              padding: '2px 8px',
               zIndex: 1
             }}>
               {visualizerHeights.map((h, idx) => (
@@ -795,12 +822,12 @@ export default function Jarvis() {
               border: '1px solid rgba(0, 240, 255, 0.25)',
               borderRadius: 14,
               padding: '12px 16px',
-              minHeight: 76,
+              minHeight: 78,
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
               zIndex: 1,
-              marginTop: 10
+              marginTop: 8
             }}>
               <div style={{
                 display: 'flex',
@@ -812,15 +839,28 @@ export default function Jarvis() {
                 letterSpacing: 0.8,
                 marginBottom: 4
               }}>
-                <span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: voiceState.isListening ? '#f59e0b' : voiceState.isSpeaking ? '#00f0ff' : '#10b981',
+                    boxShadow: voiceState.isListening ? '0 0 8px #f59e0b' : 'none'
+                  }} />
+                  <span>
+                    {voiceState.isListening 
+                      ? '⚡ LIVE USER VOICE STREAM' 
+                      : voiceState.isSpeaking 
+                        ? '🔊 JARVIS VOCAL TRANSMISSION' 
+                        : '📡 HUD TRANSMISSION TAPE'}
+                  </span>
+                </div>
+                <span style={{ color: 'rgba(255, 255, 255, 0.45)', fontSize: 10 }}>
                   {voiceState.isListening 
-                    ? '⚡ LIVE USER VOICE STREAM' 
+                    ? (voiceState.interimTranscript ? 'Pause to auto-send' : 'Listening...') 
                     : voiceState.isSpeaking 
-                      ? '🔊 JARVIS VOCAL TRANSMISSION' 
-                      : '📡 HUD TRANSMISSION TAPE'}
-                </span>
-                <span style={{ color: 'rgba(255, 255, 255, 0.4)' }}>
-                  {voiceState.isSpeaking ? 'AUDIO PLAYING' : 'READY FOR INPUT'}
+                      ? 'AUDIO ACTIVE' 
+                      : 'READY'}
                 </span>
               </div>
 
@@ -828,9 +868,11 @@ export default function Jarvis() {
                 fontSize: 13,
                 fontWeight: 600,
                 color: '#f8fafc',
-                lineHeight: 1.45,
-                maxHeight: 64,
-                overflowY: 'auto'
+                lineHeight: 1.5,
+                maxHeight: 70,
+                overflowY: 'auto',
+                wordBreak: 'break-word',
+                whiteSpace: 'pre-wrap'
               }}>
                 {voiceState.isListening ? (
                   <span style={{ color: '#fbbf24', fontStyle: 'italic' }}>
@@ -852,6 +894,52 @@ export default function Jarvis() {
                   </span>
                 )}
               </div>
+
+              {/* Direct Speech Action Row when speech is captured */}
+              {voiceState.isListening && voiceState.interimTranscript && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  marginTop: 8,
+                  paddingTop: 8,
+                  borderTop: '1px solid rgba(0, 240, 255, 0.2)'
+                }}>
+                  <span style={{ fontSize: 11, color: '#38bdf8', fontWeight: 700 }}>
+                    Speech captured • Auto-sending on pause
+                  </span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-primary"
+                      onClick={() => voiceManager.commitCurrentSpeech()}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        fontWeight: 800,
+                        background: 'linear-gradient(135deg, #0284c7, #00f0ff)',
+                        border: 'none',
+                        boxShadow: '0 0 10px rgba(0, 240, 255, 0.5)',
+                        borderRadius: 6,
+                        padding: '4px 10px'
+                      }}
+                    >
+                      <Send size={11} />
+                      <span>Execute Now</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      onClick={() => voiceManager.stopListening(false)}
+                      style={{ borderRadius: 6, padding: '4px 8px', fontSize: 11 }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* DIRECT HUD PROMPT INPUT BAR */}
@@ -862,7 +950,7 @@ export default function Jarvis() {
                 maxWidth: 620,
                 display: 'flex',
                 gap: 8,
-                marginTop: 12,
+                marginTop: 10,
                 zIndex: 1
               }}
             >
@@ -871,7 +959,7 @@ export default function Jarvis() {
                   type="text"
                   value={hudInputText}
                   onChange={(e) => setHudInputText(e.target.value)}
-                  placeholder="Enter verbal or written directive for JARVIS..."
+                  placeholder={voiceState.interimTranscript ? `Voice input: "${voiceState.interimTranscript}"` : "Enter verbal or written directive for JARVIS..."}
                   style={{
                     width: '100%',
                     background: 'rgba(0, 0, 0, 0.5)',
@@ -888,7 +976,7 @@ export default function Jarvis() {
 
               <button
                 type="submit"
-                disabled={!hudInputText.trim() || ai.loading || ai.isStreaming}
+                disabled={(!hudInputText.trim() && !voiceState.interimTranscript) || ai.loading || ai.isStreaming}
                 className="btn btn-primary"
                 style={{
                   borderRadius: 12,
@@ -899,7 +987,8 @@ export default function Jarvis() {
                   fontWeight: 800,
                   background: 'linear-gradient(135deg, #0284c7, #00f0ff)',
                   border: 'none',
-                  boxShadow: '0 0 15px rgba(0, 240, 255, 0.4)'
+                  boxShadow: '0 0 15px rgba(0, 240, 255, 0.4)',
+                  flexShrink: 0
                 }}
               >
                 <Send size={15} />
@@ -909,7 +998,7 @@ export default function Jarvis() {
           </div>
 
           {/* RIGHT TACTICAL POD: Active Directives & Instant Holographic Chips */}
-          <div className="jarvis-hud-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="jarvis-hud-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(56, 189, 248, 0.2)', paddingBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 900, color: '#38bdf8', letterSpacing: 0.8 }}>
                 <Terminal size={15} />
@@ -949,47 +1038,58 @@ export default function Jarvis() {
               )}
             </div>
 
-            {/* Quick Command Directives */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {/* Quick Command Directives with internal clean scrolling */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: 'rgba(255, 255, 255, 0.5)', letterSpacing: 0.6 }}>
                 INSTANT VOICE PROTOCOLS
               </div>
 
-              {[
-                { label: 'Status Briefing', icon: Activity, prompt: 'Give me a concise status briefing of today\'s tasks and schedule' },
-                { label: 'Plan My Day', icon: Calendar, prompt: 'Plan my entire day with focus blocks and workouts' },
-                { label: 'Next Task Priority', icon: CheckSquare, prompt: 'What is the highest priority task I should work on right now?' },
-                { label: 'Start 25m Focus', icon: Timer, prompt: 'Start a 25-minute focus session' },
-                { label: 'Log 2 Glasses Water', icon: Droplets, prompt: 'Log 2 glasses of water for today' },
-                { label: 'Workout Schedule', icon: Dumbbell, prompt: 'Show my workout schedule and recent sessions' },
-                { label: 'Nutrition Check', icon: Utensils, prompt: 'Review my calories and protein intake for today' }
-              ].map((cmd, idx) => {
-                const Icon = cmd.icon;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="btn btn-sm jarvis-hud-glow-btn"
-                    onClick={() => ai.sendMessage(cmd.prompt)}
-                    disabled={ai.loading || ai.isStreaming}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 12px',
-                      borderRadius: 10,
-                      fontSize: 12,
-                      fontWeight: 700
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Icon size={14} color="#00f0ff" />
-                      <span>{cmd.label}</span>
-                    </div>
-                    <ArrowRight size={12} style={{ opacity: 0.6 }} />
-                  </button>
-                );
-              })}
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                overflowY: 'auto',
+                maxHeight: 'calc(100vh - 410px)',
+                minHeight: 200,
+                paddingRight: 4,
+                scrollbarWidth: 'none'
+              }}>
+                {[
+                  { label: 'Status Briefing', icon: Activity, prompt: 'Give me a concise status briefing of today\'s tasks and schedule' },
+                  { label: 'Plan My Day', icon: Calendar, prompt: 'Plan my entire day with focus blocks and workouts' },
+                  { label: 'Next Task Priority', icon: CheckSquare, prompt: 'What is the highest priority task I should work on right now?' },
+                  { label: 'Start 25m Focus', icon: Timer, prompt: 'Start a 25-minute focus session' },
+                  { label: 'Log 2 Glasses Water', icon: Droplets, prompt: 'Log 2 glasses of water for today' },
+                  { label: 'Workout Schedule', icon: Dumbbell, prompt: 'Show my workout schedule and recent sessions' },
+                  { label: 'Nutrition Check', icon: Utensils, prompt: 'Review my calories and protein intake for today' }
+                ].map((cmd, idx) => {
+                  const Icon = cmd.icon;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      className="btn btn-sm jarvis-hud-glow-btn"
+                      onClick={() => ai.sendMessage(cmd.prompt)}
+                      disabled={ai.loading || ai.isStreaming}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        fontSize: 12,
+                        fontWeight: 700
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Icon size={14} color="#00f0ff" />
+                        <span>{cmd.label}</span>
+                      </div>
+                      <ArrowRight size={12} style={{ opacity: 0.6 }} />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </motion.div>

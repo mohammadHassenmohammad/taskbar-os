@@ -5,6 +5,7 @@
  * - Real-time incremental speech transcription via browser SpeechRecognition API
  * - Dual-phase transcription: interim partials + final committed text
  * - Dynamic silence detection to auto-commit when the user pauses
+ * - Fast text-change stability tracking (no noise loop traps)
  * - Recording duration timer and audio activity metering
  * - Permission interrogation and friendly recovery diagnostics
  * - Clean cancellation and resource teardown
@@ -16,12 +17,16 @@ export class SpeechRecognitionService {
     this.isListening = false;
     this.isExplicitlyListening = false;
     this.language = 'en-US';
-    this.silenceThresholdMs = 2200; // Auto-finish when user pauses
+    this.silenceThresholdMs = 1200; // Fast auto-finish when user pauses
     this.silenceTimer = null;
+    this.silenceCheckInterval = null;
     this.durationTimer = null;
     this.recordingDurationSec = 0;
     this.partialTranscript = '';
     this.finalTranscript = '';
+    this.lastStableTranscript = '';
+    this.previousText = '';
+    this.lastChangeTimestamp = 0;
     this.permissionState = 'prompt'; // 'granted' | 'prompt' | 'denied'
 
     // Callbacks
@@ -41,6 +46,13 @@ export class SpeechRecognitionService {
   static isSupported() {
     if (typeof window === 'undefined') return false;
     return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+
+  /**
+   * Returns whatever has been captured so far
+   */
+  getCurrentTranscript() {
+    return (this.finalTranscript || this.partialTranscript || this.lastStableTranscript || '').trim();
   }
 
   /**
@@ -75,7 +87,7 @@ export class SpeechRecognitionService {
 
     try {
       this.language = options.language || this.language || 'en-US';
-      this.silenceThresholdMs = options.silenceThresholdMs || this.silenceThresholdMs || 2200;
+      this.silenceThresholdMs = options.silenceThresholdMs || this.silenceThresholdMs || 1200;
       this.isExplicitlyListening = true;
 
       this.recognition = new SpeechRec();
@@ -85,12 +97,16 @@ export class SpeechRecognitionService {
 
       this.partialTranscript = '';
       this.finalTranscript = '';
+      this.lastStableTranscript = '';
+      this.previousText = '';
+      this.lastChangeTimestamp = Date.now();
       this.recordingDurationSec = 0;
 
       this.recognition.onstart = () => {
         this.isListening = true;
         this.permissionState = 'granted';
         this.startDurationTimer();
+        this.startSilenceCheckInterval();
         if (this.onStart) this.onStart();
       };
 
@@ -111,14 +127,25 @@ export class SpeechRecognitionService {
         if (currentFinal) {
           this.finalTranscript = (this.finalTranscript ? `${this.finalTranscript} ${currentFinal}` : currentFinal).trim();
           this.partialTranscript = '';
+          this.lastStableTranscript = this.finalTranscript;
           if (this.onInterimResult) this.onInterimResult(this.finalTranscript);
         } else if (currentInterim) {
           this.partialTranscript = currentInterim;
           const combined = (this.finalTranscript ? `${this.finalTranscript} ${currentInterim}` : currentInterim).trim();
+          this.lastStableTranscript = combined;
           if (this.onInterimResult) this.onInterimResult(combined);
         }
 
-        // Reset silence timer whenever user speaks
+        const currentTotal = (this.finalTranscript || this.partialTranscript || this.lastStableTranscript).trim();
+        const now = Date.now();
+
+        // If new text arrived, update timestamp
+        if (currentTotal && currentTotal !== this.previousText) {
+          this.previousText = currentTotal;
+          this.lastChangeTimestamp = now;
+        }
+
+        // Reset silence timer
         this.resetSilenceTimer();
       };
 
@@ -143,10 +170,13 @@ export class SpeechRecognitionService {
 
       this.recognition.onend = () => {
         this.stopDurationTimer();
+        this.stopSilenceCheckInterval();
         this.clearSilenceTimer();
-        const fullTranscript = (this.finalTranscript || this.partialTranscript).trim();
+
+        const fullTranscript = (this.finalTranscript || this.partialTranscript || this.lastStableTranscript).trim();
         this.finalTranscript = '';
         this.partialTranscript = '';
+        this.lastStableTranscript = '';
 
         // If the user spoke, commit and finish
         if (fullTranscript) {
@@ -177,7 +207,29 @@ export class SpeechRecognitionService {
       this.isListening = false;
       this.isExplicitlyListening = false;
       this.stopDurationTimer();
+      this.stopSilenceCheckInterval();
       if (this.onError) this.onError(err.message, 'initialization-failed');
+    }
+  }
+
+  /**
+   * Fast polling check that commits as soon as the text hasn't changed for silenceThresholdMs
+   */
+  startSilenceCheckInterval() {
+    this.stopSilenceCheckInterval();
+    this.silenceCheckInterval = setInterval(() => {
+      if (!this.isListening) return;
+      const text = (this.finalTranscript || this.partialTranscript || this.lastStableTranscript || '').trim();
+      if (text && (Date.now() - this.lastChangeTimestamp >= this.silenceThresholdMs)) {
+        this.commitAndFinish();
+      }
+    }, 200);
+  }
+
+  stopSilenceCheckInterval() {
+    if (this.silenceCheckInterval) {
+      clearInterval(this.silenceCheckInterval);
+      this.silenceCheckInterval = null;
     }
   }
 
@@ -187,14 +239,7 @@ export class SpeechRecognitionService {
   resetSilenceTimer() {
     this.clearSilenceTimer();
     this.silenceTimer = setTimeout(() => {
-      const fullText = (this.finalTranscript || this.partialTranscript).trim();
-      if (fullText && this.isListening) {
-        this.isExplicitlyListening = false;
-        this.finalTranscript = '';
-        this.partialTranscript = '';
-        this.stopListening();
-        if (this.onFinalResult) this.onFinalResult(fullText);
-      }
+      this.commitAndFinish();
     }, this.silenceThresholdMs);
   }
 
@@ -202,6 +247,35 @@ export class SpeechRecognitionService {
     if (this.silenceTimer) {
       clearTimeout(this.silenceTimer);
       this.silenceTimer = null;
+    }
+  }
+
+  /**
+   * Commits the current speech and terminates listening cleanly
+   */
+  commitAndFinish() {
+    const text = (this.finalTranscript || this.partialTranscript || this.lastStableTranscript || '').trim();
+    if (!text || !this.isListening) return;
+
+    this.isExplicitlyListening = false;
+    this.clearSilenceTimer();
+    this.stopSilenceCheckInterval();
+    this.stopDurationTimer();
+
+    this.finalTranscript = '';
+    this.partialTranscript = '';
+    this.lastStableTranscript = '';
+    this.previousText = '';
+
+    if (this.recognition && this.isListening) {
+      try {
+        this.recognition.stop();
+      } catch {}
+    }
+    this.isListening = false;
+
+    if (this.onFinalResult) {
+      this.onFinalResult(text);
     }
   }
 
@@ -222,18 +296,30 @@ export class SpeechRecognitionService {
   }
 
   /**
-   * Gracefully commits current speech and stops listening
+   * Gracefully commits current speech (or discards if commit=false) and stops listening
    */
-  stopListening() {
+  stopListening(commit = true) {
     this.isExplicitlyListening = false;
     this.clearSilenceTimer();
+    this.stopSilenceCheckInterval();
     this.stopDurationTimer();
+
+    const text = (this.finalTranscript || this.partialTranscript || this.lastStableTranscript || '').trim();
+    this.finalTranscript = '';
+    this.partialTranscript = '';
+    this.lastStableTranscript = '';
+    this.previousText = '';
+
     if (this.recognition && this.isListening) {
       try {
         this.recognition.stop();
       } catch {}
     }
     this.isListening = false;
+
+    if (commit && text && this.onFinalResult) {
+      this.onFinalResult(text);
+    }
   }
 
   /**
@@ -242,9 +328,12 @@ export class SpeechRecognitionService {
   cancel() {
     this.isExplicitlyListening = false;
     this.clearSilenceTimer();
+    this.stopSilenceCheckInterval();
     this.stopDurationTimer();
     this.partialTranscript = '';
     this.finalTranscript = '';
+    this.lastStableTranscript = '';
+    this.previousText = '';
     if (this.recognition && this.isListening) {
       try {
         this.recognition.abort();
@@ -255,4 +344,3 @@ export class SpeechRecognitionService {
 }
 
 export const speechRecognition = new SpeechRecognitionService();
-

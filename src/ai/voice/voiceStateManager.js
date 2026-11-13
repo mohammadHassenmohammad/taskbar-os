@@ -41,9 +41,35 @@ export class VoiceStateManager {
 
     // Listeners
     this.listeners = new Set();
+    this.messageReadyListeners = new Set();
+    this._onMessageReady = null;
 
     // Hook up STT and Indic Parler-TTS callbacks
     this.bindServiceEvents();
+  }
+
+  get onMessageReady() {
+    return this._onMessageReady;
+  }
+
+  set onMessageReady(fn) {
+    this._onMessageReady = fn;
+  }
+
+  onMessage(listener) {
+    this.messageReadyListeners.add(listener);
+    return () => this.messageReadyListeners.delete(listener);
+  }
+
+  dispatchMessageReady(text) {
+    if (!text || !text.trim()) return;
+    const clean = text.trim();
+    if (this._onMessageReady) {
+      this._onMessageReady(clean);
+    }
+    this.messageReadyListeners.forEach(fn => {
+      try { fn(clean); } catch (e) { console.error('[VoiceStateManager] dispatch error:', e); }
+    });
   }
 
   subscribe(listener) {
@@ -125,9 +151,7 @@ export class VoiceStateManager {
         });
 
         // Trigger message dispatch to JARVIS
-        if (this.onMessageReady) {
-          this.onMessageReady(textToDispatch);
-        }
+        this.dispatchMessageReady(textToDispatch);
       } else {
         this.transition(this.talkbackEnabled ? VOICE_STATES.RESTARTING_LISTENING : VOICE_STATES.IDLE);
       }
@@ -151,9 +175,7 @@ export class VoiceStateManager {
       if (this.state === VOICE_STATES.LISTENING) {
         if (fullTranscript && fullTranscript.trim()) {
           this.currentTranscript = fullTranscript.trim();
-          if (this.onMessageReady) {
-            this.onMessageReady(this.currentTranscript);
-          }
+          this.dispatchMessageReady(this.currentTranscript);
         } else {
           if (this.talkbackEnabled) {
             this.scheduleRestartListening(500);
@@ -250,14 +272,35 @@ export class VoiceStateManager {
   }
 
   /**
-   * Stops listening
+   * Stops listening. If commitSpeech is true, any captured text is dispatched to JARVIS.
    */
-  stopListening() {
+  stopListening(commitSpeech = true) {
     if (this.restartTimeout) clearTimeout(this.restartTimeout);
-    speechRecognition.stopListening();
-    this.currentTranscript = '';
-    this.interimTranscript = '';
-    this.transition(VOICE_STATES.IDLE, { currentTranscript: '', interimTranscript: '' });
+    const textToCommit = (this.interimTranscript || this.currentTranscript || speechRecognition.getCurrentTranscript() || '').trim();
+    speechRecognition.stopListening(false);
+
+    if (commitSpeech && textToCommit) {
+      this.currentTranscript = textToCommit;
+      this.interimTranscript = '';
+      this.transition(VOICE_STATES.TRANSCRIBING, { currentTranscript: textToCommit, interimTranscript: '' });
+      this.dispatchMessageReady(textToCommit);
+    } else {
+      this.currentTranscript = '';
+      this.interimTranscript = '';
+      this.transition(VOICE_STATES.IDLE, { currentTranscript: '', interimTranscript: '' });
+    }
+  }
+
+  /**
+   * Commits whatever speech has been captured so far directly to JARVIS
+   */
+  commitCurrentSpeech() {
+    const textToCommit = (this.interimTranscript || this.currentTranscript || speechRecognition.getCurrentTranscript() || '').trim();
+    if (textToCommit) {
+      this.stopListening(true);
+      return textToCommit;
+    }
+    return null;
   }
 
   /**
