@@ -39,16 +39,22 @@ export default function Jarvis() {
   useEffect(() => {
     const unsubState = voiceManager.subscribe((snapshot) => {
       setVoiceState(snapshot);
+      // Stream voice input directly into the input field in real time
+      if (snapshot.isListening && snapshot.interimTranscript) {
+        setHudInputText(snapshot.interimTranscript);
+      }
     });
 
     const unsubMsg = voiceManager.onMessage((transcript) => {
       if (sendMessageRef.current && transcript && transcript.trim()) {
+        setHudInputText('');
         sendMessageRef.current(transcript.trim());
       }
     });
 
     voiceManager.onMessageReady = (transcript) => {
       if (sendMessageRef.current && transcript && transcript.trim()) {
+        setHudInputText('');
         sendMessageRef.current(transcript.trim());
       }
     };
@@ -61,6 +67,13 @@ export default function Jarvis() {
       }
     };
   }, []);
+
+  // Clear input when generation begins
+  useEffect(() => {
+    if (ai.loading || ai.isStreaming) {
+      setHudInputText('');
+    }
+  }, [ai.loading, ai.isStreaming]);
 
   // Dynamic Audio Visualizer Animation Loop
   useEffect(() => {
@@ -187,16 +200,17 @@ export default function Jarvis() {
     e?.preventDefault();
     if (ai.loading || ai.isStreaming) return;
 
-    // If input text is present, send it
     if (hudInputText.trim()) {
       const text = hudInputText.trim();
       setHudInputText('');
+      if (voiceState.isListening) {
+        voiceManager.stopListening(false);
+      }
       ai.sendMessage(text);
       return;
     }
 
-    // If speech was captured while listening, commit and send it!
-    if (voiceState.interimTranscript && voiceState.interimTranscript.trim()) {
+    if (voiceState.isListening) {
       voiceManager.commitCurrentSpeech();
     }
   };
@@ -711,135 +725,7 @@ export default function Jarvis() {
               ))}
             </div>
 
-            {/* LIVE HOLOGRAPHIC SUBTITLES / CAPTION SCREEN */}
-            <div style={{
-              width: '100%',
-              maxWidth: 620,
-              background: 'rgba(0, 0, 0, 0.65)',
-              border: '1px solid rgba(0, 240, 255, 0.25)',
-              borderRadius: 14,
-              padding: '12px 16px',
-              minHeight: 78,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              zIndex: 1,
-              marginTop: 8
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                fontSize: 10,
-                color: '#38bdf8',
-                fontWeight: 800,
-                letterSpacing: 0.8,
-                marginBottom: 4
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    background: voiceState.isListening ? '#f59e0b' : voiceState.isSpeaking ? '#00f0ff' : '#10b981',
-                    boxShadow: voiceState.isListening ? '0 0 8px #f59e0b' : 'none'
-                  }} />
-                  <span>
-                    {voiceState.isListening 
-                      ? '⚡ LIVE USER VOICE STREAM' 
-                      : voiceState.isSpeaking 
-                        ? '🔊 JARVIS VOCAL TRANSMISSION' 
-                        : '📡 HUD TRANSMISSION TAPE'}
-                  </span>
-                </div>
-                <span style={{ color: 'rgba(255, 255, 255, 0.45)', fontSize: 10 }}>
-                  {voiceState.isListening 
-                    ? (voiceState.interimTranscript ? 'Pause to auto-send' : 'Listening...') 
-                    : voiceState.isSpeaking 
-                      ? 'AUDIO ACTIVE' 
-                      : 'READY'}
-                </span>
-              </div>
-
-              <div style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: '#f8fafc',
-                lineHeight: 1.5,
-                maxHeight: 70,
-                overflowY: 'auto',
-                wordBreak: 'break-word',
-                whiteSpace: 'pre-wrap'
-              }}>
-                {voiceState.isListening ? (
-                  <span style={{ color: '#fbbf24', fontStyle: 'italic' }}>
-                    "{voiceState.interimTranscript || 'Listening to your speech directive...'}"
-                  </span>
-                ) : ai.isStreaming ? (
-                  <span style={{ color: '#38bdf8' }}>
-                    {ai.streamingContent || 'Synthesizing response...'}
-                  </span>
-                ) : lastAssistantMessage ? (
-                  <span>
-                    {lastAssistantMessage.content?.length > 180 
-                      ? `${lastAssistantMessage.content.slice(0, 180)}…` 
-                      : lastAssistantMessage.content}
-                  </span>
-                ) : (
-                  <span style={{ color: 'rgba(255, 255, 255, 0.5)' }}>
-                    "All systems nominal. Standing by for verbal or text directive, sir."
-                  </span>
-                )}
-              </div>
-
-              {/* Direct Speech Action Row when speech is captured */}
-              {voiceState.isListening && voiceState.interimTranscript && (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  marginTop: 8,
-                  paddingTop: 8,
-                  borderTop: '1px solid rgba(0, 240, 255, 0.2)'
-                }}>
-                  <span style={{ fontSize: 11, color: '#38bdf8', fontWeight: 700 }}>
-                    Speech captured • Auto-sending on pause
-                  </span>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-primary"
-                      onClick={() => voiceManager.commitCurrentSpeech()}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        fontWeight: 800,
-                        background: 'linear-gradient(135deg, #0284c7, #00f0ff)',
-                        border: 'none',
-                        boxShadow: '0 0 10px rgba(0, 240, 255, 0.5)',
-                        borderRadius: 6,
-                        padding: '4px 10px'
-                      }}
-                    >
-                      <Send size={11} />
-                      <span>Execute Now</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-secondary"
-                      onClick={() => voiceManager.stopListening(false)}
-                      style={{ borderRadius: 6, padding: '4px 8px', fontSize: 11 }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* DIRECT HUD PROMPT INPUT BAR */}
+            {/* DIRECT HUD PROMPT INPUT BAR (VOICE STREAMS LIVE INTO INPUT FIELD) */}
             <form
               onSubmit={handleSendHudInput}
               style={{
@@ -847,44 +733,93 @@ export default function Jarvis() {
                 maxWidth: 620,
                 display: 'flex',
                 gap: 8,
-                marginTop: 10,
+                marginTop: 18,
                 zIndex: 1
               }}
             >
-              <div style={{ position: 'relative', flex: 1 }}>
+              <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center' }}>
                 <input
                   type="text"
                   value={hudInputText}
                   onChange={(e) => setHudInputText(e.target.value)}
-                  placeholder={voiceState.interimTranscript ? `Voice input: "${voiceState.interimTranscript}"` : "Enter verbal or written directive for JARVIS..."}
+                  placeholder={voiceState.isListening ? "Listening to your speech... (auto-sends on pause)" : "Enter verbal or written directive for JARVIS..."}
                   style={{
                     width: '100%',
-                    background: 'rgba(0, 0, 0, 0.5)',
-                    border: '1px solid rgba(56, 189, 248, 0.35)',
-                    borderRadius: 12,
-                    padding: '10px 14px',
+                    background: 'rgba(0, 0, 0, 0.65)',
+                    border: voiceState.isListening 
+                      ? '1.5px solid #00f0ff' 
+                      : '1px solid rgba(56, 189, 248, 0.35)',
+                    borderRadius: 14,
+                    padding: '12px 42px 12px 42px',
                     color: '#ffffff',
                     fontSize: 13,
+                    fontWeight: 600,
                     outline: 'none',
-                    boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.4)'
+                    boxShadow: voiceState.isListening 
+                      ? '0 0 18px rgba(0, 240, 255, 0.4), inset 0 2px 4px rgba(0,0,0,0.5)' 
+                      : 'inset 0 2px 4px rgba(0,0,0,0.5)',
+                    transition: 'all 0.2s ease'
                   }}
                 />
+
+                {/* Left Mic Icon Indicator */}
+                <div 
+                  onClick={handleStartListening}
+                  style={{
+                    position: 'absolute',
+                    left: 14,
+                    display: 'flex',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    color: voiceState.isListening ? '#00f0ff' : 'rgba(255, 255, 255, 0.45)',
+                    filter: voiceState.isListening ? 'drop-shadow(0 0 6px #00f0ff)' : 'none'
+                  }}
+                >
+                  <Mic size={16} />
+                </div>
+
+                {/* Right Clear Button if text exists */}
+                {hudInputText && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHudInputText('');
+                      if (voiceState.isListening) {
+                        voiceManager.stopListening(false);
+                      }
+                    }}
+                    style={{
+                      position: 'absolute',
+                      right: 12,
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'rgba(255, 255, 255, 0.4)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: 4
+                    }}
+                  >
+                    <X size={15} />
+                  </button>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={(!hudInputText.trim() && !voiceState.interimTranscript) || ai.loading || ai.isStreaming}
+                disabled={!hudInputText.trim() || ai.loading || ai.isStreaming}
                 className="btn btn-primary"
                 style={{
-                  borderRadius: 12,
-                  padding: '0 16px',
+                  borderRadius: 14,
+                  padding: '0 20px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 6,
+                  gap: 8,
                   fontWeight: 800,
+                  fontSize: 13,
                   background: 'linear-gradient(135deg, #0284c7, #00f0ff)',
                   border: 'none',
-                  boxShadow: '0 0 15px rgba(0, 240, 255, 0.4)',
+                  boxShadow: '0 0 16px rgba(0, 240, 255, 0.45)',
                   flexShrink: 0
                 }}
               >
