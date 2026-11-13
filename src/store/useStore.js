@@ -447,18 +447,16 @@ const defaultState = {
     talkbackEnabled: false,
     selectedVoice: 'cinematic_jarvis',
     language: 'en',
-    speed: 1.0,
+    speed: 1.02,
     volume: 1.0,
-    pitch: 1.0,
-    emotion: 'cinematic',
-    autoEmotionEnabled: true,
-    emotionIntensity: 1.0,
-    sarcasmIntensity: 0.7,
-    expressiveness: 0.8,
+    pitch: 0.98,
+    emotion: 'conversational',
+    autoEmotionEnabled: false,
+    expressiveness: 1.0,
     autoInterruption: true,
     silenceThresholdMs: 1800,
     ttsProvider: 'rapid_jarvis',
-    voiceEngine: 'rapid' // Ultra-fast sub-20ms rapid response JARVIS by default (can be toggled to 'neural')
+    voiceEngine: 'rapid' // Rapid Expressive JARVIS Engine
   },
 
   // 9. Calendar Integrations & Permissions

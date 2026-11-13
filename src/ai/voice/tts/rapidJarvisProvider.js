@@ -1,9 +1,47 @@
 /**
- * TaskBar OS — Ultra-Fast Rapid JARVIS Voice Engine
- * Millisecond latency, butter-smooth speech playback using British JARVIS styling.
+ * TaskBar OS — Ultra-Fast Expressive Conversational JARVIS Voice Engine
+ * Sub-20ms latency, dynamic expressive prosody, and natural conversational cadence.
  */
 
 import { sanitizeTextForSpeech } from './indicParlerProvider.js';
+
+export const RAPID_JARVIS_STYLES = {
+  conversational: {
+    id: 'conversational',
+    name: 'Conversational (Flagship)',
+    description: 'Natural, warm, engaging JARVIS delivery with human-like cadence.',
+    pitchMod: 0.98,
+    rateMod: 1.02
+  },
+  witty: {
+    id: 'witty',
+    name: 'Witty & Sarcastic',
+    description: 'Sharp, dry British delivery with poised inflection.',
+    pitchMod: 0.93,
+    rateMod: 0.98
+  },
+  calm: {
+    id: 'calm',
+    name: 'Calm & Reassuring',
+    description: 'Gentle, steady, measured tone with relaxed presence.',
+    pitchMod: 0.95,
+    rateMod: 0.95
+  },
+  tactical: {
+    id: 'tactical',
+    name: 'Tactical Command',
+    description: 'Crisp, authoritative, fast operational briefing style.',
+    pitchMod: 1.02,
+    rateMod: 1.08
+  },
+  cinematic: {
+    id: 'cinematic',
+    name: 'Cinematic Classic',
+    description: 'Iconic deep, composed, resonant JARVIS presence.',
+    pitchMod: 0.94,
+    rateMod: 1.0
+  }
+};
 
 export class RapidJarvisTTSProvider {
   constructor() {
@@ -44,20 +82,32 @@ export class RapidJarvisTTSProvider {
     this.voices = window.speechSynthesis.getVoices() || [];
     
     // Prioritize natural British male voices for iconic cinematic JARVIS feel
-    const britishMale = this.voices.find(v => 
+    const naturalBritish = this.voices.find(v => 
       (v.lang === 'en-GB' || v.lang.startsWith('en-GB')) && 
-      (v.name.includes('George') || v.name.includes('Oliver') || v.name.includes('Arthur') || v.name.includes('Male') || v.name.includes('Natural'))
+      (v.name.includes('Natural') || v.name.includes('George') || v.name.includes('Oliver') || v.name.includes('Arthur'))
     );
 
     const anyBritish = this.voices.find(v => v.lang === 'en-GB' || v.lang.startsWith('en-GB'));
     const anyEnglishMale = this.voices.find(v => v.lang.startsWith('en') && (v.name.includes('Male') || v.name.includes('David') || v.name.includes('Mark')));
     const anyEnglish = this.voices.find(v => v.lang.startsWith('en'));
 
-    this.selectedVoice = britishMale || anyBritish || anyEnglishMale || anyEnglish || this.voices[0] || null;
+    this.selectedVoice = naturalBritish || anyBritish || anyEnglishMale || anyEnglish || this.voices[0] || null;
   }
 
-  getBestVoice(language = 'en') {
+  getAvailableVoices() {
     if (this.voices.length === 0) this._loadVoices();
+    return this.voices;
+  }
+
+  getBestVoice(preferredName = '', language = 'en') {
+    if (this.voices.length === 0) this._loadVoices();
+    
+    // 1. Match by specific name if user selected a custom voice
+    if (preferredName && preferredName !== 'cinematic_jarvis' && preferredName !== 'default') {
+      const match = this.voices.find(v => v.name === preferredName || v.voiceURI === preferredName);
+      if (match) return match;
+    }
+
     const langCode = (language || 'en').toLowerCase().slice(0, 2);
 
     if (langCode === 'hi') {
@@ -68,7 +118,16 @@ export class RapidJarvisTTSProvider {
       if (teVoice) return teVoice;
     }
 
-    return this.selectedVoice;
+    const naturalBritish = this.voices.find(v => 
+      (v.lang === 'en-GB' || v.lang.startsWith('en-GB')) && 
+      (v.name.includes('Natural') || v.name.includes('George') || v.name.includes('Oliver') || v.name.includes('Arthur'))
+    );
+    if (naturalBritish) return naturalBritish;
+
+    const anyBritish = this.voices.find(v => v.lang === 'en-GB' || v.lang.startsWith('en-GB'));
+    if (anyBritish) return anyBritish;
+
+    return this.selectedVoice || this.voices[0] || null;
   }
 
   startStreamingSession(options = {}) {
@@ -90,9 +149,12 @@ export class RapidJarvisTTSProvider {
 
     this.sessionConfig = {
       language: options.language || 'en',
-      speed: options.speed ?? 1.05,
-      pitch: options.pitch ?? 0.95,
-      volume: options.volume ?? 1.0
+      voice: options.voice || 'cinematic_jarvis',
+      style: options.style || options.emotion || 'conversational',
+      speed: options.speed ?? 1.02,
+      pitch: options.pitch ?? 0.98,
+      volume: options.volume ?? 1.0,
+      expressiveness: options.expressiveness ?? 1.0
     };
 
     return this.currentSessionId;
@@ -155,12 +217,40 @@ export class RapidJarvisTTSProvider {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
 
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = this.getBestVoice(this.sessionConfig?.language);
+    const voice = this.getBestVoice(this.sessionConfig?.voice, this.sessionConfig?.language);
     if (voice) utterance.voice = voice;
 
-    utterance.rate = this.sessionConfig?.speed || 1.05;
-    utterance.pitch = this.sessionConfig?.pitch || 0.95;
-    utterance.volume = this.sessionConfig?.volume ?? 1.0;
+    // Base pitch and rate from session configuration
+    let baseRate = this.sessionConfig?.speed ?? 1.02;
+    let basePitch = this.sessionConfig?.pitch ?? 0.98;
+    let baseVolume = this.sessionConfig?.volume ?? 1.0;
+    const styleKey = this.sessionConfig?.style || this.sessionConfig?.emotion || 'conversational';
+    const styleConfig = RAPID_JARVIS_STYLES[styleKey] || RAPID_JARVIS_STYLES.conversational;
+    const expressiveness = this.sessionConfig?.expressiveness ?? 1.0;
+
+    // Apply expressive style profile modifiers
+    basePitch *= styleConfig.pitchMod;
+    baseRate *= styleConfig.rateMod;
+
+    // Dynamic contextual sentence-level prosody
+    const trimmed = text.trim();
+    if (trimmed.endsWith('?')) {
+      // Natural conversational question inflection
+      basePitch += 0.08 * expressiveness;
+      baseRate *= 0.98;
+    } else if (trimmed.endsWith('!')) {
+      // Emphatic enthusiastic inflection
+      basePitch += 0.05 * expressiveness;
+      baseVolume = Math.min(1.0, baseVolume * 1.05);
+    } else if (trimmed.endsWith('...')) {
+      // Thoughtful, suspended cadence
+      baseRate *= 0.92;
+      basePitch -= 0.04 * expressiveness;
+    }
+
+    utterance.rate = Math.max(0.6, Math.min(1.8, baseRate));
+    utterance.pitch = Math.max(0.5, Math.min(1.7, basePitch));
+    utterance.volume = Math.max(0.0, Math.min(1.0, baseVolume));
 
     utterance.onstart = () => {
       this.isPlaying = true;
@@ -209,16 +299,19 @@ export class RapidJarvisTTSProvider {
     this.stop(false);
     this.sessionConfig = {
       language: options.language || 'en',
-      speed: options.speed ?? 1.05,
-      pitch: options.pitch ?? 0.95,
-      volume: options.volume ?? 1.0
+      voice: options.voice || 'cinematic_jarvis',
+      style: options.style || options.emotion || 'conversational',
+      speed: options.speed ?? 1.02,
+      pitch: options.pitch ?? 0.98,
+      volume: options.volume ?? 1.0,
+      expressiveness: options.expressiveness ?? 1.0
     };
 
     return new Promise((resolve) => {
       const sentences = raw.match(/[^.!?;\n।]+[.!?;\n।]+(?:\s+|$)|[^.!?;\n।]+$/g) || [raw];
       let remaining = sentences.length;
 
-      sentences.forEach((sentence, idx) => {
+      sentences.forEach((sentence) => {
         const cleaned = sanitizeTextForSpeech(sentence);
         if (!cleaned) {
           remaining--;
@@ -227,12 +320,31 @@ export class RapidJarvisTTSProvider {
         }
 
         const utterance = new SpeechSynthesisUtterance(cleaned);
-        const voice = this.getBestVoice(options.language);
+        const voice = this.getBestVoice(options.voice, options.language);
         if (voice) utterance.voice = voice;
 
-        utterance.rate = this.sessionConfig.speed;
-        utterance.pitch = this.sessionConfig.pitch;
-        utterance.volume = this.sessionConfig.volume;
+        let baseRate = this.sessionConfig.speed;
+        let basePitch = this.sessionConfig.pitch;
+        let baseVolume = this.sessionConfig.volume;
+        const styleKey = this.sessionConfig.style;
+        const styleConfig = RAPID_JARVIS_STYLES[styleKey] || RAPID_JARVIS_STYLES.conversational;
+        const expressiveness = this.sessionConfig.expressiveness;
+
+        basePitch *= styleConfig.pitchMod;
+        baseRate *= styleConfig.rateMod;
+
+        const trimmed = cleaned.trim();
+        if (trimmed.endsWith('?')) {
+          basePitch += 0.08 * expressiveness;
+          baseRate *= 0.98;
+        } else if (trimmed.endsWith('!')) {
+          basePitch += 0.05 * expressiveness;
+          baseVolume = Math.min(1.0, baseVolume * 1.05);
+        }
+
+        utterance.rate = Math.max(0.6, Math.min(1.8, baseRate));
+        utterance.pitch = Math.max(0.5, Math.min(1.7, basePitch));
+        utterance.volume = Math.max(0.0, Math.min(1.0, baseVolume));
 
         utterance.onstart = () => {
           this.isPlaying = true;
@@ -261,19 +373,16 @@ export class RapidJarvisTTSProvider {
     });
   }
 
-  stop(notifyInterrupted = true) {
-    this.currentSessionId++;
-    this.isStreamingSessionActive = false;
+  stop(dispatchInterrupted = true) {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
     this.isPlaying = false;
+    this.isStreamingSessionActive = false;
+    this.isStreamFinished = true;
     this.sentenceBuffer = '';
 
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (_e) {}
-    }
-
-    if (notifyInterrupted && this.onPlaybackInterrupted) {
+    if (dispatchInterrupted && this.onPlaybackInterrupted) {
       this.onPlaybackInterrupted();
     }
   }

@@ -31,6 +31,7 @@ import {
   generateWritingAssistance,
   AI_ASSISTANT_MODES
 } from '../diaryAIService.js';
+import { format, subDays } from 'date-fns';
 
 import { ApplicationTools } from '../../../server/ai/tools/applicationTools.js';
 import { classifyIntent, INTENT_TYPES, orchestrateConversation } from '../../../server/ai/orchestrator.js';
@@ -67,12 +68,15 @@ async function runSuite() {
 
   // --- 2. WRITING STREAK & ANALYTICS ---
   console.log('\n--- 2. STREAK ENGINE & AGGREGATE DIARY STATS ---');
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const yesterdayStr = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+
   const sampleEntries = [
     {
       id: 'd1',
       title: 'Morning Focus Sprint',
       content: 'Shipped the Diary OS architecture and completed intent classifiers.',
-      date: '2026-11-04',
+      date: todayStr,
       time: '09:00',
       categoryId: 'daily_journal',
       category: 'Daily Journal',
@@ -87,7 +91,7 @@ async function runSuite() {
       id: 'd2',
       title: 'Deep Architecture Reflection',
       content: 'Iterative compound improvements lead to elite agentic software.',
-      date: '2026-11-03',
+      date: yesterdayStr,
       time: '20:30',
       categoryId: 'personal_thoughts',
       category: 'Personal Thoughts',
@@ -117,7 +121,7 @@ async function runSuite() {
       id: 'draft_1',
       title: 'Unfinished Draft Thoughts',
       content: 'Work in progress...',
-      date: '2026-11-04',
+      date: todayStr,
       isDraft: true,
       wordCount: 3
     }
@@ -151,7 +155,7 @@ async function runSuite() {
   console.log('\n--- 4. EXPORT ENGINE (MARKDOWN & BATCH) ---');
   const singleMd = exportEntryToMarkdown(sampleEntries[0]);
   assert(singleMd.includes('# Morning Focus Sprint'), 'Markdown export contains title as H1');
-  assert(singleMd.includes('**Date:** 2026-11-04'), 'Markdown export includes date');
+  assert(singleMd.includes(`**Date:** ${sampleEntries[0].date}`), 'Markdown export includes date');
   assert(singleMd.includes('Shipped the Diary OS architecture'), 'Markdown export includes full body text');
 
   const batchMd = exportEntriesCollectionToMarkdown(sampleEntries.filter(e => !e.isDraft));
@@ -182,7 +186,7 @@ async function runSuite() {
   // --- 6. 14 VALIDATED JARVIS BACKEND APPLICATION TOOLS ---
   console.log('\n--- 6. 14 VALIDATED JARVIS BACKEND APPLICATION TOOLS ---');
   const contextForTools = {
-    today: '2026-11-04',
+    today: todayStr,
     diaryEntries: sampleEntries,
     diaryCategories: DEFAULT_DIARY_CATEGORIES
   };
@@ -292,7 +296,7 @@ async function runSuite() {
     { role: 'user', content: 'What did I write today?' }
   ], {
     context: {
-      today: '2026-11-04',
+      today: todayStr,
       diaryEntries: []
     }
   });

@@ -322,10 +322,6 @@ export class VoiceStateManager {
   }
 
   getActiveTTSEngine(voiceConfig = {}) {
-    const engineMode = voiceConfig.voiceEngine || voiceConfig.ttsEngine || 'rapid';
-    if (engineMode === 'neural' || engineMode === 'indic_parler' || engineMode === 'hf_neural') {
-      return indicParlerTTS;
-    }
     return rapidJarvisTTS;
   }
 
@@ -347,8 +343,11 @@ export class VoiceStateManager {
       userPrompt,
       language,
       voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
+      style: voiceConfig.emotion || voiceConfig.style || 'conversational',
       volume: voiceConfig.volume ?? 1.0,
-      speed: voiceConfig.speed ?? 1.05
+      speed: voiceConfig.speed ?? 1.02,
+      pitch: voiceConfig.pitch ?? 0.98,
+      expressiveness: voiceConfig.expressiveness ?? 1.0
     });
   }
 
@@ -391,8 +390,11 @@ export class VoiceStateManager {
       userPrompt,
       language,
       voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
+      style: voiceConfig.emotion || voiceConfig.style || 'conversational',
       volume: voiceConfig.volume ?? 1.0,
-      speed: voiceConfig.speed ?? 1.05
+      speed: voiceConfig.speed ?? 1.02,
+      pitch: voiceConfig.pitch ?? 0.98,
+      expressiveness: voiceConfig.expressiveness ?? 1.0
     });
   }
 
