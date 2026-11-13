@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --force",
+    "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node src/lib/__tests__/systemVerification.test.js && node src/lib/__tests__/aiSystemVerification.test.js && node src/lib/__tests__/companionVerification.test.js && node src/lib/__tests__/nextGenVerification.test.js && node src/lib/__tests__/voiceSystemVerification.test.js && node src/lib/__tests__/systemAuditAndIntegrity.test.js && node src/lib/__tests__/calendarAndHistoricalIntelligence.test.js && node src/lib/__tests__/dietOSVerification.test.js && node src/lib/__tests__/diaryOSVerification.test.js",

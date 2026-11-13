@@ -71,7 +71,14 @@ export default defineConfig(({ mode, command }) => {
     server: {
       port: 5173,
       watch: {
-        ignored: ['**/server/tts/venv/**', '**/node_modules/**', '**/.git/**']
+        ignored: [
+          '**/server/tts/venv/**',
+          '**/local_tts/**',
+          '**/node_modules/**',
+          '**/.git/**',
+          '**/.system_generated/**',
+          '**/.gemini/**'
+        ]
       }
     },
     optimizeDeps: {

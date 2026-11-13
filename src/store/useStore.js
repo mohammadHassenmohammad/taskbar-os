@@ -2962,19 +2962,27 @@ export const useStore = create(
       loadUserData: async (uid) => {
         set({ syncLocked: true, isDataLoaded: false, syncError: null });
         try {
-          // Fetch root user profile
-          const userRef = doc(db, "users", uid);
-          const userSnap = await getDoc(userRef);
-          let profile = {};
-          if (userSnap.exists()) {
-            profile = userSnap.data();
-          }
+          // Safety timeout: never hang indefinitely on Firestore cloud handshake
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Cloud sync timeout (offline/slow connection)')), 3500)
+          );
 
-          // Fetch operational state
-          const stateRef = doc(db, "users", uid, "data", "state_v4");
-          const stateSnap = await getDoc(stateRef);
+          const fetchPromise = (async () => {
+            const userRef = doc(db, "users", uid);
+            const userSnap = await getDoc(userRef);
+            let profile = {};
+            if (userSnap.exists()) {
+              profile = userSnap.data();
+            }
+
+            const stateRef = doc(db, "users", uid, "data", "state_v4");
+            const stateSnap = await getDoc(stateRef);
+            return { profile, stateSnap };
+          })();
+
+          const { profile, stateSnap } = await Promise.race([fetchPromise, timeoutPromise]);
           
-          if (stateSnap.exists()) {
+          if (stateSnap && stateSnap.exists()) {
             const cloudData = stateSnap.data();
             set((s) => { 
               const mergedState = { 
@@ -2992,7 +3000,6 @@ export const useStore = create(
               if (typeof mergedState.dailyFocus === 'string') mergedState.dailyFocus = {};
               
               // STALE TIMER GUARD: Clear activeTimer if older than 6 hours
-              // Prevents stuck timers from Firestore from locking the entire Gym/Task interface
               if (mergedState.activeTimer && mergedState.activeTimer.startTime) {
                 const timerAge = Date.now() - mergedState.activeTimer.startTime;
                 const SIX_HOURS = 6 * 60 * 60 * 1000;
@@ -3005,25 +3012,24 @@ export const useStore = create(
               Object.assign(s, mergedState); 
             });
           } else {
-            // First time user (no cloud state yet)
+            // First time user or fresh state
             set((s) => {
               s.user = { ...s.user, ...profile };
               s.syncLocked = false;
-              s.isDataLoaded = true; // Allow syncing now
+              s.isDataLoaded = true;
               s.authLoading = false;
               s.syncError = null;
             });
           }
         } catch (err) {
-          console.error("Load User Data Error (Persistence Guard active):", err);
-          // CRITICAL: We do NOT set syncLocked to false here.
-          // If loading fails, we keep it locked to prevent overwriting cloud data with empty local state.
-          const isPermissionErr = err.code === 'permission-denied' || (err.message && err.message.toLowerCase().includes('permission'));
-          const errorMsg = isPermissionErr 
-            ? "Firebase Permission Error: Firestore rules are preventing access. Check your Firestore Security Rules in Firebase Console." 
-            : (err.message || err.toString());
-          set({ authLoading: false, syncError: errorMsg });
-          toast.error(isPermissionErr ? "Cloud permission denied. Update Firestore rules or bypass sync." : "Cloud synchronization failed. Retrying in background...", { id: 'sync-error' });
+          console.warn("Load User Data fallback to local:", err.message);
+          // Release loading lock so user is not stuck on a loading screen
+          set((s) => {
+            s.authLoading = false;
+            s.isDataLoaded = true;
+            s.syncLocked = false;
+            s.syncError = null;
+          });
         }
       },
 

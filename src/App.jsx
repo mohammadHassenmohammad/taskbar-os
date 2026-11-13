@@ -67,14 +67,14 @@ export default function App() {
   const [fabTaskOpen, setFabTaskOpen] = useState(false);
   const [troubleshootTimedOut, setTroubleshootTimedOut] = useState(false);
 
-  // Handle troubleshooting timeout for sync screen
+  // Handle troubleshooting and loading safety timeout
   useEffect(() => {
-    if (!user || isDataLoaded) return;
     const timer = setTimeout(() => {
       setTroubleshootTimedOut(true);
-    }, 4000);
+      if (authLoading) setAuthLoading(false);
+    }, 2500);
     return () => clearTimeout(timer);
-  }, [user, isDataLoaded]);
+  }, [authLoading, setAuthLoading]);
 
   // Theme + routines
   useEffect(() => {
