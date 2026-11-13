@@ -217,60 +217,70 @@ export default function Jarvis() {
       width: '100%',
       boxSizing: 'border-box'
     }}>
-      {/* Embedded CSS for Keen, Simple & Immersive HUD */}
+      {/* Embedded CSS for Keen, Simple & Immersive HUD with TaskBar OS Design System */}
       <style>{`
         .jarvis-hud-pill {
-          background: rgba(0, 0, 0, 0.45);
-          border: 1px solid rgba(56, 189, 248, 0.25);
-          backdrop-filter: blur(12px);
-          color: #94a3b8;
-          transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+          background: transparent;
+          border: 1px solid transparent;
+          color: var(--text-secondary);
+          font-size: 12px;
+          font-weight: 600;
+          padding: 6px 14px;
+          border-radius: var(--radius-md);
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          cursor: pointer;
+          transition: all var(--transition-fast);
         }
         .jarvis-hud-pill:hover {
-          border-color: #00f0ff;
-          color: #ffffff;
-          box-shadow: 0 0 14px rgba(0, 240, 255, 0.35);
+          background: var(--bg-hover);
+          color: var(--text-primary);
         }
         .jarvis-hud-pill-active {
-          background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(2, 132, 199, 0.3));
-          border-color: #00f0ff !important;
-          color: #ffffff !important;
-          box-shadow: 0 0 16px rgba(0, 240, 255, 0.45);
+          background: var(--bg-card) !important;
+          border-color: var(--border-default) !important;
+          color: var(--text-primary) !important;
+          box-shadow: var(--shadow-sm) !important;
         }
         .jarvis-chip {
-          background: rgba(0, 0, 0, 0.4);
-          border: 1px solid rgba(56, 189, 248, 0.25);
-          border-radius: 9999px;
-          padding: 6px 14px;
-          color: rgba(255, 255, 255, 0.85);
+          background: var(--bg-surface);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-full);
+          padding: 7px 14px;
+          color: var(--text-secondary);
           font-size: 12px;
-          font-weight: 700;
+          font-weight: 600;
           display: flex;
           align-items: center;
           gap: 6px;
           white-space: nowrap;
           cursor: pointer;
-          transition: all 0.2s ease;
+          transition: all var(--transition-fast);
         }
         .jarvis-chip:hover {
-          background: rgba(0, 240, 255, 0.12);
-          border-color: #00f0ff;
-          color: #ffffff;
-          box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+          background: var(--bg-hover);
+          border-color: var(--accent-primary);
+          color: var(--text-primary);
+          box-shadow: 0 0 12px rgba(var(--accent-primary-rgb), 0.2);
           transform: translateY(-1px);
         }
         .jarvis-badge {
-          background: rgba(0, 240, 255, 0.05);
-          border: 1px solid rgba(0, 240, 255, 0.2);
-          border-radius: 8px;
-          padding: 4px 10px;
-          font-size: 11px;
-          font-weight: 800;
-          color: #38bdf8;
-          letter-spacing: 0.5px;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-subtle);
+          border-radius: var(--radius-full);
+          padding: 5px 12px;
+          font-size: 11.5px;
+          font-weight: 700;
+          color: var(--text-secondary);
           display: flex;
           align-items: center;
-          gap: 5px;
+          gap: 6px;
+          transition: all var(--transition-fast);
+        }
+        .jarvis-badge:hover {
+          border-color: var(--border-default);
+          color: var(--text-primary);
         }
       `}</style>
 
@@ -282,10 +292,10 @@ export default function Jarvis() {
           alignItems: 'center',
           gap: 12,
           padding: '10px 18px',
-          background: 'rgba(6, 8, 16, 0.85)',
-          border: '1px solid rgba(56, 189, 248, 0.2)',
-          borderRadius: 16,
-          backdropFilter: 'blur(16px)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
+          borderRadius: 'var(--radius-lg)',
+          boxShadow: 'var(--shadow-sm)',
           zIndex: 10,
           flexShrink: 0
         }}
@@ -305,8 +315,8 @@ export default function Jarvis() {
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: voiceState.isSpeaking 
-                ? '0 0 20px #00f0ff' 
-                : '0 0 10px rgba(0, 240, 255, 0.5)',
+                ? '0 0 18px #00f0ff' 
+                : '0 0 10px rgba(0, 240, 255, 0.45)',
               cursor: 'pointer',
               border: '1.5px solid rgba(255, 255, 255, 0.6)'
             }}
@@ -320,10 +330,10 @@ export default function Jarvis() {
             }} />
           </div>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 900, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8, letterSpacing: 0.5 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>J.A.R.V.I.S.</span>
-              <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 8px #10b981' }} />
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', fontWeight: 700 }}>ONLINE</span>
+              <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: 'var(--color-success)', boxShadow: '0 0 8px var(--color-success)' }} />
+              <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>ONLINE</span>
             </div>
           </div>
         </div>
@@ -333,16 +343,15 @@ export default function Jarvis() {
           display: 'flex',
           alignItems: 'center',
           gap: 4,
-          background: 'rgba(0, 0, 0, 0.5)',
-          padding: 4,
-          borderRadius: 12,
-          border: '1px solid rgba(56, 189, 248, 0.2)'
+          background: 'var(--bg-base)',
+          padding: 3,
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--border-subtle)'
         }}>
           <button
             type="button"
-            className={`btn btn-sm ${viewMode === 'hud' ? 'jarvis-hud-pill-active' : 'jarvis-hud-pill'}`}
+            className={`jarvis-hud-pill ${viewMode === 'hud' ? 'jarvis-hud-pill-active' : ''}`}
             onClick={() => setViewMode('hud')}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, padding: '5px 14px', borderRadius: 8 }}
           >
             <Compass size={14} />
             <span>HUD</span>
@@ -350,9 +359,8 @@ export default function Jarvis() {
 
           <button
             type="button"
-            className={`btn btn-sm ${viewMode === 'chat' ? 'jarvis-hud-pill-active' : 'jarvis-hud-pill'}`}
+            className={`jarvis-hud-pill ${viewMode === 'chat' ? 'jarvis-hud-pill-active' : ''}`}
             onClick={() => setViewMode('chat')}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, padding: '5px 14px', borderRadius: 8 }}
           >
             <MessageSquare size={14} />
             <span>Chat Stream</span>
@@ -360,9 +368,8 @@ export default function Jarvis() {
 
           <button
             type="button"
-            className={`btn btn-sm ${viewMode === 'charts' ? 'jarvis-hud-pill-active' : 'jarvis-hud-pill'}`}
+            className={`jarvis-hud-pill ${viewMode === 'charts' ? 'jarvis-hud-pill-active' : ''}`}
             onClick={() => setViewMode('charts')}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, padding: '5px 14px', borderRadius: 8 }}
           >
             <BarChart2 size={14} />
             <span>Charts</span>
@@ -373,18 +380,16 @@ export default function Jarvis() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
-            className={`btn btn-sm ${voiceState.talkbackEnabled ? 'btn-primary' : 'jarvis-hud-pill'}`}
+            className={`btn btn-sm ${voiceState.talkbackEnabled ? 'btn-primary' : 'btn-ghost'}`}
             onClick={handleToggleTalkback}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 5,
               fontSize: 11,
-              fontWeight: 800,
-              padding: '5px 10px',
-              borderRadius: 8,
-              background: voiceState.talkbackEnabled ? '#10b981' : undefined,
-              borderColor: voiceState.talkbackEnabled ? '#10b981' : undefined
+              fontWeight: 700,
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-md)'
             }}
           >
             <Radio size={13} />
@@ -395,7 +400,7 @@ export default function Jarvis() {
             type="button"
             className="btn btn-ghost btn-icon btn-sm"
             onClick={() => setShowVoiceSettings(true)}
-            style={{ color: '#38bdf8' }}
+            style={{ color: 'var(--text-secondary)' }}
           >
             <Settings size={15} />
           </button>
@@ -418,13 +423,14 @@ export default function Jarvis() {
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.7), rgba(6, 8, 16, 0.96))',
-            border: '1px solid rgba(56, 189, 248, 0.2)',
-            borderRadius: 20,
-            padding: '12px 18px',
+            background: 'radial-gradient(circle at 50% 30%, var(--bg-card) 0%, var(--bg-surface) 100%)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-xl)',
+            padding: '14px 20px',
             position: 'relative',
             overflow: 'hidden',
-            maxHeight: '100%'
+            maxHeight: '100%',
+            boxShadow: 'var(--shadow-sm)'
           }}
         >
           {/* Subtle Radial Glow Backlight */}
@@ -436,7 +442,7 @@ export default function Jarvis() {
             width: 440,
             height: 440,
             borderRadius: '50%',
-            background: 'radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(2, 132, 199, 0.04) 50%, transparent 75%)',
+            background: 'radial-gradient(circle, rgba(var(--accent-primary-rgb), 0.12) 0%, rgba(var(--accent-primary-rgb), 0.03) 50%, transparent 75%)',
             pointerEvents: 'none',
             zIndex: 0
           }} />
@@ -451,24 +457,24 @@ export default function Jarvis() {
             zIndex: 1
           }}>
             <div className="jarvis-badge">
-              <CheckSquare size={13} color="#00f0ff" />
+              <CheckSquare size={13} color="var(--color-info)" />
               <span>DIRECTIVES: {completedTasks.length}/{todayTasks.length} ({taskCompletionRate}%)</span>
             </div>
             <div className="jarvis-badge">
-              <Timer size={13} color="#a855f7" />
+              <Timer size={13} color="var(--accent-secondary)" />
               <span>FOCUS: {todayFocusMinutes}m</span>
             </div>
             <div className="jarvis-badge">
-              <Droplets size={13} color="#0ea5e9" />
+              <Droplets size={13} color="var(--color-info)" />
               <span>WATER: {waterGlassesToday}/8</span>
             </div>
             <div className="jarvis-badge">
-              <Zap size={13} color="#10b981" />
+              <Zap size={13} color="var(--color-success)" />
               <span>LATENCY: ~12ms RAPID</span>
             </div>
           </div>
 
-          {/* CENTER STAGE: 3D Holographic Neural Sphere (Pure Electric Blue) */}
+          {/* CENTER STAGE: 3D Holographic Neural Sphere */}
           <div style={{
             position: 'relative',
             display: 'flex',
@@ -504,12 +510,12 @@ export default function Jarvis() {
                   flex: 1,
                   height: `${h}%`,
                   background: voiceState.isSpeaking
-                    ? 'linear-gradient(to top, #00f0ff, #818cf8)'
+                    ? 'linear-gradient(to top, var(--accent-primary), var(--accent-secondary))'
                     : voiceState.isListening
-                      ? 'linear-gradient(to top, #00f0ff, #38bdf8)'
-                      : 'linear-gradient(to top, #0284c7, #38bdf8)',
+                      ? 'linear-gradient(to top, var(--accent-primary), var(--color-info))'
+                      : 'linear-gradient(to top, rgba(var(--accent-primary-rgb), 0.35), var(--color-info))',
                   borderRadius: 2,
-                  boxShadow: (voiceState.isSpeaking || voiceState.isListening) ? '0 0 8px #00f0ff' : 'none',
+                  boxShadow: (voiceState.isSpeaking || voiceState.isListening) ? '0 0 8px var(--accent-primary)' : 'none',
                   transition: 'height 0.08s ease'
                 }}
               />
@@ -547,7 +553,7 @@ export default function Jarvis() {
                   onClick={() => ai.sendMessage(cmd.prompt)}
                   disabled={ai.loading || ai.isStreaming}
                 >
-                  <Icon size={13} color="#00f0ff" />
+                  <Icon size={13} color="var(--accent-primary)" />
                   <span>{cmd.label}</span>
                 </button>
               );
@@ -574,20 +580,20 @@ export default function Jarvis() {
                 placeholder={voiceState.isListening ? "Listening to your speech... (auto-sends on pause)" : "Enter verbal or written directive for JARVIS..."}
                 style={{
                   width: '100%',
-                  background: 'rgba(0, 0, 0, 0.65)',
+                  background: 'var(--bg-base)',
                   border: voiceState.isListening 
-                    ? '1.5px solid #00f0ff' 
-                    : '1px solid rgba(56, 189, 248, 0.35)',
-                  borderRadius: 14,
-                  padding: '12px 42px 12px 42px',
-                  color: '#ffffff',
+                    ? '1.5px solid var(--accent-primary)' 
+                    : '1px solid var(--border-default)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '12px 42px',
+                  color: 'var(--text-primary)',
                   fontSize: 13,
                   fontWeight: 600,
                   outline: 'none',
                   boxShadow: voiceState.isListening 
-                    ? '0 0 18px rgba(0, 240, 255, 0.45), inset 0 2px 4px rgba(0,0,0,0.5)' 
-                    : 'inset 0 2px 4px rgba(0,0,0,0.5)',
-                  transition: 'all 0.2s ease'
+                    ? '0 0 16px rgba(var(--accent-primary-rgb), 0.35)' 
+                    : 'inset 0 2px 4px rgba(0,0,0,0.2)',
+                  transition: 'all var(--transition-fast)'
                 }}
               />
 
@@ -600,8 +606,8 @@ export default function Jarvis() {
                   display: 'flex',
                   alignItems: 'center',
                   cursor: 'pointer',
-                  color: voiceState.isListening ? '#00f0ff' : 'rgba(255, 255, 255, 0.45)',
-                  filter: voiceState.isListening ? 'drop-shadow(0 0 6px #00f0ff)' : 'none'
+                  color: voiceState.isListening ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  filter: voiceState.isListening ? 'drop-shadow(0 0 6px var(--accent-primary))' : 'none'
                 }}
               >
                 <Mic size={16} />
@@ -622,7 +628,7 @@ export default function Jarvis() {
                     right: 12,
                     background: 'transparent',
                     border: 'none',
-                    color: 'rgba(255, 255, 255, 0.4)',
+                    color: 'var(--text-muted)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -639,16 +645,13 @@ export default function Jarvis() {
               disabled={!hudInputText.trim() || ai.loading || ai.isStreaming}
               className="btn btn-primary"
               style={{
-                borderRadius: 14,
+                borderRadius: 'var(--radius-md)',
                 padding: '0 20px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                fontWeight: 800,
+                fontWeight: 700,
                 fontSize: 13,
-                background: 'linear-gradient(135deg, #0284c7, #00f0ff)',
-                border: 'none',
-                boxShadow: '0 0 16px rgba(0, 240, 255, 0.45)',
                 flexShrink: 0
               }}
             >
@@ -685,54 +688,54 @@ export default function Jarvis() {
         >
           {/* Quick Metrics KPI Pods */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 14 }}>
-              <div style={{ color: '#38bdf8', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CheckSquare size={13} />
-                <span>TASK COMPLETION RATE</span>
+            <div className="stat-card" style={{ padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="stat-label">Task Completion Rate</span>
+                <CheckSquare size={16} color="var(--color-info)" />
               </div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#ffffff', marginTop: 4 }}>
+              <div className="stat-value" style={{ marginTop: 6, fontSize: 24 }}>
                 {taskCompletionRate}%
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.5)', marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                 {completedTasks.length} done of {todayTasks.length} planned today
               </div>
             </div>
 
-            <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 14 }}>
-              <div style={{ color: '#a855f7', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Timer size={13} />
-                <span>DEEP FOCUS MINUTES</span>
+            <div className="stat-card" style={{ padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="stat-label">Deep Focus Time</span>
+                <Timer size={16} color="var(--accent-secondary)" />
               </div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#ffffff', marginTop: 4 }}>
-                {todayFocusMinutes} <span style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255, 255, 255, 0.5)' }}>min</span>
+              <div className="stat-value" style={{ marginTop: 6, fontSize: 24 }}>
+                {todayFocusMinutes} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>min</span>
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.5)', marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                 Active Pomodoro productivity sessions
               </div>
             </div>
 
-            <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 14 }}>
-              <div style={{ color: '#10b981', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Flame size={13} />
-                <span>HABIT CONSISTENCY</span>
+            <div className="stat-card" style={{ padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="stat-label">Habit Consistency</span>
+                <Flame size={16} color="var(--color-success)" />
               </div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#ffffff', marginTop: 4 }}>
-                {(store.habits || []).length} <span style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255, 255, 255, 0.5)' }}>habits</span>
+              <div className="stat-value" style={{ marginTop: 6, fontSize: 24 }}>
+                {(store.habits || []).length} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>habits</span>
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.5)', marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                 Active tracked atomic routines
               </div>
             </div>
 
-            <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 14 }}>
-              <div style={{ color: '#0ea5e9', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Droplets size={13} />
-                <span>HYDRATION & VITALS</span>
+            <div className="stat-card" style={{ padding: '16px 20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="stat-label">Hydration & Vitals</span>
+                <Droplets size={16} color="var(--color-info)" />
               </div>
-              <div style={{ fontSize: 26, fontWeight: 900, color: '#ffffff', marginTop: 4 }}>
-                {waterGlassesToday} / 8 <span style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255, 255, 255, 0.5)' }}>glasses</span>
+              <div className="stat-value" style={{ marginTop: 6, fontSize: 24 }}>
+                {waterGlassesToday} / 8 <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>glasses</span>
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.5)', marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                 {Math.round((waterGlassesToday / 8) * 100)}% daily target achieved
               </div>
             </div>
@@ -740,9 +743,9 @@ export default function Jarvis() {
 
           {/* Visual Charts: 7-Day Velocity AreaChart & Focus Minutes */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, flex: 1, minHeight: 300 }}>
-            <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 13, fontWeight: 900, color: '#38bdf8', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <TrendingUp size={14} />
+            <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <TrendingUp size={14} color="var(--accent-primary)" />
                 <span>7-Day Task Completion Velocity</span>
               </div>
               <div style={{ flex: 1, minHeight: 200 }}>
@@ -750,15 +753,15 @@ export default function Jarvis() {
                   <AreaChart data={weeklyAnalyticsData}>
                     <defs>
                       <linearGradient id="jarvisTaskGlow" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#00f0ff" stopOpacity={0.6}/>
-                        <stop offset="95%" stopColor="#00f0ff" stopOpacity={0.0}/>
+                        <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.4}/>
+                        <stop offset="95%" stopColor="var(--accent-primary)" stopOpacity={0.0}/>
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                    <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" fontSize={11} />
-                    <YAxis stroke="rgba(255,255,255,0.5)" fontSize={11} />
-                    <Tooltip contentStyle={{ background: '#0a0d18', borderColor: '#00f0ff', borderRadius: 8, color: '#fff' }} />
-                    <Area type="monotone" dataKey="completed" stroke="#00f0ff" strokeWidth={2} fillOpacity={1} fill="url(#jarvisTaskGlow)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                    <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
+                    <YAxis stroke="var(--text-muted)" fontSize={11} />
+                    <Tooltip contentStyle={{ background: 'var(--bg-card)', borderColor: 'var(--border-default)', borderRadius: 8, color: 'var(--text-primary)' }} />
+                    <Area type="monotone" dataKey="completed" stroke="var(--accent-primary)" strokeWidth={2} fillOpacity={1} fill="url(#jarvisTaskGlow)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>

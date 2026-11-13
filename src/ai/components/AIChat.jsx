@@ -161,9 +161,10 @@ export default function AIChat({ ai, onReturnToHud }) {
       flex: 1,
       height: '100%',
       minHeight: 0,
-      background: 'radial-gradient(circle at 50% 25%, rgba(15, 23, 42, 0.75), rgba(6, 8, 16, 0.98))',
-      borderRadius: 18,
-      border: '1px solid rgba(56, 189, 248, 0.25)',
+      background: 'var(--bg-card)',
+      borderRadius: 'var(--radius-xl)',
+      border: '1px solid var(--border-subtle)',
+      boxShadow: 'var(--shadow-sm)',
       overflow: 'hidden',
       position: 'relative',
       boxSizing: 'border-box'
@@ -173,9 +174,8 @@ export default function AIChat({ ai, onReturnToHud }) {
         width: sidebarOpen ? 250 : 0,
         minWidth: sidebarOpen ? 250 : 0,
         maxWidth: 250,
-        borderRight: sidebarOpen ? '1px solid rgba(56, 189, 248, 0.2)' : 'none',
-        background: 'rgba(3, 7, 18, 0.85)',
-        backdropFilter: 'blur(16px)',
+        borderRight: sidebarOpen ? '1px solid var(--border-subtle)' : 'none',
+        background: 'var(--bg-surface)',
         display: 'flex',
         flexDirection: 'column',
         position: 'relative',
@@ -183,13 +183,13 @@ export default function AIChat({ ai, onReturnToHud }) {
         flexShrink: 0,
         height: '100%',
         minHeight: 0,
-        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+        transition: 'all var(--transition-base)',
         overflow: 'hidden'
       }}>
         {/* Drawer Header */}
         <div style={{
           padding: '12px 14px',
-          borderBottom: '1px solid rgba(56, 189, 248, 0.15)',
+          borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -198,26 +198,12 @@ export default function AIChat({ ai, onReturnToHud }) {
         }}>
           <button
             type="button"
+            className="btn btn-primary btn-sm"
             onClick={() => createNewConversation()}
-            style={{
-              width: '100%',
-              fontSize: 12,
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              padding: '7px 12px',
-              borderRadius: 8,
-              background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(2, 132, 199, 0.35))',
-              border: '1px solid #00f0ff',
-              color: '#ffffff',
-              boxShadow: '0 0 12px rgba(0, 240, 255, 0.3)',
-              cursor: 'pointer'
-            }}
+            style={{ width: '100%', justifyContent: 'center' }}
           >
             <Plus size={14} />
-            <span>New Transmission</span>
+            <span>New Chat</span>
           </button>
         </div>
 
@@ -227,21 +213,21 @@ export default function AIChat({ ai, onReturnToHud }) {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            background: 'rgba(0, 0, 0, 0.5)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
-            borderRadius: 8,
+            background: 'var(--bg-base)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 'var(--radius-md)',
             padding: '5px 8px'
           }}>
-            <Search size={12} color="#38bdf8" />
+            <Search size={12} color="var(--text-muted)" />
             <input
               type="text"
-              placeholder="Search mission logs..."
+              placeholder="Search chats..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: '#ffffff',
+                color: 'var(--text-primary)',
                 fontSize: 11,
                 outline: 'none',
                 width: '100%'
@@ -253,8 +239,8 @@ export default function AIChat({ ai, onReturnToHud }) {
         {/* Conversations List */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '4px 8px' }}>
           {filteredConversations.length === 0 ? (
-            <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 11, color: 'rgba(255, 255, 255, 0.4)' }}>
-              No mission archives.
+            <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: 11, color: 'var(--text-muted)' }}>
+              No chats yet.
             </div>
           ) : (
             filteredConversations.map(conv => {
@@ -271,16 +257,16 @@ export default function AIChat({ ai, onReturnToHud }) {
                     justifyContent: 'space-between',
                     padding: '8px 10px',
                     margin: '3px 0',
-                    borderRadius: 8,
-                    background: isActive ? 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(2, 132, 199, 0.2))' : 'transparent',
-                    border: isActive ? '1px solid #00f0ff' : '1px solid transparent',
-                    boxShadow: isActive ? '0 0 10px rgba(0, 240, 255, 0.25)' : 'none',
+                    borderRadius: 'var(--radius-md)',
+                    background: isActive ? 'rgba(var(--accent-primary-rgb), 0.12)' : 'transparent',
+                    border: isActive ? '1px solid var(--accent-primary)' : '1px solid transparent',
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                     cursor: 'pointer',
-                    transition: 'all 0.15s'
+                    transition: 'all var(--transition-fast)'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-                    <MessageSquare size={13} color={isActive ? '#00f0ff' : 'rgba(255, 255, 255, 0.4)'} />
+                    <MessageSquare size={13} color={isActive ? 'var(--accent-primary)' : 'var(--text-muted)'} />
                     {isEditing ? (
                       <input
                         type="text"
@@ -290,12 +276,12 @@ export default function AIChat({ ai, onReturnToHud }) {
                         onKeyDown={(e) => e.key === 'Enter' && handleSaveRename(conv.id)}
                         autoFocus
                         style={{
-                          background: '#060a14',
-                          border: '1px solid #00f0ff',
-                          borderRadius: 4,
-                          color: '#ffffff',
+                          background: 'var(--bg-base)',
+                          border: '1px solid var(--accent-primary)',
+                          borderRadius: 'var(--radius-sm)',
+                          color: 'var(--text-primary)',
                           fontSize: 11,
-                          padding: '1px 4px',
+                          padding: '2px 4px',
                           width: '100%',
                           outline: 'none'
                         }}
@@ -303,8 +289,8 @@ export default function AIChat({ ai, onReturnToHud }) {
                     ) : (
                       <span style={{
                         fontSize: 12,
-                        fontWeight: isActive ? 800 : 500,
-                        color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.7)',
+                        fontWeight: isActive ? 700 : 500,
+                        color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis'
@@ -323,7 +309,7 @@ export default function AIChat({ ai, onReturnToHud }) {
                           e.stopPropagation();
                           handleStartRename(conv);
                         }}
-                        style={{ padding: 2, color: 'rgba(255, 255, 255, 0.4)' }}
+                        style={{ padding: 2, color: 'var(--text-muted)' }}
                         title="Rename"
                       >
                         <Edit2 size={11} />
@@ -349,7 +335,7 @@ export default function AIChat({ ai, onReturnToHud }) {
         </div>
       </div>
 
-      {/* 2. MAIN STARK CONVERSATIONAL STREAM ARENA */}
+      {/* 2. MAIN CONVERSATIONAL STREAM ARENA */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, height: '100%', minHeight: 0 }}>
         {/* Header Bar */}
         <div style={{
@@ -357,62 +343,50 @@ export default function AIChat({ ai, onReturnToHud }) {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '10px 16px',
-          borderBottom: '1px solid rgba(56, 189, 248, 0.18)',
-          background: 'rgba(6, 10, 22, 0.85)',
+          borderBottom: '1px solid var(--border-subtle)',
+          background: 'var(--bg-surface)',
           flexWrap: 'wrap',
           gap: 10,
           flexShrink: 0
         }}>
-          {/* Left: JARVIS Arc Core & Context Indicators */}
+          {/* Left: JARVIS Identity & Context Indicators */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
               width: 32,
               height: 32,
-              borderRadius: '50%',
-              background: 'radial-gradient(circle, #00f0ff 0%, #0369a1 70%, #021428 100%)',
+              borderRadius: 'var(--radius-md)',
+              background: 'rgba(var(--accent-primary-rgb), 0.12)',
+              color: 'var(--accent-primary)',
+              border: '1px solid rgba(var(--accent-primary-rgb), 0.25)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: voiceState.isSpeaking ? '0 0 16px #00f0ff' : '0 0 10px rgba(0, 240, 255, 0.5)',
-              border: '1.5px solid rgba(255, 255, 255, 0.6)',
               flexShrink: 0
             }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 6px #ffffff' }} />
+              <Bot size={18} />
             </div>
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <h3 style={{ fontSize: 14, fontWeight: 900, color: '#ffffff', margin: 0, letterSpacing: 0.5 }}>
-                  J.A.R.V.I.S. INTELLIGENCE STREAM
+                <h3 style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                  JARVIS Conversational Stream
                 </h3>
-                <span style={{
-                  fontSize: 10,
-                  fontWeight: 800,
-                  color: '#00f0ff',
-                  background: 'rgba(0, 240, 255, 0.12)',
-                  border: '1px solid rgba(0, 240, 255, 0.3)',
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                  letterSpacing: 0.5
-                }}>
-                  MARK VII
-                </span>
               </div>
 
               {/* Context Indicator Badges */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, color: 'rgba(148, 163, 184, 0.7)', fontWeight: 700 }}>Telemetry:</span>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>Live Context:</span>
                 {contextBadges.map((b, i) => (
                   <span
                     key={i}
                     style={{
                       fontSize: 10,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       padding: '1px 6px',
-                      borderRadius: 4,
-                      background: b.active ? 'rgba(0, 240, 255, 0.08)' : 'rgba(255, 255, 255, 0.03)',
-                      border: b.active ? '1px solid rgba(0, 240, 255, 0.25)' : '1px solid rgba(255, 255, 255, 0.06)',
-                      color: b.active ? '#38bdf8' : 'rgba(255, 255, 255, 0.4)'
+                      borderRadius: 'var(--radius-sm)',
+                      background: b.active ? 'rgba(var(--accent-primary-rgb), 0.1)' : 'var(--bg-hover)',
+                      border: b.active ? '1px solid rgba(var(--accent-primary-rgb), 0.25)' : '1px solid var(--border-subtle)',
+                      color: b.active ? 'var(--accent-primary)' : 'var(--text-muted)'
                     }}
                   >
                     {b.label}
@@ -427,43 +401,21 @@ export default function AIChat({ ai, onReturnToHud }) {
             {/* Toggle Archives Sidebar Button */}
             <button
               type="button"
-              className="btn btn-xs"
+              className={`btn btn-xs ${sidebarOpen ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => setSidebarOpen(prev => !prev)}
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 5,
-                background: sidebarOpen ? 'rgba(0, 240, 255, 0.18)' : 'rgba(0, 0, 0, 0.4)',
-                border: sidebarOpen ? '1px solid #00f0ff' : '1px solid rgba(56, 189, 248, 0.25)',
-                color: sidebarOpen ? '#00f0ff' : 'rgba(255, 255, 255, 0.8)',
-                boxShadow: sidebarOpen ? '0 0 10px rgba(0, 240, 255, 0.3)' : 'none',
-                borderRadius: 8,
-                padding: '4px 9px'
-              }}
-              title={sidebarOpen ? "Hide Transmission Archives" : "Show Transmission Archives"}
+              style={{ fontSize: 11, fontWeight: 600, gap: 5 }}
+              title={sidebarOpen ? "Hide Chat History" : "Show Chat History"}
             >
               <Archive size={12} />
-              <span>Archives ({conversations?.length || 0})</span>
+              <span>Chats ({conversations?.length || 0})</span>
             </button>
 
             {isSpeaking && (
               <button
                 type="button"
-                className="btn btn-xs"
+                className="btn btn-danger btn-xs"
                 onClick={() => voiceManager.stopSpeaking()}
-                style={{
-                  fontSize: 11,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  background: 'rgba(239, 68, 68, 0.2)',
-                  color: '#ef4444',
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  animation: 'pulse 1.2s infinite',
-                  borderRadius: 8
-                }}
+                style={{ fontSize: 11, gap: 4 }}
                 title="Silence JARVIS voice output"
               >
                 <VolumeX size={12} />
@@ -473,7 +425,7 @@ export default function AIChat({ ai, onReturnToHud }) {
 
             <button
               type="button"
-              className="btn btn-xs"
+              className={`btn btn-xs ${voiceActive ? 'btn-primary' : 'btn-ghost'}`}
               onClick={() => {
                 const nextVal = !voiceActive;
                 if (typeof updateVoiceSettings === 'function') {
@@ -482,18 +434,7 @@ export default function AIChat({ ai, onReturnToHud }) {
                 voiceManager.setVoiceOutput(nextVal);
               }}
               title={voiceActive ? 'Mute JARVIS voice response' : 'Enable JARVIS voice response'}
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                background: voiceActive ? 'rgba(0, 240, 255, 0.1)' : 'rgba(0, 0, 0, 0.4)',
-                border: voiceActive ? '1px solid rgba(0, 240, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.1)',
-                color: voiceActive ? '#00f0ff' : 'rgba(255, 255, 255, 0.4)',
-                borderRadius: 8,
-                padding: '4px 9px'
-              }}
+              style={{ fontSize: 11, gap: 4 }}
             >
               {voiceActive ? <Volume2 size={12} /> : <VolumeX size={12} />}
               <span>{voiceActive ? 'Voice: ON' : 'Muted'}</span>
@@ -504,10 +445,10 @@ export default function AIChat({ ai, onReturnToHud }) {
                 type="button"
                 className="btn btn-danger btn-xs"
                 onClick={stopGeneration}
-                style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8 }}
+                style={{ fontSize: 11, gap: 4 }}
               >
                 <Square size={11} fill="currentColor" />
-                <span>Abort</span>
+                <span>Stop</span>
               </button>
             )}
 
@@ -516,8 +457,8 @@ export default function AIChat({ ai, onReturnToHud }) {
               className="btn btn-ghost btn-xs"
               onClick={regenerateLastResponse}
               disabled={messages.length === 0 || loading || isStreaming}
-              title="Regenerate last transmission"
-              style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4, color: 'rgba(255, 255, 255, 0.7)', borderRadius: 8 }}
+              title="Regenerate last response"
+              style={{ fontSize: 11, gap: 4 }}
             >
               <RefreshCw size={12} className={loading ? 'spin' : ''} />
               <span>Retry</span>
@@ -528,8 +469,8 @@ export default function AIChat({ ai, onReturnToHud }) {
               className="btn btn-ghost btn-xs"
               onClick={clearConversation}
               disabled={messages.length === 0}
-              style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4, color: 'rgba(255, 255, 255, 0.5)', borderRadius: 8 }}
-              title="Purge current stream"
+              style={{ fontSize: 11, gap: 4 }}
+              title="Clear conversation"
             >
               <Trash2 size={12} />
               <span>Clear</span>
@@ -538,22 +479,9 @@ export default function AIChat({ ai, onReturnToHud }) {
             {onReturnToHud && (
               <button
                 type="button"
-                className="btn btn-xs"
+                className="btn btn-primary btn-xs"
                 onClick={onReturnToHud}
-                style={{
-                  fontSize: 11,
-                  fontWeight: 800,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(2, 132, 199, 0.35))',
-                  border: '1px solid #00f0ff',
-                  color: '#ffffff',
-                  boxShadow: '0 0 12px rgba(0, 240, 255, 0.35)',
-                  borderRadius: 8,
-                  padding: '4px 10px',
-                  cursor: 'pointer'
-                }}
+                style={{ fontSize: 11, fontWeight: 700, gap: 5 }}
               >
                 <Compass size={12} />
                 <span>Return to HUD</span>
@@ -585,22 +513,22 @@ export default function AIChat({ ai, onReturnToHud }) {
               <div style={{
                 width: 44,
                 height: 44,
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, #00f0ff 0%, #0369a1 70%, #021428 100%)',
-                boxShadow: '0 0 20px rgba(0, 240, 255, 0.6)',
-                border: '2px solid rgba(255, 255, 255, 0.7)',
+                borderRadius: 'var(--radius-lg)',
+                background: 'rgba(var(--accent-primary-rgb), 0.12)',
+                color: 'var(--accent-primary)',
+                border: '1px solid rgba(var(--accent-primary-rgb), 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 12
               }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 8px #ffffff' }} />
+                <Sparkles size={22} />
               </div>
 
-              <h4 style={{ fontSize: 16, fontWeight: 900, color: '#ffffff', margin: '0 0 6px', letterSpacing: 0.5 }}>
-                J.A.R.V.I.S. Autonomous Neural Stream
+              <h4 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px' }}>
+                JARVIS is Online & Ready
               </h4>
-              <p style={{ fontSize: 12, color: 'rgba(255, 255, 255, 0.7)', maxWidth: 480, margin: '0 0 20px', lineHeight: 1.5 }}>
+              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', maxWidth: 480, margin: '0 0 20px', lineHeight: 1.5 }}>
                 Directives received verbally or in writing are parsed and executed across TaskBar OS with live context of your tasks, habits, workouts, and nutrition.
               </p>
 
@@ -618,35 +546,33 @@ export default function AIChat({ ai, onReturnToHud }) {
                     type="button"
                     onClick={() => sendMessage(prompt)}
                     style={{
-                      background: 'rgba(6, 12, 24, 0.6)',
-                      border: '1px solid rgba(56, 189, 248, 0.25)',
-                      borderRadius: 12,
-                      padding: '11px 16px',
-                      color: '#ffffff',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '12px 16px',
+                      color: 'var(--text-primary)',
                       fontSize: 12,
                       fontWeight: 600,
                       textAlign: 'left',
                       cursor: 'pointer',
-                      transition: 'all 0.2s ease',
+                      transition: 'all var(--transition-fast)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between'
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.borderColor = '#00f0ff';
-                      e.currentTarget.style.background = 'rgba(0, 240, 255, 0.12)';
-                      e.currentTarget.style.boxShadow = '0 0 14px rgba(0, 240, 255, 0.3)';
+                      e.currentTarget.style.borderColor = 'var(--accent-primary)';
+                      e.currentTarget.style.background = 'var(--bg-hover)';
                       e.currentTarget.style.transform = 'translateY(-1px)';
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.25)';
-                      e.currentTarget.style.background = 'rgba(6, 12, 24, 0.6)';
-                      e.currentTarget.style.boxShadow = 'none';
+                      e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                      e.currentTarget.style.background = 'var(--bg-surface)';
                       e.currentTarget.style.transform = 'none';
                     }}
                   >
                     <span>{prompt}</span>
-                    <span style={{ color: '#00f0ff', fontSize: 14 }}>→</span>
+                    <span style={{ color: 'var(--accent-primary)', fontSize: 14 }}>→</span>
                   </button>
                 ))}
               </div>
@@ -681,26 +607,26 @@ export default function AIChat({ ai, onReturnToHud }) {
                   alignItems: 'center',
                   gap: 10,
                   padding: '10px 14px',
-                  borderRadius: 12,
-                  background: 'rgba(0, 240, 255, 0.08)',
-                  border: '1px solid rgba(0, 240, 255, 0.25)',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'rgba(var(--accent-primary-rgb), 0.08)',
+                  border: '1px solid rgba(var(--accent-primary-rgb), 0.2)',
                   width: 'fit-content',
-                  color: '#38bdf8',
+                  color: 'var(--accent-primary)',
                   fontSize: 12,
-                  fontWeight: 700
+                  fontWeight: 600
                 }}>
-                  <RefreshCw size={13} className="spin" color="#00f0ff" />
-                  <span>Processing tactical directives via autonomous neural bus...</span>
+                  <RefreshCw size={13} className="spin" color="var(--accent-primary)" />
+                  <span>Consulting intelligence engine...</span>
                 </div>
               )}
 
               {error && (
                 <div style={{
                   padding: '10px 14px',
-                  borderRadius: 10,
+                  borderRadius: 'var(--radius-md)',
                   background: 'rgba(239, 68, 68, 0.1)',
                   border: '1px solid rgba(239, 68, 68, 0.25)',
-                  color: '#ef4444',
+                  color: 'var(--color-danger)',
                   fontSize: 12,
                   display: 'flex',
                   alignItems: 'center',
@@ -718,8 +644,8 @@ export default function AIChat({ ai, onReturnToHud }) {
         {/* Composer Input Area */}
         <form onSubmit={handleSubmit} style={{
           padding: '12px 18px',
-          borderTop: '1px solid rgba(56, 189, 248, 0.2)',
-          background: 'rgba(6, 10, 22, 0.9)',
+          borderTop: '1px solid var(--border-subtle)',
+          background: 'var(--bg-surface)',
           display: 'flex',
           gap: 10,
           alignItems: 'center',
@@ -730,25 +656,25 @@ export default function AIChat({ ai, onReturnToHud }) {
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={isListening ? "Transcribing live voice directive... (auto-sends on pause)" : "Transmit directive to JARVIS... (Shift+Enter for newline)"}
+              placeholder={isListening ? "Listening... speak now (auto-sends on pause)" : "Ask JARVIS anything... (Shift+Enter for newline)"}
               rows={1}
               disabled={loading || isStreaming}
               style={{
                 width: '100%',
-                background: isListening ? 'rgba(0, 240, 255, 0.08)' : 'rgba(0, 0, 0, 0.65)',
-                border: isListening ? '1.5px solid #00f0ff' : '1px solid rgba(56, 189, 248, 0.35)',
-                borderRadius: 12,
-                padding: '11px 40px 11px 40px',
-                color: '#ffffff',
+                background: 'var(--bg-base)',
+                border: isListening ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                borderRadius: 'var(--radius-md)',
+                padding: '11px 40px',
+                color: 'var(--text-primary)',
                 fontSize: 13,
-                fontWeight: 600,
+                fontWeight: 500,
                 resize: 'none',
                 outline: 'none',
                 minHeight: '42px',
                 maxHeight: '120px',
                 fontFamily: 'inherit',
-                transition: 'all 0.2s ease',
-                boxShadow: isListening ? '0 0 16px rgba(0, 240, 255, 0.45), inset 0 2px 4px rgba(0,0,0,0.5)' : 'inset 0 2px 4px rgba(0,0,0,0.5)'
+                transition: 'all var(--transition-fast)',
+                boxShadow: isListening ? '0 0 16px rgba(var(--accent-primary-rgb), 0.3)' : 'none'
               }}
             />
 
@@ -761,8 +687,7 @@ export default function AIChat({ ai, onReturnToHud }) {
                 display: 'flex',
                 alignItems: 'center',
                 cursor: 'pointer',
-                color: isListening ? '#00f0ff' : 'rgba(255, 255, 255, 0.45)',
-                filter: isListening ? 'drop-shadow(0 0 6px #00f0ff)' : 'none'
+                color: isListening ? 'var(--accent-primary)' : 'var(--text-muted)'
               }}
               title={isListening ? 'Listening… click to stop' : 'Voice Input (Click to speak)'}
             >
@@ -784,7 +709,7 @@ export default function AIChat({ ai, onReturnToHud }) {
                   right: 12,
                   background: 'transparent',
                   border: 'none',
-                  color: 'rgba(255, 255, 255, 0.4)',
+                  color: 'var(--text-muted)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -801,42 +726,29 @@ export default function AIChat({ ai, onReturnToHud }) {
               type="button"
               className="btn btn-danger"
               onClick={stopGeneration}
-              style={{ height: 42, padding: '0 16px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800 }}
+              style={{ height: 42, padding: '0 16px', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: 6 }}
               title="Stop generating"
             >
               <Square size={15} fill="currentColor" />
-              <span>Abort</span>
+              <span>Stop</span>
             </button>
           ) : (
             <button
               type="submit"
               disabled={!inputText.trim() || loading}
+              className="btn btn-primary"
               style={{
                 height: 42,
                 padding: '0 20px',
-                borderRadius: 12,
+                borderRadius: 'var(--radius-md)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                fontWeight: 800,
-                fontSize: 13,
-                background: !inputText.trim() || loading 
-                  ? 'rgba(255, 255, 255, 0.1)' 
-                  : 'linear-gradient(135deg, #0284c7, #00f0ff)',
-                color: !inputText.trim() || loading 
-                  ? 'rgba(255, 255, 255, 0.3)' 
-                  : '#ffffff',
-                border: 'none',
-                boxShadow: !inputText.trim() || loading 
-                  ? 'none' 
-                  : '0 0 16px rgba(0, 240, 255, 0.45)',
-                cursor: !inputText.trim() || loading ? 'not-allowed' : 'pointer',
-                transition: 'all 0.2s ease',
                 flexShrink: 0
               }}
             >
               <Send size={15} />
-              <span>Execute</span>
+              <span>Send</span>
             </button>
           )}
         </form>
