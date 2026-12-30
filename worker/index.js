@@ -1,9 +1,8 @@
 import { handleAIRequest } from '../server/ai/handler.js';
 
 const TTS_VOICE_MAP = {
-  cinematic_jarvis: 'Charon',
   sarcastic_british: 'Fenrir',
-  empathetic_male: 'Puck',
+  empathetic_male: 'Charon',
   hindi_conversational: 'Orus',
   telugu_resonant: 'Charon',
   rohit: 'Orus',
@@ -13,29 +12,57 @@ const TTS_VOICE_MAP = {
   default: 'Puck',
 };
 
+const TTS_EMOTION_VOICE_MAP = {
+  excited: 'Puck',
+  happy: 'Puck',
+  motivational: 'Puck',
+  inspirational: 'Puck',
+  funny: 'Puck',
+  playful: 'Puck',
+  curious: 'Puck',
+  surprised: 'Puck',
+  conversational: 'Puck',
+  witty: 'Fenrir',
+  sarcastic: 'Fenrir',
+  dry_humour: 'Fenrir',
+  authoritative: 'Orus',
+  tactical: 'Orus',
+  serious: 'Orus',
+  professional: 'Orus',
+  confident: 'Puck',
+  calm: 'Charon',
+  empathetic: 'Charon',
+  reassuring: 'Charon',
+  sad: 'Charon',
+  storytelling: 'Charon',
+  dramatic: 'Charon',
+  cinematic: 'Charon',
+  thoughtful: 'Charon',
+};
+
 const TTS_STYLE_DIRECTIONS = {
-  excited: 'Speak with genuine excitement, crisp fast energy, bright smile, and lively natural inflection.',
-  happy: 'Speak warmly, cheerfully, and energetically like a happy friend sharing good news.',
-  motivational: 'Speak with punchy, inspiring confidence, crisp brisk pace, and real human conviction.',
-  inspirational: 'Speak with uplifting warmth, engaging rhythm, and dynamic emotional rise.',
-  sarcastic: 'Speak with quick, dry, witty British charm, playful timing, and subtle smirk.',
-  dry_humour: 'Speak with deadpan witty timing, brisk articulation, and charming subtle inflection.',
-  funny: 'Speak playfully and energetically with lively comedic timing.',
-  playful: 'Speak with lighthearted sparkle, nimble brisk rhythm, and warm humor.',
-  empathetic: 'Speak gently, warmly, and sincerely with comforting natural pacing.',
-  reassuring: 'Speak steadily, warmly, and reassuringly like a trusted close friend.',
-  sad: 'Speak softly and thoughtfully with genuine compassion and gentle cadence.',
-  serious: 'Speak with focused, direct, crisp clarity and calm authority.',
-  authoritative: 'Speak decisively, briskly, and clearly like a sharp mission commander.',
-  tactical: 'Speak briskly, crisply, and sharply like an energizing real-time briefing.',
-  curious: 'Speak with bright curiosity, natural rising inflection, and engaging energy.',
-  surprised: 'Speak with genuine delighted surprise, brisk lively tempo, and animated tone.',
-  storytelling: 'Speak vividly like an engaging storyteller with dynamic pace and rich expression.',
-  dramatic: 'Speak with bold cinematic flair, crisp articulation, and engaging rhythm.',
-  calm: 'Speak smoothly, warmly, and naturally at a comfortable steady pace.',
-  conversational: 'Speak briskly, naturally, and expressively like a smart, engaging real human chatting with a friend. Never sound robotic, flat, or slow.',
-  witty: 'Speak briskly with sharp witty charm, crisp phrasing, and lively inflection.',
-  cinematic: 'Speak smoothly and expressively with poised charisma and brisk engaging pace.',
+  excited: 'Read aloud with genuine excitement, crisp upbeat energy, bright smile, and lively natural inflection.',
+  happy: 'Read aloud warmly, cheerfully, and energetically like a happy friend sharing great news.',
+  motivational: 'Read aloud with punchy, inspiring confidence, brisk tempo, and real human conviction.',
+  inspirational: 'Read aloud with uplifting warmth, dynamic emotion, and engaging natural rhythm.',
+  sarcastic: 'Read aloud with quick, dry, witty charm, playful timing, and a subtle smirk.',
+  dry_humour: 'Read aloud with crisp deadpan timing, brisk articulation, and charming subtle inflection.',
+  funny: 'Read aloud playfully and energetically with lively comedic timing.',
+  playful: 'Read aloud with lighthearted sparkle, nimble brisk rhythm, and warm humor.',
+  empathetic: 'Read aloud gently, warmly, and sincerely with natural comforting pacing.',
+  reassuring: 'Read aloud steadily, warmly, and reassuringly like a trusted close friend.',
+  sad: 'Read aloud softly and thoughtfully with genuine compassion and gentle cadence.',
+  serious: 'Read aloud with focused, direct, crisp clarity and calm authority.',
+  authoritative: 'Read aloud decisively, briskly, and clearly like a sharp mission commander.',
+  tactical: 'Read aloud briskly, crisply, and sharply like an energizing real-time briefing.',
+  curious: 'Read aloud with bright curiosity, natural rising inflection, and engaging energy.',
+  surprised: 'Read aloud with genuine delighted surprise, brisk lively tempo, and animated tone.',
+  storytelling: 'Read aloud vividly like an engaging storyteller with dynamic pace and rich expression.',
+  dramatic: 'Read aloud with bold cinematic flair, crisp articulation, and engaging rhythm.',
+  calm: 'Read aloud smoothly, warmly, and naturally at a comfortable steady pace.',
+  conversational: 'Read aloud briskly, warmly, and expressively like a sharp, friendly human in a lively chat. Vary pitch naturally on questions and emphasis. Never sound robotic, monotone, or slow.',
+  witty: 'Read aloud briskly with sharp witty charm, crisp phrasing, and lively inflection.',
+  cinematic: 'Read aloud smoothly and expressively with poised charisma and brisk engaging pace.',
 };
 
 function pcm16ToWav(pcmBytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
@@ -113,7 +140,7 @@ async function handleGeminiTTS(request, env) {
     });
   }
 
-  const text = String(body.text || '').trim().slice(0, 1200);
+  const text = String(body.text || '').trim().slice(0, 2400);
   if (!text) {
     return new Response(JSON.stringify({ error: 'Missing text' }), {
       status: 400,
@@ -123,13 +150,18 @@ async function handleGeminiTTS(request, env) {
 
   const styleKey = String(body.style || body.emotion || 'conversational').toLowerCase();
   const direction = TTS_STYLE_DIRECTIONS[styleKey] || TTS_STYLE_DIRECTIONS.conversational;
-  const voiceName = TTS_VOICE_MAP[body.voice] || TTS_VOICE_MAP.default;
+  const requestedVoice = String(body.voice || 'cinematic_jarvis');
+  const voiceName =
+    TTS_VOICE_MAP[requestedVoice] ||
+    TTS_EMOTION_VOICE_MAP[styleKey] ||
+    TTS_VOICE_MAP.default;
 
   const models = [
     env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts',
     'gemini-3.1-flash-tts-preview',
   ];
 
+  const startedAt = Date.now();
   let lastErr = 'TTS synthesis unavailable';
   for (const model of models) {
     try {
@@ -143,7 +175,7 @@ async function handleGeminiTTS(request, env) {
               {
                 parts: [
                   {
-                    text: `${direction}\n\nSay this verbatim:\n${text}`,
+                    text: `${direction}\nDo not read these instructions aloud. Read only the text below:\n\n${text}`,
                   },
                 ],
               },
@@ -163,14 +195,15 @@ async function handleGeminiTTS(request, env) {
       );
 
       if (!apiRes.ok) {
-        lastErr = `Gemini TTS HTTP ${apiRes.status}`;
+        const errBody = await apiRes.text().catch(() => '');
+        lastErr = `Gemini TTS ${model} HTTP ${apiRes.status}: ${errBody.slice(0, 180)}`;
         continue;
       }
 
       const json = await apiRes.json();
       const inlineData = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
       if (!inlineData?.data) {
-        lastErr = 'Gemini TTS returned no audio data';
+        lastErr = `Gemini TTS ${model} returned no audio data`;
         continue;
       }
 
@@ -194,6 +227,8 @@ async function handleGeminiTTS(request, env) {
           'Access-Control-Allow-Origin': '*',
           'X-TTS-Model': model,
           'X-TTS-Voice': voiceName,
+          'X-TTS-Style': styleKey,
+          'X-TTS-Duration-Ms': String(Date.now() - startedAt),
         },
       });
     } catch (err) {

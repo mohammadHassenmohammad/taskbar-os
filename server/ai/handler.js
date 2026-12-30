@@ -93,17 +93,26 @@ export async function handleAIRequest(req, res, urlPath, body = {}) {
       const context = body.context || {};
       const preferences = body.preferences || {};
 
+      let emittedAnyChunk = false;
       try {
         await provider.generateStreamResponse(
           messages,
           { mode, context, preferences },
           (chunk) => {
+            emittedAnyChunk = true;
             res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
           }
         );
         res.write('data: [DONE]\n\n');
         res.end();
       } catch (streamErr) {
+        if (emittedAnyChunk) {
+          // Never append a second full local fallback reply onto already-streamed cloud output
+          console.warn(`[AI Handler] Stream interrupted mid-response on ${provider.name}:`, streamErr.message);
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
         console.warn(`[AI Handler] Stream failed on ${provider.name}. Streaming fallback via LocalDeterministicProvider...`, streamErr.message);
         try {
           await localFallback.generateStreamResponse(

@@ -34,6 +34,8 @@ export class VoiceStateManager {
     this.currentTranscript = '';
     this.interimTranscript = '';
     this.lastProcessedMessage = '';
+    this.lastDispatchedText = '';
+    this.lastDispatchedAt = 0;
     this.lastDetectedDelivery = null;
     this.errorMessage = null;
     this.isBargeInActive = false;
@@ -64,12 +66,23 @@ export class VoiceStateManager {
   dispatchMessageReady(text) {
     if (!text || !text.trim()) return;
     const clean = text.trim();
+    const now = Date.now();
+    // Deduplicate identical voice transcripts fired within 2.5s across handlers/events
+    if (clean === this.lastDispatchedText && now - this.lastDispatchedAt < 2500) {
+      return;
+    }
+    this.lastDispatchedText = clean;
+    this.lastDispatchedAt = now;
     if (this._onMessageReady) {
       this._onMessageReady(clean);
     }
     this.messageReadyListeners.forEach(fn => {
       try { fn(clean); } catch (e) { console.error('[VoiceStateManager] dispatch error:', e); }
     });
+  }
+
+  unlockAudio() {
+    rapidJarvisTTS.unlockAudio();
   }
 
   subscribe(listener) {
@@ -175,6 +188,10 @@ export class VoiceStateManager {
       if (this.state === VOICE_STATES.LISTENING) {
         if (fullTranscript && fullTranscript.trim()) {
           this.currentTranscript = fullTranscript.trim();
+          this.transition(VOICE_STATES.TRANSCRIBING, {
+            currentTranscript: this.currentTranscript,
+            interimTranscript: ''
+          });
           this.dispatchMessageReady(this.currentTranscript);
         } else {
           if (this.talkbackEnabled) {

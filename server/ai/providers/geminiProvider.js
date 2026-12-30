@@ -332,9 +332,10 @@ export class GeminiProvider extends BaseAIProvider {
         }
       };
 
+      let emittedAnyChunk = false;
       try {
         const streamController = new AbortController();
-        const connectTimeout = setTimeout(() => streamController.abort(), 10000);
+        const connectTimeout = setTimeout(() => streamController.abort(), 12000);
 
         const response = await fetch(url, {
           method: 'POST',
@@ -375,9 +376,13 @@ export class GeminiProvider extends BaseAIProvider {
           throw new Error(`Gemini Stream Error (${response.status}): ${msg}`);
         }
 
-        return await this._processStreamReader(response, onChunk);
+        return await this._processStreamReader(response, (chunk) => {
+          emittedAnyChunk = true;
+          onChunk(chunk);
+        });
       } catch (err) {
-        if (attempts >= maxAttempts) throw err;
+        // NEVER retry once chunks have already been emitted — prevents duplicate concatenated replies
+        if (emittedAnyChunk || attempts >= maxAttempts) throw err;
       }
     }
   }

@@ -52,19 +52,9 @@ export default function Jarvis() {
       }
     });
 
-    voiceManager.onMessageReady = (transcript) => {
-      if (sendMessageRef.current && transcript && transcript.trim()) {
-        setHudInputText('');
-        sendMessageRef.current(transcript.trim());
-      }
-    };
-
     return () => {
       unsubState();
       unsubMsg();
-      if (voiceManager.onMessageReady) {
-        voiceManager.onMessageReady = null;
-      }
     };
   }, []);
 
@@ -203,6 +193,7 @@ export default function Jarvis() {
   };
 
   const handleStartListening = () => {
+    try { voiceManager.unlockAudio(); } catch {}
     if (voiceState.isListening) {
       const text = (hudInputText || voiceState.interimTranscript || voiceState.currentTranscript || '').trim();
       if (text) {
@@ -233,6 +224,7 @@ export default function Jarvis() {
   const handleSendHudInput = (e) => {
     e?.preventDefault();
     if (ai.loading || ai.isStreaming) return;
+    try { voiceManager.unlockAudio(); } catch {}
 
     if (hudInputText.trim()) {
       const text = hudInputText.trim();
@@ -598,7 +590,10 @@ export default function Jarvis() {
                   key={idx}
                   type="button"
                   className="jarvis-chip"
-                  onClick={() => ai.sendMessage(cmd.prompt)}
+                  onClick={() => {
+                    try { voiceManager.unlockAudio(); } catch {}
+                    ai.sendMessage(cmd.prompt);
+                  }}
                   disabled={ai.loading || ai.isStreaming}
                 >
                   <CmdIcon size={13} color="var(--accent-primary)" />
@@ -720,7 +715,7 @@ export default function Jarvis() {
           transition={{ duration: 0.15 }}
           style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', overflow: 'hidden' }}
         >
-          <AIChat ai={ai} onReturnToHud={() => setViewMode('hud')} />
+          <AIChat ai={ai} onReturnToHud={() => setViewMode('hud')} handleVoiceInput={false} />
         </motion.div>
       )}
 

@@ -1,11 +1,16 @@
 /**
  * TaskBar OS — Expressive Human JARVIS Voice Engine
  *
- * Dual-tier architecture for genuinely lively, expressive, fast human speech:
- * 1. Primary: Live Gemini Neural Expressive TTS (/api/ai/tts) with emotion direction
- *    and pipelined sentence playback (sentence N+1 synthesizes while sentence N plays).
- * 2. Instant Fallback: Tuned upbeat browser SpeechSynthesis prioritizing Natural/Neural/Google
- *    voices with dynamic context-aware rate, pitch, and punctuation prosody.
+ * Designed for genuinely lively, expressive, brisk, natural human speech:
+ * 1. Primary: Live Gemini Neural Expressive TTS (/api/ai/tts, gemini-2.5-flash-preview-tts
+ *    at ~186 WPM with dynamic emotion-to-voice direction).
+ *    - Sends ONE cohesive synthesis request for normal replies (zero voice seams, zero 429 bursts,
+ *      consistent emotion from start to finish).
+ *    - For very long replies (> 520 chars), chunks on natural sentence boundaries strictly sequentially.
+ *    - Guaranteed cross-browser playback via persistent unlocked HTMLAudioElement + Web Audio API fallback.
+ *    - Strict per-session text deduplication so no sentence or reply is ever spoken twice.
+ * 2. Fallback (only if /api/ai/tts fails or is offline): Tuned upbeat browser SpeechSynthesis
+ *    prioritizing Natural/Neural/Google voices with context-aware prosody.
  */
 
 import { sanitizeTextForSpeech } from './indicParlerProvider.js';
@@ -40,6 +45,9 @@ export const RAPID_JARVIS_STYLES = {
   neutral:        { id: 'neutral',        name: 'Natural',                   description: 'Clean, lively natural cadence.',        pitchMod: 1.0,  rateMod: 1.16 },
 };
 
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
 const VOICE_RANK_PATTERNS = [
   /Natural/i,
   /Neural/i,
@@ -50,22 +58,39 @@ const VOICE_RANK_PATTERNS = [
   /\b(Daniel|Samantha|Karen|Moira|Oliver|Arthur|Serena|Tessa|Rishi)\b/i,
 ];
 
-function splitNaturalSentences(text) {
+const MAX_CHUNK_CHARS = 520;
+const NEURAL_FETCH_TIMEOUT_MS = 20000;
+
+function normalizeSpeechKey(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0900-\u0d7f]+/g, ' ')
+    .trim();
+}
+
+function splitCohesiveChunks(text, maxChars = MAX_CHUNK_CHARS) {
   const clean = sanitizeTextForSpeech(text);
   if (!clean) return [];
-  const raw = clean.match(/[^.!?;\n।]+[.!?;\n।]+(?:\s+|$)|[^.!?;\n।]+$/g) || [clean];
-  // Merge very short fragments (< 18 chars) with neighbor for smoother natural rhythm
-  const merged = [];
-  for (const part of raw) {
+  if (clean.length <= maxChars) return [clean];
+
+  const sentences = clean.match(/[^.!?;\n।]+[.!?;\n।]+(?:\s+|$)|[^.!?;\n।]+$/g) || [clean];
+  const chunks = [];
+  let current = '';
+
+  for (const part of sentences) {
     const trimmed = part.trim();
     if (!trimmed) continue;
-    if (merged.length > 0 && merged[merged.length - 1].length < 28 && (merged[merged.length - 1].length + trimmed.length) < 160) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]} ${trimmed}`;
+    if (!current) {
+      current = trimmed;
+    } else if ((current.length + 1 + trimmed.length) <= maxChars) {
+      current = `${current} ${trimmed}`;
     } else {
-      merged.push(trimmed);
+      chunks.push(current);
+      current = trimmed;
     }
   }
-  return merged;
+  if (current) chunks.push(current);
+  return chunks;
 }
 
 export class RapidJarvisTTSProvider {
@@ -75,17 +100,22 @@ export class RapidJarvisTTSProvider {
     this.isStreamingSessionActive = false;
     this.isStreamFinished = false;
     this.currentSessionId = 0;
-    this.sentenceBuffer = '';
+    this.streamBuffer = '';
     this.voices = [];
     this.selectedVoice = null;
 
-    // Neural TTS playback queue (pipelined synthesis + playback)
+    // Sequential neural TTS queue + strict deduplication
     this.audioQueue = [];
+    this.spokenKeys = new Set();
     this.isDrainingQueue = false;
-    this.activeAudio = null;
+    this.sharedAudio = null;
+    this.activeBufferSource = null;
+    this.audioContext = null;
     this.activeObjectUrl = null;
     this.abortControllers = new Set();
-    this.neuralDisabledUntil = 0; // Cool down briefly if endpoint unavailable
+    this.neuralDisabledUntil = 0;
+    this.audioUnlocked = false;
+    this.sessionConfig = {};
 
     this.activeMetrics = {
       promptSubmittedAt: 0,
@@ -108,6 +138,53 @@ export class RapidJarvisTTSProvider {
     }
   }
 
+  /**
+   * Unlocks both HTMLAudioElement and Web Audio API synchronously inside a user gesture
+   * so async Gemini neural WAV playback is never blocked on mobile or desktop browsers.
+   */
+  unlockAudio() {
+    if (typeof window === 'undefined') return;
+
+    try {
+      if (!this.audioContext || this.audioContext.state === 'closed') {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.audioContext = new AudioCtx();
+      }
+      if (this.audioContext && this.audioContext.state === 'suspended') {
+        this.audioContext.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore Web Audio errors
+    }
+
+    if (this.audioUnlocked && this.sharedAudio) return;
+
+    try {
+      if (!this.sharedAudio && typeof Audio !== 'undefined') {
+        this.sharedAudio = new Audio();
+        this.sharedAudio.preload = 'auto';
+      }
+      if (this.sharedAudio) {
+        this.sharedAudio.src = SILENT_WAV_DATA_URI;
+        this.sharedAudio.volume = 0.001;
+        const p = this.sharedAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            this.audioUnlocked = true;
+            try {
+              this.sharedAudio.pause();
+              this.sharedAudio.currentTime = 0;
+            } catch {}
+          }).catch(() => {
+            // Will retry on next gesture or fall back to AudioContext
+          });
+        }
+      }
+    } catch {
+      // Ignore unlock errors
+    }
+  }
+
   _loadVoices() {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
     this.voices = window.speechSynthesis.getVoices() || [];
@@ -127,8 +204,8 @@ export class RapidJarvisTTSProvider {
         if (rx.test(v.name)) score += 100 - idx * 10;
       });
       if (/en-GB|en-IN|en-US/i.test(v.lang)) score += 15;
-      if (v.localService === false) score += 20; // Online neural voices are dramatically better
-      if (/David|Zira|Mark|Desktop/i.test(v.name)) score -= 25; // Deprioritize stiff legacy SAPI voices
+      if (v.localService === false) score += 20;
+      if (/David|Zira|Mark|Desktop/i.test(v.name)) score -= 35;
       if (score > bestScore) {
         bestScore = score;
         best = v;
@@ -158,7 +235,11 @@ export class RapidJarvisTTSProvider {
     }
     try {
       const detected = EmotionDetectionService.detectDeliveryStyle(userPrompt || '', text || '');
-      if (detected) return String(detected).toLowerCase();
+      if (detected) {
+        const lower = String(detected).toLowerCase();
+        // Prefer 'conversational' over slow 'cinematic' for default everyday replies
+        return lower === 'cinematic' ? 'conversational' : lower;
+      }
     } catch {
       // Fallback cleanly
     }
@@ -173,7 +254,7 @@ export class RapidJarvisTTSProvider {
   async _fetchNeuralAudioBlob(text, style, sessionId) {
     const controller = new AbortController();
     this.abortControllers.add(controller);
-    const timeoutId = setTimeout(() => controller.abort(), 9000);
+    const timeoutId = setTimeout(() => controller.abort(), NEURAL_FETCH_TIMEOUT_MS);
     try {
       const res = await fetch('/api/ai/tts', {
         method: 'POST',
@@ -186,21 +267,24 @@ export class RapidJarvisTTSProvider {
         signal: controller.signal,
       });
 
+      if (sessionId !== this.currentSessionId) return null;
+
       if (!res.ok) {
         if (res.status === 404 || res.status === 405 || res.status === 503) {
-          this.neuralDisabledUntil = Date.now() + 20_000;
+          this.neuralDisabledUntil = Date.now() + 8_000;
         }
         return null;
       }
 
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.startsWith('audio/')) {
-        this.neuralDisabledUntil = Date.now() + 20_000;
+        this.neuralDisabledUntil = Date.now() + 8_000;
         return null;
       }
 
-      if (sessionId !== this.currentSessionId) return null;
-      return await res.blob();
+      const blob = await res.blob();
+      if (sessionId !== this.currentSessionId || !blob || blob.size < 100) return null;
+      return blob;
     } catch {
       return null;
     } finally {
@@ -209,17 +293,17 @@ export class RapidJarvisTTSProvider {
     }
   }
 
-  _enqueueSentence(text, sessionId) {
-    const cleaned = sanitizeTextForSpeech(text);
+  _enqueueChunk(rawText, sessionId) {
+    const cleaned = sanitizeTextForSpeech(rawText);
     if (!cleaned || cleaned.length < 2 || sessionId !== this.currentSessionId) return;
 
-    const style = this._resolveDynamicStyle(cleaned, this.sessionConfig?.style, this.sessionConfig?.userPrompt);
-    // Start fetching Gemini neural audio IMMEDIATELY in parallel (pipelined!)
-    const blobPromise = this._canUseNeuralTTS()
-      ? this._fetchNeuralAudioBlob(cleaned, style, sessionId)
-      : Promise.resolve(null);
+    // Strict deduplication — never speak the exact same chunk twice in one session
+    const key = normalizeSpeechKey(cleaned);
+    if (!key || this.spokenKeys.has(key)) return;
+    this.spokenKeys.add(key);
 
-    this.audioQueue.push({ text: cleaned, style, blobPromise, sessionId });
+    const style = this._resolveDynamicStyle(cleaned, this.sessionConfig?.style, this.sessionConfig?.userPrompt);
+    this.audioQueue.push({ text: cleaned, style, sessionId });
     this._drainQueue(sessionId);
   }
 
@@ -232,11 +316,18 @@ export class RapidJarvisTTSProvider {
         const item = this.audioQueue.shift();
         if (!item || item.sessionId !== this.currentSessionId) continue;
 
-        const blob = await item.blobPromise;
+        let blob = null;
+        if (this._canUseNeuralTTS()) {
+          blob = await this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
+        }
         if (sessionId !== this.currentSessionId) break;
 
         if (blob) {
-          await this._playAudioBlob(blob, sessionId);
+          const played = await this._playAudioBlob(blob, sessionId);
+          // Only fall back to browser voice if playback itself was completely impossible
+          if (!played && sessionId === this.currentSessionId) {
+            await this._speakFallbackPromise(item.text, item.style, sessionId);
+          }
         } else {
           await this._speakFallbackPromise(item.text, item.style, sessionId);
         }
@@ -255,57 +346,123 @@ export class RapidJarvisTTSProvider {
     }
   }
 
-  _playAudioBlob(blob, sessionId) {
-    return new Promise((resolve) => {
-      if (sessionId !== this.currentSessionId) {
-        resolve();
+  _getDesiredRate() {
+    const userSpeed = Number(this.sessionConfig?.speed);
+    if (!Number.isFinite(userSpeed) || userSpeed <= 0.6) return 1.08;
+    // Treat legacy default 1.02 as brisk conversational 1.08x; respect intentional slider changes
+    if (Math.abs(userSpeed - 1.02) < 0.005) return 1.08;
+    return Math.min(1.4, Math.max(0.85, userSpeed));
+  }
+
+  _markPlaybackStarted() {
+    this.isPlaying = true;
+    const now = performance.now();
+    if (!this.activeMetrics.firstAudioPlayAt) {
+      this.activeMetrics.firstAudioPlayAt = now;
+      this.activeMetrics.timeToFirstAudioMs = Math.round(now - this.activeMetrics.promptSubmittedAt);
+      this._emitMetrics();
+    }
+    if (this.onPlaybackStart) this.onPlaybackStart();
+  }
+
+  async _playAudioBlob(blob, sessionId) {
+    if (sessionId !== this.currentSessionId) return true;
+
+    const rate = this._getDesiredRate();
+    const volume = Math.max(0, Math.min(1, this.sessionConfig?.volume ?? 1.0));
+
+    // Attempt 1: Persistent unlocked HTMLAudioElement (preserves pitch cleanly!)
+    const playedViaHtml = await new Promise((resolve) => {
+      if (typeof Audio === 'undefined') {
+        resolve(false);
         return;
       }
 
       const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      this.activeAudio = audio;
+      const audio = this.sharedAudio || new Audio();
+      this.sharedAudio = audio;
       this.activeObjectUrl = url;
 
-      // Slightly brisk, lively playback pace (keeps pitch natural in modern browsers)
-      const userSpeed = Number(this.sessionConfig?.speed);
-      const desiredRate = Number.isFinite(userSpeed) && userSpeed > 0.7 ? Math.min(1.45, Math.max(0.85, userSpeed * 1.06)) : 1.12;
-      audio.preservesPitch = true;
-      audio.playbackRate = desiredRate;
-      audio.volume = Math.max(0, Math.min(1, this.sessionConfig?.volume ?? 1.0));
-
-      const cleanup = () => {
-        if (this.activeAudio === audio) this.activeAudio = null;
-        if (this.activeObjectUrl === url) this.activeObjectUrl = null;
-        try { URL.revokeObjectURL(url); } catch {}
-      };
-
-      audio.onplay = () => {
-        this.isPlaying = true;
-        const now = performance.now();
-        if (!this.activeMetrics.firstAudioPlayAt) {
-          this.activeMetrics.firstAudioPlayAt = now;
-          this.activeMetrics.timeToFirstAudioMs = Math.round(now - this.activeMetrics.promptSubmittedAt);
-          this._emitMetrics();
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        audio.onplay = null;
+        audio.onended = null;
+        audio.onerror = null;
+        if (this.activeObjectUrl === url) {
+          this.activeObjectUrl = null;
+          try { URL.revokeObjectURL(url); } catch {}
         }
-        if (this.onPlaybackStart) this.onPlaybackStart();
+        resolve(ok);
       };
 
-      audio.onended = () => {
-        cleanup();
-        resolve();
-      };
+      audio.src = url;
+      audio.preservesPitch = true;
+      if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+      if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+      audio.playbackRate = rate;
+      audio.volume = volume;
 
-      audio.onerror = () => {
-        cleanup();
-        resolve();
-      };
+      audio.onplay = () => this._markPlaybackStarted();
+      audio.onended = () => finish(true);
+      audio.onerror = () => finish(false);
 
-      audio.play().catch(() => {
-        cleanup();
-        resolve();
-      });
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => finish(false));
+      }
     });
+
+    if (playedViaHtml || sessionId !== this.currentSessionId) return true;
+
+    // Attempt 2: Unlocked Web Audio API BufferSource (guarantees real Gemini neural audio on strict mobile browsers)
+    try {
+      if (!this.audioContext || this.audioContext.state === 'closed') {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        this.audioContext = new AudioCtx();
+      }
+      if (this.audioContext.state === 'suspended') {
+        await this.audioContext.resume();
+      }
+
+      const arrayBuffer = await blob.arrayBuffer();
+      if (sessionId !== this.currentSessionId) return true;
+
+      const audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer);
+      if (sessionId !== this.currentSessionId) return true;
+
+      return await new Promise((resolve) => {
+        const source = this.audioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        // Gentle pitch-safe rate clamp for BufferSource
+        source.playbackRate.value = Math.min(1.12, Math.max(0.95, rate));
+
+        const gainNode = this.audioContext.createGain();
+        gainNode.gain.setValueAtTime(volume, this.audioContext.currentTime);
+
+        source.connect(gainNode);
+        gainNode.connect(this.audioContext.destination);
+        this.activeBufferSource = source;
+
+        this._markPlaybackStarted();
+
+        source.onended = () => {
+          if (this.activeBufferSource === source) this.activeBufferSource = null;
+          resolve(true);
+        };
+
+        try {
+          source.start(0);
+        } catch {
+          if (this.activeBufferSource === source) this.activeBufferSource = null;
+          resolve(false);
+        }
+      });
+    } catch {
+      return false;
+    }
   }
 
   _speakFallbackPromise(text, styleKey, sessionId) {
@@ -315,6 +472,9 @@ export class RapidJarvisTTSProvider {
         return;
       }
 
+      // Clear any leftover utterance so nothing stacks or repeats
+      try { window.speechSynthesis.cancel(); } catch {}
+
       const utterance = new SpeechSynthesisUtterance(text);
       const voice = this.getBestVoice(this.sessionConfig?.voice, this.sessionConfig?.language);
       if (voice) utterance.voice = voice;
@@ -322,43 +482,25 @@ export class RapidJarvisTTSProvider {
       const styleConfig = RAPID_JARVIS_STYLES[styleKey] || RAPID_JARVIS_STYLES.conversational;
       const expressiveness = this.sessionConfig?.expressiveness ?? 1.15;
 
-      // Noticeably faster, more engaging baseline than default 1.02
       const configuredSpeed = this.sessionConfig?.speed;
-      let rate = (configuredSpeed && configuredSpeed !== 1.02 ? configuredSpeed : 1.0) * styleConfig.rateMod;
+      const baseSpeed = configuredSpeed && Math.abs(configuredSpeed - 1.02) > 0.005 ? configuredSpeed : 1.0;
+      let rate = baseSpeed * styleConfig.rateMod;
       let pitch = (this.sessionConfig?.pitch ?? 1.0) * styleConfig.pitchMod;
       let volume = this.sessionConfig?.volume ?? 1.0;
 
       const trimmed = text.trim();
       if (trimmed.endsWith('?')) {
-        pitch += 0.1 * expressiveness;
-        rate *= 0.99;
-      } else if (trimmed.endsWith('!')) {
         pitch += 0.08 * expressiveness;
-        rate *= 1.04;
-        volume = Math.min(1.0, volume * 1.05);
-      } else if (trimmed.endsWith('...')) {
-        rate *= 0.94;
-        pitch -= 0.04 * expressiveness;
-      } else if (trimmed.length < 36) {
-        // Punchy short lines feel snappier & more alive
-        rate *= 1.04;
+      } else if (trimmed.endsWith('!')) {
+        pitch += 0.06 * expressiveness;
+        rate *= 1.03;
       }
 
-      utterance.rate = Math.max(0.85, Math.min(1.55, rate));
-      utterance.pitch = Math.max(0.75, Math.min(1.4, pitch));
+      utterance.rate = Math.max(0.85, Math.min(1.5, rate));
+      utterance.pitch = Math.max(0.75, Math.min(1.35, pitch));
       utterance.volume = Math.max(0.0, Math.min(1.0, volume));
 
-      utterance.onstart = () => {
-        this.isPlaying = true;
-        const now = performance.now();
-        if (!this.activeMetrics.firstAudioPlayAt) {
-          this.activeMetrics.firstAudioPlayAt = now;
-          this.activeMetrics.timeToFirstAudioMs = Math.round(now - this.activeMetrics.promptSubmittedAt);
-          this._emitMetrics();
-        }
-        if (this.onPlaybackStart) this.onPlaybackStart();
-      };
-
+      utterance.onstart = () => this._markPlaybackStarted();
       utterance.onend = () => resolve();
       utterance.onerror = () => resolve();
 
@@ -375,7 +517,8 @@ export class RapidJarvisTTSProvider {
     this.currentSessionId++;
     this.isStreamingSessionActive = true;
     this.isStreamFinished = false;
-    this.sentenceBuffer = '';
+    this.streamBuffer = '';
+    this.spokenKeys.clear();
 
     const now = performance.now();
     this.activeMetrics = {
@@ -411,29 +554,21 @@ export class RapidJarvisTTSProvider {
       this._emitMetrics();
     }
 
-    this.sentenceBuffer += tokenChunk;
+    this.streamBuffer += tokenChunk;
 
-    const sentenceRegex = /^([\s\S]*?[.!?;\n।]+)([\s\S]*)$/;
-    let match = this.sentenceBuffer.match(sentenceRegex);
-
-    while (match) {
-      const sentenceCandidate = match[1];
-      this.sentenceBuffer = match[2].trimStart();
-      if (sentenceCandidate.trim().length >= 2) {
-        this._enqueueSentence(sentenceCandidate, this.currentSessionId);
-      }
-      match = this.sentenceBuffer.match(sentenceRegex);
-    }
-
-    // Flush long clauses at a natural comma for crisp responsiveness
-    if (this.sentenceBuffer.length > 130) {
-      const commaMatch = this.sentenceBuffer.match(/^([\s\S]*?,\s+)([\s\S]*)$/);
-      if (commaMatch) {
-        const clause = commaMatch[1];
-        this.sentenceBuffer = commaMatch[2].trimStart();
-        if (clause.trim().length >= 2) {
-          this._enqueueSentence(clause, this.currentSessionId);
-        }
+    // Only split mid-stream for very long responses (> MAX_CHUNK_CHARS) so normal replies
+    // synthesize in ONE single cohesive expressive Gemini neural audio clip!
+    if (this.streamBuffer.length >= MAX_CHUNK_CHARS) {
+      const boundaryIdx = Math.max(
+        this.streamBuffer.lastIndexOf('. '),
+        this.streamBuffer.lastIndexOf('! '),
+        this.streamBuffer.lastIndexOf('? '),
+        this.streamBuffer.lastIndexOf('\n')
+      );
+      if (boundaryIdx > 120) {
+        const ready = this.streamBuffer.slice(0, boundaryIdx + 1);
+        this.streamBuffer = this.streamBuffer.slice(boundaryIdx + 1).trimStart();
+        this._enqueueChunk(ready, this.currentSessionId);
       }
     }
   }
@@ -442,9 +577,14 @@ export class RapidJarvisTTSProvider {
     if (!this.isStreamingSessionActive) return;
     this.isStreamFinished = true;
 
-    if (this.sentenceBuffer.trim()) {
-      this._enqueueSentence(this.sentenceBuffer, this.currentSessionId);
-      this.sentenceBuffer = '';
+    const remaining = this.streamBuffer.trim();
+    this.streamBuffer = '';
+
+    if (remaining) {
+      const chunks = splitCohesiveChunks(remaining, MAX_CHUNK_CHARS);
+      for (const chunk of chunks) {
+        this._enqueueChunk(chunk, this.currentSessionId);
+      }
     } else if (!this.isDrainingQueue && this.audioQueue.length === 0) {
       this.isPlaying = false;
       this.isStreamingSessionActive = false;
@@ -453,13 +593,14 @@ export class RapidJarvisTTSProvider {
   }
 
   async speak(text, options = {}) {
-    const sentences = splitNaturalSentences(text);
-    if (!sentences.length) return;
+    const chunks = splitCohesiveChunks(text, MAX_CHUNK_CHARS);
+    if (!chunks.length) return;
 
     this.stop(false);
     const sessionId = ++this.currentSessionId;
     this.isStreamingSessionActive = false;
     this.isStreamFinished = true;
+    this.spokenKeys.clear();
 
     const now = performance.now();
     this.activeMetrics = {
@@ -482,26 +623,38 @@ export class RapidJarvisTTSProvider {
       expressiveness: options.expressiveness ?? 1.15,
     };
 
-    for (const s of sentences) {
-      this._enqueueSentence(s, sessionId);
+    for (const chunk of chunks) {
+      this._enqueueChunk(chunk, sessionId);
     }
   }
 
   stop(dispatchInterrupted = true) {
     this.currentSessionId++;
     this.audioQueue = [];
+    this.spokenKeys.clear();
 
     for (const ctrl of this.abortControllers) {
       try { ctrl.abort(); } catch {}
     }
     this.abortControllers.clear();
 
-    if (this.activeAudio) {
+    if (this.sharedAudio) {
       try {
-        this.activeAudio.pause();
-        this.activeAudio.currentTime = 0;
+        this.sharedAudio.onplay = null;
+        this.sharedAudio.onended = null;
+        this.sharedAudio.onerror = null;
+        this.sharedAudio.pause();
+        this.sharedAudio.currentTime = 0;
       } catch {}
-      this.activeAudio = null;
+    }
+
+    if (this.activeBufferSource) {
+      try {
+        this.activeBufferSource.onended = null;
+        this.activeBufferSource.stop(0);
+        this.activeBufferSource.disconnect();
+      } catch {}
+      this.activeBufferSource = null;
     }
 
     if (this.activeObjectUrl) {
@@ -510,13 +663,13 @@ export class RapidJarvisTTSProvider {
     }
 
     if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
+      try { window.speechSynthesis.cancel(); } catch {}
     }
 
     this.isPlaying = false;
     this.isStreamingSessionActive = false;
     this.isStreamFinished = true;
-    this.sentenceBuffer = '';
+    this.streamBuffer = '';
 
     if (dispatchInterrupted && this.onPlaybackInterrupted) {
       this.onPlaybackInterrupted();

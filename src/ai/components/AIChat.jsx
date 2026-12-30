@@ -32,7 +32,7 @@ const SUGGESTED_PROMPTS = [
   'Log 2 glasses of water for today'
 ];
 
-export default function AIChat({ ai, onReturnToHud }) {
+export default function AIChat({ ai, onReturnToHud, handleVoiceInput = true }) {
   const {
     messages,
     loading,
@@ -80,20 +80,22 @@ export default function AIChat({ ai, onReturnToHud }) {
       }
     });
 
-    const unsubMsg = voiceManager.onMessage((transcript) => {
-      if (transcript && transcript.trim() && sendMessageRef.current) {
-        const textToSend = transcript.trim();
-        setInputText('');
-        voiceManager.clearTranscripts();
-        sendMessageRef.current(textToSend);
-      }
-    });
+    const unsubMsg = handleVoiceInput
+      ? voiceManager.onMessage((transcript) => {
+          if (transcript && transcript.trim() && sendMessageRef.current) {
+            const textToSend = transcript.trim();
+            setInputText('');
+            voiceManager.clearTranscripts();
+            sendMessageRef.current(textToSend);
+          }
+        })
+      : () => {};
 
     return () => {
       unsubVoice();
       unsubMsg();
     };
-  }, []);
+  }, [handleVoiceInput]);
 
   // Ensure textbox is cleared immediately when sending starts
   useEffect(() => {
@@ -127,7 +129,7 @@ export default function AIChat({ ai, onReturnToHud }) {
     const textToSend = inputText.trim();
     if (!textToSend || loading || isStreaming) return;
     try {
-      indicParlerTTS.getAudioContext()?.resume().catch(() => {});
+      voiceManager.unlockAudio();
     } catch (_e) {}
     setInputText('');
     voiceManager.clearTranscripts();
@@ -546,7 +548,10 @@ export default function AIChat({ ai, onReturnToHud }) {
                   <button
                     key={i}
                     type="button"
-                    onClick={() => sendMessage(prompt)}
+                    onClick={() => {
+                      try { voiceManager.unlockAudio(); } catch {}
+                      sendMessage(prompt);
+                    }}
                     style={{
                       background: 'var(--bg-surface)',
                       border: '1px solid var(--border-subtle)',
@@ -591,12 +596,12 @@ export default function AIChat({ ai, onReturnToHud }) {
               ))}
 
               {/* Streaming Content Display */}
-              {isStreaming && (
+              {isStreaming && streamingContent && (
                 <AIMessage
                   message={{
                     id: 'streaming_active',
                     role: 'assistant',
-                    content: streamingContent || 'Processing tactical directive...',
+                    content: streamingContent,
                     timestamp: new Date().toISOString()
                   }}
                 />

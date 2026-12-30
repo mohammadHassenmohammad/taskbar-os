@@ -143,7 +143,7 @@ class AIService {
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
+        const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() || '';
 
         for (const line of lines) {
@@ -153,19 +153,18 @@ class AIService {
             if (dataStr === '[DONE]') {
               continue;
             }
+            let parsed = null;
             try {
-              const parsed = JSON.parse(dataStr);
-              if (parsed.error) {
-                throw new Error(parsed.error);
-              }
-              if (parsed.chunk) {
-                accumulatedText += parsed.chunk;
-                if (onChunk) onChunk(parsed.chunk, accumulatedText);
-              }
-            } catch (pErr) {
-              if (dataStr !== '[DONE]') {
-                // Ignore transient chunks
-              }
+              parsed = JSON.parse(dataStr);
+            } catch {
+              continue;
+            }
+            if (parsed.error) {
+              throw new Error(parsed.error);
+            }
+            if (parsed.chunk) {
+              accumulatedText += parsed.chunk;
+              if (onChunk) onChunk(parsed.chunk, accumulatedText);
             }
           }
         }

@@ -16,8 +16,16 @@ export function useAI() {
   const [streamingContent, setStreamingContent] = useState('');
   const [error, setError] = useState(null);
   
-  // AbortController for cancelling generation
+  // AbortController + synchronous send lock for preventing duplicate requests
   const abortControllerRef = useRef(null);
+  const isSendingRef = useRef(false);
+
+  const appendUniqueMessage = (list, msg) => {
+    const safeList = Array.isArray(list) ? list : [];
+    if (!msg || !msg.id) return safeList;
+    if (safeList.some(m => m && m.id === msg.id)) return safeList;
+    return [...safeList, msg];
+  };
 
   // Multi-conversation state
   const [conversations, setConversations] = useState(() => aiMemoryService.getConversations());
@@ -125,30 +133,37 @@ export function useAI() {
       abortControllerRef.current = null;
     }
     voiceManager.stopSpeaking();
+    isSendingRef.current = false;
+    setStreamingContent('');
     setIsStreaming(false);
     setLoading(false);
   };
 
   // Send Message with Real-Time Streaming Speech support
-  const sendMessage = async (userText) => {
-    if (!userText || !userText.trim() || loading || isStreaming) return;
-    
+  const sendMessage = async (userText, historyOverride = null) => {
+    if (!userText || !userText.trim() || isSendingRef.current || loading || isStreaming) return;
+    isSendingRef.current = true;
+
+    // Unlock audio immediately inside user gesture chain so Gemini neural WAV plays reliably
+    try { voiceManager.unlockAudio(); } catch {}
+
     // Interrupt any previous audio or playback immediately
     voiceManager.stopSpeaking();
-    
+
     const userMsg = {
-      id: `msg_${Date.now()}`,
+      id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       role: 'user',
       content: userText.trim(),
       timestamp: new Date().toISOString()
     };
 
-    const newHistory = [...messages, userMsg];
-    
+    const baseHistory = Array.isArray(historyOverride) ? historyOverride : messages;
+    const newHistory = appendUniqueMessage(baseHistory, userMsg);
+
     // Update local state immediately with user message
     updateActiveConversation(conv => ({
       ...conv,
-      messages: newHistory
+      messages: historyOverride ? newHistory : appendUniqueMessage(conv.messages, userMsg)
     }));
 
     setLoading(true);
@@ -183,6 +198,7 @@ export function useAI() {
       }
 
       let streamAccumulator = '';
+      let streamCompleted = false;
 
       await aiService.streamChatMessage({
         messages: newHistory,
@@ -193,26 +209,29 @@ export function useAI() {
         onChunk: (chunk, total) => {
           streamAccumulator = total;
           setStreamingContent(total);
-          
-          // Stream token directly to sentence buffer for low-latency speech generation
+
+          // Stream token directly to cohesive neural speech buffer
           if (isVoiceActive) {
             voiceManager.feedSpeechToken(chunk, vSettings);
           }
         },
         onDone: async (finalText) => {
+          if (streamCompleted) return;
+          streamCompleted = true;
+
           // Complete streaming speech session
           if (isVoiceActive) {
             voiceManager.finishStreamingSpeech(vSettings);
           }
 
-          const contentToSave = finalText || streamAccumulator;
+          const contentToSave = (finalText || streamAccumulator || '').trim();
           if (contentToSave) {
             const currentStore = useStore.getState();
             const perms = currentStore.integrationPermissions || {};
 
             // If autonomous actions enabled and proposal exists in contentToSave, auto-execute if not already done
             if (perms.autonomousActions && !directExecution) {
-              const mealMatch = contentToSave.match(/Log meal[:\s]+"([^"]+)"/i) || 
+              const mealMatch = contentToSave.match(/Log meal[:\s]+"([^"]+)"/i) ||
                                 contentToSave.match(/Logging\s+([^\n.]+?)\s+to your nutrition tracker/i);
               if (mealMatch) {
                 try {
@@ -226,7 +245,7 @@ export function useAI() {
             const metrics = voiceManager.lastMetrics || null;
 
             const aiMsg = {
-              id: `msg_${Date.now() + 1}`,
+              id: `msg_${Date.now() + 1}_${Math.random().toString(36).slice(2, 6)}`,
               role: 'assistant',
               content: contentToSave,
               timestamp: new Date().toISOString(),
@@ -237,13 +256,14 @@ export function useAI() {
 
             updateActiveConversation(conv => ({
               ...conv,
-              messages: [...newHistory, aiMsg]
+              messages: appendUniqueMessage(conv.messages, aiMsg)
             }));
           }
           setStreamingContent('');
           setIsStreaming(false);
           setLoading(false);
           abortControllerRef.current = null;
+          isSendingRef.current = false;
         },
         onError: (err) => {
           if (isVoiceActive) {
@@ -265,24 +285,21 @@ export function useAI() {
       setIsStreaming(false);
       setLoading(false);
       abortControllerRef.current = null;
+      isSendingRef.current = false;
     }
   };
 
   // Regenerate last response
   const regenerateLastResponse = () => {
-    if (messages.length === 0 || loading || isStreaming) return;
+    if (messages.length === 0 || isSendingRef.current || loading || isStreaming) return;
     const lastUserIdx = [...messages].map(m => m.role).lastIndexOf('user');
     if (lastUserIdx === -1) return;
-    
+
     const lastUserMsg = messages[lastUserIdx].content;
     const trimmed = messages.slice(0, lastUserIdx);
-    
-    updateActiveConversation(conv => ({
-      ...conv,
-      messages: trimmed
-    }));
 
-    sendMessage(lastUserMsg);
+    // Pass trimmed history directly so stale state never duplicates messages
+    sendMessage(lastUserMsg, trimmed);
   };
 
   // Action Proposal Approval Workflow (Integrated with Central ActionExecutionService)
