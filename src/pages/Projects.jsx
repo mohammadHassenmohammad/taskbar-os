@@ -180,7 +180,7 @@ export default function Projects() {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
           {filteredProjects.map(proj => {
             const milestones = proj.milestones || [];
             const completedCount = milestones.filter(m => m.completed).length;

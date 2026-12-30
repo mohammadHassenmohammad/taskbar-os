@@ -372,7 +372,7 @@ export default function Dashboard() {
         </div>
 
         {/* 4 Metric Columns Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 136px), 1fr))', gap: 10, marginBottom: 16 }}>
           
           {/* 1. Food Intake */}
           <div className="ds-glass-tile" style={{ padding: '14px 16px' }}>
@@ -596,7 +596,7 @@ export default function Dashboard() {
                 </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10 }}>
                 {habits.filter(h => !h.archived).slice(0, 6).map(h => {
                   const isDone = !!habitLogs[today]?.[h.id];
                   return (

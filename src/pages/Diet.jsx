@@ -721,7 +721,7 @@ export default function Diet() {
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           
           {/* MACRO TARGET PROGRESS CARDS */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 10 }}>
             
             {/* Calories Card */}
             <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
@@ -862,7 +862,7 @@ export default function Diet() {
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 14 }}>
                 <div style={{ padding: '8px 10px', background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid var(--border-subtle)' }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>Base BMR</div>
                   <div style={{ fontSize: 15, fontWeight: 900, color: 'var(--text-primary)' }}>{dailyExpenditure.bmr} <span style={{ fontSize: 9 }}>kcal</span></div>
@@ -914,7 +914,7 @@ export default function Diet() {
                 </button>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 12 }}>
                 <div style={{ padding: '8px 10px', background: 'rgba(255,255,255,0.03)', borderRadius: 10, border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>Total Steps</div>
                   <div style={{ fontSize: 16, fontWeight: 900, color: '#10b981' }}>{dailyExpenditure.totalSteps.toLocaleString()}</div>
@@ -1326,7 +1326,7 @@ export default function Diet() {
       {/* TAB 2: + ADD FOOD FLOW                                               */}
       {/* ==================================================================== */}
       {activeTab === 'add' && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: 24 }}>
+        <motion.div className="diet-add-layout" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           
           {/* LEFT: SEARCH & SELECT FOOD */}
           <div className="card" style={{ padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
@@ -1456,7 +1456,7 @@ export default function Diet() {
                   </div>
 
                   {/* Quantity & Unit Inputs */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div className="r-grid-2" style={{ gap: 10 }}>
                     <div>
                       <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                         Quantity
@@ -1808,7 +1808,7 @@ export default function Diet() {
       {activeTab === 'analytics' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }}>
+          <div className="diet-analytics-layout">
             
             {/* Weekly Calorie & Protein Chart */}
             <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
@@ -1971,7 +1971,7 @@ export default function Diet() {
               </div>
 
               {/* Row 2: Activity Level & Goal Type */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="r-grid-2">
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                     Activity Level
@@ -2066,7 +2066,7 @@ export default function Diet() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="r-grid-2">
                 <div>
                   <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                     Daily Calories Target (kcal)
@@ -2094,7 +2094,7 @@ export default function Diet() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+              <div className="r-grid-3">
                 <div>
                   <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                     Carbs Goal (g)
@@ -2272,7 +2272,7 @@ export default function Diet() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="r-grid-2" style={{ gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>Serving Size</label>
                   <input 
@@ -2296,7 +2296,7 @@ export default function Diet() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="r-grid-2" style={{ gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>Calories (kcal)</label>
                   <input 
@@ -2318,7 +2318,7 @@ export default function Diet() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+              <div className="r-grid-3" style={{ gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>Carbs (g)</label>
                   <input 
@@ -2613,7 +2613,7 @@ export default function Diet() {
               </div>
 
               {/* Mode Tabs */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 18 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 18 }}>
                 {[
                   { id: 'steps', label: 'Steps', icon: 'footprints' },
                   { id: 'distance', label: 'Distance', icon: 'map-pin' },

@@ -346,18 +346,18 @@ export default function Gym() {
 
           return (
             <div style={{ borderRadius:'var(--radius-xl)', overflow:'hidden', border:`1.5px solid ${heroColor}40`, background:`linear-gradient(135deg, ${heroColor}18 0%, ${heroColor}06 100%)` }}>
-              <div style={{ padding:'22px 24px 0' }}>
+              <div className="gym-hero-inner">
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:12 }}>
-                  <div style={{ flex:1 }}>
+                  <div style={{ flex:1, minWidth: 0 }}>
                     <div style={{ fontSize:10, fontWeight:900, color:heroColor, textTransform:'uppercase', letterSpacing:2.5, marginBottom:6 }}>
                       {isToday ? "Today's Mission" : `📅 ${format(new Date(gymActiveDate+'T12:00:00'),'EEEE')}`}
                     </div>
-                    <div style={{ fontSize:22, fontWeight:900, color:'var(--text-primary)', letterSpacing:-0.5, lineHeight:1.2 }}>{sched.name}</div>
-                    <div style={{ fontSize:12, color:'var(--text-muted)', marginTop:8, fontStyle:'italic', lineHeight:1.5, maxWidth:400 }}>
+                    <div style={{ fontSize:'clamp(1.125rem, 4.5vw, 1.375rem)', fontWeight:800, color:'var(--text-primary)', letterSpacing:-0.4, lineHeight:1.25 }}>{sched.name}</div>
+                    <div style={{ fontSize:12, color:'var(--text-muted)', marginTop:6, fontStyle:'italic', lineHeight:1.5, maxWidth:440 }}>
                       "{quote}"
                     </div>
                   </div>
-                  <div style={{ display:'flex', gap:8, flexShrink:0, alignItems:'center' }}>
+                  <div className="gym-hero-actions">
                     {/* Level Badge */}
                     <div style={{ display:'flex', flexDirection:'column', alignItems:'center', padding:'6px 12px', borderRadius:'var(--radius-lg)', background: levelInfo.rankColor + '18', border:`1px solid ${levelInfo.rankColor}40` }}>
                       <div style={{ fontSize:9, fontWeight:900, color: levelInfo.rankColor, textTransform:'uppercase', letterSpacing:1 }}>Lv.{levelInfo.level}</div>
@@ -467,15 +467,15 @@ export default function Gym() {
                   />
                 </div>
 
-                <div style={{ padding: '16px 18px 16px', display: 'flex', alignItems: 'center', gap: 16, borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+                <div className="gym-ex-header">
                   <div style={{ 
-                    width: 44, height: 44, borderRadius: 14, background: tagColor + '15', 
+                    width: 40, height: 40, borderRadius: 12, background: tagColor + '15', flexShrink: 0,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', 
-                    fontSize: 20, color: tagColor, boxShadow: `inset 0 0 10px ${tagColor}20` 
+                    fontSize: 18, fontWeight: 800, color: tagColor, boxShadow: `inset 0 0 10px ${tagColor}20` 
                   }}>
                     {ex.muscle.charAt(0)}
                   </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 2 }}>
                       <span style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: allExDone ? 'var(--color-success)' : 'var(--text-primary)', letterSpacing: '-0.02em' }}>{ex.name}</span>
                       <button 
@@ -560,8 +560,8 @@ export default function Gym() {
 
                 <div className="exercise-card-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 240px', gap: 0, borderBottom: '1px solid var(--border-subtle)' }}>
                   {/* Sets Grid */}
-                  <div className="exercise-sets-container" style={{ padding: '20px 24px', borderRight: '1px solid var(--border-subtle)', background: !isExActive && !allExDone ? 'rgba(0,0,0,0.01)' : 'transparent' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
+                  <div className="exercise-sets-container" style={{ padding: '20px 24px', borderRight: '1px solid var(--border-subtle)', background: !isExActive && !allExDone ? 'rgba(0,0,0,0.01)' : 'transparent', minWidth: 0 }}>
+                    <div className="gym-sets-grid">
                       {currentWorkout ? (
                         ex.sets.map((set, sIdx) => (
                           <motion.button
@@ -570,18 +570,14 @@ export default function Gym() {
                             onClick={() => toggleSetComplete(gymActiveDate, ex.id, set.id)}
                             whileHover={isExActive ? { y: -1 } : {}}
                             whileTap={isExActive ? { scale: 0.98 } : {}}
-                            className="btn-set-premium"
+                            className="btn-set-premium gym-set-btn"
                             style={{
-                              display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px', borderRadius: '20px',
                               border: set.completed ? `2px solid ${tagColor}` : '2px solid var(--border-subtle)',
                               background: set.completed ? `linear-gradient(135deg, ${tagColor}15 0%, ${tagColor}05 100%)` : 'var(--bg-elevated)',
-                              width: '100%',
                               opacity: (!isExActive && !allExDone) ? 0.4 : 1,
                               cursor: (!isExActive && !allExDone) ? 'not-allowed' : 'pointer',
                               transition: 'background-color 160ms ease, border-color 160ms ease, transform 140ms ease',
                               boxShadow: set.completed ? `0 8px 20px ${tagColor}22` : 'none',
-                              position: 'relative',
-                              overflow: 'hidden'
                             }}
                           >
                             {isExActive && !set.completed && (
@@ -819,7 +815,7 @@ export default function Gym() {
             gap: 16, flexWrap: 'wrap'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
             <span style={{ fontSize: 22 }}>🔒</span>
             <div>
               <div style={{ fontSize: 13, fontWeight: 900, color: '#ef4444' }}>Gym Locked — Active Task Timer Detected</div>
@@ -975,35 +971,35 @@ export default function Gym() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 24, paddingBottom: 40 }}>
                 
                 {/* ── ELITE PERFORMANCE METRICS ── */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-                  <motion.div whileHover={{ y: -3 }} className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-active)', padding: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                      <Zap size={18} color="var(--accent-primary)" />
-                      <span style={{ fontSize: 11, fontWeight: 900, color: '#a5b4fc', textTransform: 'uppercase', letterSpacing: 1.5 }}>Total Intensity</span>
-                      <button className="btn btn-ghost btn-icon btn-xs" title="Volume = Sets x Reps x Weight. Measures total workload."><Info size={12} color="#a5b4fc" /></button>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
+                  <div className="card hover-lift" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-active)', padding: 18 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                      <Zap size={16} color="var(--accent-primary)" />
+                      <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 1 }}>Total Intensity</span>
+                      <button className="btn btn-ghost btn-icon btn-xs" title="Volume = Sets x Reps x Weight. Measures total workload."><Info size={12} color="var(--accent-primary)" /></button>
                     </div>
-                    <div style={{ fontSize: 32, fontWeight: 900, color: 'white' }}>{(totalVolume / 1000).toFixed(1)}<span style={{ fontSize: 14, opacity: 0.6, marginLeft: 4 }}>TONS</span></div>
-                    <div style={{ fontSize: 11, color: '#a5b4fc', marginTop: 4, fontWeight: 600 }}>Total weight moved all-time</div>
-                  </motion.div>
+                    <div style={{ fontSize: 'clamp(1.5rem, 6vw, 2rem)', fontWeight: 800, color: 'var(--text-primary)' }}>{(totalVolume / 1000).toFixed(1)}<span style={{ fontSize: 12, opacity: 0.65, marginLeft: 4 }}>TONS</span></div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, fontWeight: 500 }}>Total weight moved all-time</div>
+                  </div>
 
-                  <motion.div whileHover={{ y: -3 }} className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--accent-health)', padding: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                      <Activity size={18} color="#4ade80" />
-                      <span style={{ fontSize: 11, fontWeight: 900, color: '#86efac', textTransform: 'uppercase', letterSpacing: 1.5 }}>Sets Crushed</span>
+                  <div className="card hover-lift" style={{ background: 'var(--bg-card)', border: '1px solid rgba(114, 169, 154, 0.35)', padding: 18 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                      <Activity size={16} color="var(--accent-health)" />
+                      <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--accent-health)', textTransform: 'uppercase', letterSpacing: 1 }}>Sets Crushed</span>
                     </div>
-                    <div style={{ fontSize: 32, fontWeight: 900, color: 'white' }}>{totalSetsDone}</div>
-                    <div style={{ fontSize: 11, color: '#86efac', marginTop: 4, fontWeight: 600 }}>Completed with 100% effort</div>
-                  </motion.div>
+                    <div style={{ fontSize: 'clamp(1.5rem, 6vw, 2rem)', fontWeight: 800, color: 'var(--text-primary)' }}>{totalSetsDone}</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, fontWeight: 500 }}>Completed with 100% effort</div>
+                  </div>
 
-                  <motion.div whileHover={{ y: -3 }} className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--accent-secondary)', padding: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                      <Zap size={18} color="#fb923c" />
-                      <span style={{ fontSize: 11, fontWeight: 900, color: '#fdba74', textTransform: 'uppercase', letterSpacing: 1.5 }}>Warpath Streak</span>
-                      <button className="btn btn-ghost btn-icon btn-xs" title="Consecutive days with completed missions. Don't break the chain!"><Info size={12} color="#fdba74" /></button>
+                  <div className="card hover-lift" style={{ background: 'var(--bg-card)', border: '1px solid rgba(214, 164, 92, 0.35)', padding: 18 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                      <Zap size={16} color="var(--accent-secondary)" />
+                      <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--accent-secondary)', textTransform: 'uppercase', letterSpacing: 1 }}>Active Streak</span>
+                      <button className="btn btn-ghost btn-icon btn-xs" title="Consecutive days with completed missions. Don't break the chain!"><Info size={12} color="var(--accent-secondary)" /></button>
                     </div>
-                    <div style={{ fontSize: 32, fontWeight: 900, color: 'white' }}>{gamification.gymStreak || 0}<span style={{ fontSize: 14, opacity: 0.6, marginLeft: 4 }}>DAYS</span></div>
-                    <div style={{ fontSize: 11, color: '#fdba74', marginTop: 4, fontWeight: 600 }}>Consistent discipline level</div>
-                  </motion.div>
+                    <div style={{ fontSize: 'clamp(1.5rem, 6vw, 2rem)', fontWeight: 800, color: 'var(--text-primary)' }}>{gamification.gymStreak || 0}<span style={{ fontSize: 12, opacity: 0.65, marginLeft: 4 }}>DAYS</span></div>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, fontWeight: 500 }}>Consistent discipline level</div>
+                  </div>
                 </div>
 
                 <div className="grid-2">
@@ -1126,19 +1122,21 @@ export default function Gym() {
                     const weights = entries.map(([,v]) => v.weight);
                     const min = Math.min(...weights), max = Math.max(...weights);
                     return (
-                      <div style={{ height: 160, display: 'flex', alignItems: 'flex-end', gap: 12, padding: '20px 0 40px' }}>
+                      <div className="gym-body-trend-scroll">
+                        <div style={{ height: 165, minWidth: Math.max(320, entries.length * 46), display: 'flex', alignItems: 'flex-end', gap: 12, padding: '20px 4px 36px' }}>
                         {entries.map(([date, v], i) => {
                           const h = max === min ? 100 : ((v.weight - min) / (max - min)) * 70 + 30;
                           return (
-                            <div key={date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, height: '100%', justifyContent: 'flex-end' }}>
-                              <div style={{ fontSize: 10, fontWeight: 900, color: 'var(--text-primary)' }}>{v.weight}</div>
-                              <motion.div initial={{ height: 0 }} animate={{ height: `${h}%` }} transition={{ delay: i * 0.05 }} style={{ width: '100%', background: 'linear-gradient(to top, var(--accent-primary) 0%, var(--accent-secondary) 100%)', borderRadius: 'var(--radius-sm)', position: 'relative' }}>
-                                <div style={{ position: 'absolute', top: -5, left: '50%', transform: 'translateX(-50%)', width: 6, height: 6, borderRadius: '50%', background: 'white' }} />
+                            <div key={date} style={{ flex: 1, minWidth: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, height: '100%', justifyContent: 'flex-end' }}>
+                              <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-primary)' }}>{v.weight}</div>
+                              <motion.div initial={{ height: 0 }} animate={{ height: `${h}%` }} transition={{ delay: i * 0.05 }} style={{ width: '100%', maxWidth: 36, background: 'linear-gradient(to top, var(--accent-primary) 0%, var(--accent-secondary) 100%)', borderRadius: 'var(--radius-sm)', position: 'relative' }}>
+                                <div style={{ position: 'absolute', top: -4, left: '50%', transform: 'translateX(-50%)', width: 6, height: 6, borderRadius: '50%', background: 'var(--text-primary)' }} />
                               </motion.div>
-                              <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-muted)', transform: 'rotate(-45deg)', marginTop: 15, whiteSpace: 'nowrap' }}>{format(new Date(date + 'T12:00:00'), 'MMM d')}</div>
+                              <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{format(new Date(date + 'T12:00:00'), 'MMM d')}</div>
                             </div>
                           );
                         })}
+                        </div>
                       </div>
                     );
                   })()}
@@ -1290,7 +1288,7 @@ export default function Gym() {
                               setLocalSchedule({ ...localSchedule, exercises: newExs });
                            }}><Trash2 size={14} /></button>
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
+                        <div className="r-grid-2">
                            <div className="form-group">
                               <label className="form-label" style={{ fontSize: 10 }}><Hash size={10} /> Target Sets</label>
                               <input type="number" className="form-input" value={ex.targetSets} 
@@ -1609,36 +1607,37 @@ export default function Gym() {
               style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
             >
               <motion.div
-                initial={{ scale: 0.8, y: 40, opacity: 0 }}
+                className="gym-summary-modal"
+                initial={{ scale: 0.92, y: 24, opacity: 0 }}
                 animate={{ scale: 1, y: 0, opacity: 1 }}
-                exit={{ scale: 0.9, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                style={{ background: 'var(--bg-card)', borderRadius: 32, padding: 36, maxWidth: 460, width: '100%', boxShadow: '0 40px 80px rgba(0,0,0,0.7)', border: '1px solid var(--border-subtle)', maxHeight: '90vh', overflowY: 'auto' }}
+                exit={{ scale: 0.94, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+                style={{ background: 'var(--bg-card)', borderRadius: 24, padding: 28, maxWidth: 460, width: '100%', boxShadow: 'var(--shadow-floating)', border: '1px solid var(--border-subtle)', maxHeight: '90dvh', overflowY: 'auto' }}
               >
                 {/* Header */}
-                <div style={{ textAlign: 'center', marginBottom: 28 }}>
+                <div style={{ textAlign: 'center', marginBottom: 22 }}>
                   <motion.div
-                    animate={{ scale: [1, 1.15, 1] }}
-                    transition={{ duration: 0.6, delay: 0.3 }}
-                    style={{ fontSize: 56, marginBottom: 12 }}
+                    animate={{ scale: [1, 1.12, 1] }}
+                    transition={{ duration: 0.5, delay: 0.25 }}
+                    style={{ fontSize: 48, marginBottom: 10 }}
                   >🏆</motion.div>
                   <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Workout Complete</div>
                   <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600, marginTop: 4 }}>{w.name || 'Strength Session'}</div>
                 </div>
 
                 {/* Stats Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 24 }}>
+                <div className="r-grid-2" style={{ marginBottom: 20 }}>
                   {[
-                    { emoji: '⏱', label: 'Duration', value: `${durationMins} min` },
-                    { emoji: '🏋️', label: 'Sets Completed', value: completedSets.length },
-                    { emoji: '📦', label: 'Total Volume', value: `${totalVolume.toLocaleString()} kg` },
+                    { icon: 'clock', label: 'Duration', value: `${durationMins} min` },
+                    { icon: 'dumbbell', label: 'Sets Completed', value: completedSets.length },
+                    { icon: 'layers', label: 'Total Volume', value: `${totalVolume.toLocaleString()} kg` },
                     { icon: 'flame', label: 'Est. Calories', value: `~${estCal} kcal` },
-                    { emoji: '⚡', label: 'XP Earned', value: `+${xpEarned} XP` },
+                    { icon: 'zap', label: 'XP Earned', value: `+${xpEarned} XP` },
                     { icon: 'trophy', label: 'New PRs', value: newPRs.length },
                   ].map(stat => (
-                    <div key={stat.label} style={{ background: 'var(--bg-elevated)', borderRadius: 16, padding: '14px 16px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
-                      <div style={{ fontSize: 20, marginBottom: 4 }}>{stat.emoji}</div>
-                      <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-primary)' }}>{stat.value}</div>
+                    <div key={stat.label} style={{ background: 'var(--bg-elevated)', borderRadius: 14, padding: '12px 14px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6, color: 'var(--accent-primary)' }}><Icon icon={stat.icon} size={18} /></div>
+                      <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>{stat.value}</div>
                       <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 }}>{stat.label}</div>
                     </div>
                   ))}

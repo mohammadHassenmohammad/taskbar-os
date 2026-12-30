@@ -1632,4 +1632,132 @@ body,
   }
 }
 
+/* --------------------------------------------------------------------------
+   17. REAL-DEVICE MOBILE LAYOUT REPAIRS (Gym, Diet, Dashboard)
+       Eliminates hidden panels, clipped actions, and overlapping text at
+       320px, 360px, 375px, 390px, 414px, 430px, and 768px viewports.
+   -------------------------------------------------------------------------- */
+.diet-add-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.diet-analytics-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.gym-hero-inner {
+  padding: 20px 22px 0;
+}
+
+.gym-hero-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gym-ex-header {
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.gym-sets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  gap: 10px;
+}
+
+.gym-set-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.gym-body-trend-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 6px;
+}
+
+@media (max-width: 1024px) {
+  .diet-add-layout,
+  .diet-analytics-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .gym-hero-inner {
+    padding: 14px 14px 0;
+  }
+
+  .gym-hero-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .gym-ex-header {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .gym-sets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .gym-set-btn {
+    padding: 12px 10px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .exercise-sets-container {
+    padding: 12px !important;
+  }
+
+  .exercise-intel-panel {
+    padding: 12px 14px !important;
+  }
+
+  .gym-summary-modal {
+    padding: 20px 16px !important;
+    border-radius: 20px !important;
+  }
+}
+
+@media (max-width: 350px) {
+  .gym-sets-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Global flex/grid shrink safety so long names never push cards past viewport */
+.card,
+.stat-card,
+.ds-glass-tile,
+.exercise-card-premium {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
 
