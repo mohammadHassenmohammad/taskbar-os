@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { motion } from 'framer-motion';
 import { 
   Download, Upload, Shield, CheckCircle2, AlertTriangle, 
   Database, RefreshCw, FileText, Lock, HardDrive 
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -102,7 +103,11 @@ export default function BackupRestore() {
         <div className="card" style={{ padding: 18, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Live Record Count</div>
           <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--accent-primary)', marginTop: 4 }}>
-            {tasks.length + projects.length + goals.length + habits.length + workouts.length + secondBrain.length} Records
+            {(() => {
+              const taskCount = Array.isArray(tasks) ? tasks.length : Object.values(tasks || {}).reduce((acc, list) => acc + (Array.isArray(list) ? list.length : 0), 0);
+              const workoutCount = Array.isArray(workouts) ? workouts.length : Object.keys(workouts || {}).length;
+              return taskCount + projects.length + goals.length + habits.length + workoutCount + secondBrain.length;
+            })()} Records
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
             Tasks, Projects, Goals, Habits, Logs
@@ -190,7 +195,11 @@ export default function BackupRestore() {
                 Exported: {format(new Date(parsedPreview.exportedAt || Date.now()), 'PPP p')}
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                <span style={{ padding: '2px 6px', background: 'var(--bg-card)', borderRadius: 4 }}>{parsedPreview.data.tasks?.length || 0} tasks</span>
+                <span style={{ padding: '2px 6px', background: 'var(--bg-card)', borderRadius: 4 }}>
+                  {Array.isArray(parsedPreview.data.tasks)
+                    ? parsedPreview.data.tasks.length
+                    : Object.values(parsedPreview.data.tasks || {}).reduce((acc, list) => acc + (Array.isArray(list) ? list.length : 0), 0)} tasks
+                </span>
                 <span style={{ padding: '2px 6px', background: 'var(--bg-card)', borderRadius: 4 }}>{parsedPreview.data.projects?.length || 0} projects</span>
                 <span style={{ padding: '2px 6px', background: 'var(--bg-card)', borderRadius: 4 }}>{parsedPreview.data.goals?.length || 0} goals</span>
               </div>

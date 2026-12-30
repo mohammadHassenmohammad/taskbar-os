@@ -1,10 +1,12 @@
+import { Icon } from '../components/common/Icon';
+import { BrandLogo } from '../components/common/BrandLogo';
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Search, CheckSquare, Calendar, Dumbbell, Utensils, Timer, 
   Repeat, BarChart3, Zap, RefreshCw, Settings, BookOpen, 
   ChevronRight, ArrowLeft
-} from 'lucide-react';
+} from '../components/common/icons';
 import { useStore } from '../store/useStore';
 
 const HELP_SECTIONS = [
@@ -97,7 +99,7 @@ const HELP_SECTIONS = [
     id: 'focus',
     title: 'Focus Mode',
     icon: Timer,
-    color: '#8B5CF6',
+    color: 'var(--accent-tertiary)',
     summary: 'Distraction-free Pomodoro timer and elapsed-time tracking.',
     articles: [
       {
@@ -131,7 +133,7 @@ const HELP_SECTIONS = [
     id: 'analytics',
     title: 'Analytics',
     icon: BarChart3,
-    color: '#6366F1',
+    color: 'var(--accent-primary)',
     summary: 'Productivity trends, fitness volume, and correlation insights.',
     articles: [
       {
@@ -186,7 +188,7 @@ const HELP_SECTIONS = [
 ];
 
 export default function Guide() {
-  const { setPage } = useStore();
+  const setPage = useStore((s) => s.setPage);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSection, setSelectedSection] = useState(null);
 
@@ -221,14 +223,18 @@ export default function Guide() {
       >
         <span style={{ 
           fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, 
-          padding: '4px 12px', borderRadius: 20, background: 'rgba(99, 102, 241, 0.12)', 
+          padding: '4px 12px', borderRadius: 20, background: 'rgba(var(--accent-primary-rgb), 0.12)', 
           color: 'var(--accent-primary)', display: 'inline-block', marginBottom: 12 
         }}>
           Help Center & Documentation
         </span>
 
-        <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--text-primary)', margin: '0 0 10px' }}>
-          TaskBar OS Knowledge Base
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+          <BrandLogo variant="primary" size={26} />
+        </div>
+
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--type-h1)', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 10px' }}>
+          Knowledge Base & Manual
         </h1>
 
         <p style={{ fontSize: 14, color: 'var(--text-muted)', maxWidth: 580, margin: '0 auto 20px', lineHeight: 1.6 }}>
@@ -243,7 +249,7 @@ export default function Guide() {
             placeholder="Search articles, formulas, features..."
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            className="input"
+            className="form-input"
             style={{ width: '100%', paddingLeft: 40, height: 42, fontSize: 14 }}
           />
         </div>

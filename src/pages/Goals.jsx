@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Target, Plus, CheckCircle2, Circle, Trash2, Calendar, 
   Flag, Sparkles, TrendingUp, Link as LinkIcon, Compass, CheckSquare 
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format, differenceInDays } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -304,7 +305,7 @@ export default function Goals() {
                       const proj = projects.find(p => p.id === pid);
                       return proj ? (
                         <span key={pid} style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
-                          📁 {proj.title}
+                          <Icon icon="folder-kanban" size={12} /> {proj.title}
                         </span>
                       ) : null;
                     })}
@@ -328,7 +329,7 @@ export default function Goals() {
       {showNewModal && (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
           zIndex: 99999, padding: 16
         }}>
           <div className="card" style={{ maxWidth: 500, width: '100%', padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 16 }}>

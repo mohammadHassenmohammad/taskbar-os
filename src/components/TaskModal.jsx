@@ -1,51 +1,55 @@
-import { useState } from 'react';
-import { X, Save } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, Save } from './common/icons';
 import { useStore, CATEGORIES } from '../store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 
 const PRIORITIES = ['Low', 'Medium', 'High'];
 const PRIORITY_COLORS = { Low: 'var(--priority-low)', Medium: 'var(--priority-medium)', High: 'var(--priority-high)' };
 
+const buildInitialForm = (task) => task ? {
+  title: task.title || '',
+  description: task.description || '',
+  priority: task.priority || 'Medium',
+  category: task.category || 'Work',
+  dueTime: task.dueTime || '',
+  progress: task.progress || 0,
+  estimatedTime: task.estimatedTime || 0,
+  subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
+} : {
+  title: '',
+  description: '',
+  priority: 'Medium',
+  category: 'Work',
+  dueTime: '',
+  progress: 0,
+  estimatedTime: 0,
+  subtasks: [],
+};
+
 export default function TaskModal({ isOpen, onClose, task = null, date }) {
-  const { addTask, updateTask } = useStore();
+  const { addTask, updateTask } = useStore(useShallow((s) => ({ addTask: s.addTask, updateTask: s.updateTask })));
   const isEdit = Boolean(task);
 
-  const [prevTask, setPrevTask] = useState(task);
   const [subtaskInput, setSubtaskInput] = useState('');
-  const [form, setForm] = useState(() => task ? {
-    title: task.title || '',
-    description: task.description || '',
-    priority: task.priority || 'Medium',
-    category: task.category || 'Work',
-    dueTime: task.dueTime || '',
-    progress: task.progress || 0,
-    estimatedTime: task.estimatedTime || 0,
-    subtasks: task.subtasks || [],
-  } : {
-    title: '',
-    description: '',
-    priority: 'Medium',
-    category: 'Work',
-    dueTime: '',
-    progress: 0,
-    estimatedTime: 0,
-    subtasks: [],
-  });
+  const [form, setForm] = useState(() => buildInitialForm(task));
 
-  if (task !== prevTask) {
-    setPrevTask(task);
-    setForm(task ? {
-      title: task.title || '',
-      description: task.description || '',
-      priority: task.priority || 'Medium',
-      category: task.category || 'Work',
-      dueTime: task.dueTime || '',
-      progress: task.progress || 0,
-      estimatedTime: task.estimatedTime || 0,
-      subtasks: task.subtasks || [],
-    } : { title: '', description: '', priority: 'Medium', category: 'Work', dueTime: '', progress: 0, estimatedTime: 0, subtasks: [] });
-  }
+  useEffect(() => {
+    if (isOpen) {
+      setForm(buildInitialForm(task));
+      setSubtaskInput('');
+    }
+  }, [isOpen, task]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -53,12 +57,17 @@ export default function TaskModal({ isOpen, onClose, task = null, date }) {
       toast.error('Title is required');
       return;
     }
+    const cleanForm = {
+      ...form,
+      title: form.title.trim(),
+      estimatedTime: Math.max(0, Number(form.estimatedTime) || 0),
+    };
     if (isEdit) {
-      updateTask(task.id, date, form);
+      updateTask(task.id, date, cleanForm);
       toast.success('Task updated!');
     } else {
-      addTask(form, date);
-      toast.success('Task created! +XP on completion 🎯');
+      addTask(cleanForm, date);
+      toast.success('Task created! +XP on completion');
     }
     onClose();
   };
@@ -208,7 +217,7 @@ export default function TaskModal({ isOpen, onClose, task = null, date }) {
                             fontSize: 12,
                             fontWeight: 700,
                             cursor: 'pointer',
-                            transition: 'all 0.15s ease',
+                            transition: 'transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                             fontFamily: 'var(--font-sans)',
                           }}
                         >
@@ -248,10 +257,12 @@ export default function TaskModal({ isOpen, onClose, task = null, date }) {
                     <label className="form-label">Est. Time (min)</label>
                     <input
                       type="number"
+                      min={0}
+                      max={1440}
                       className="form-input"
                       placeholder="e.g. 30"
                       value={form.estimatedTime || ''}
-                      onChange={(e) => setForm({ ...form, estimatedTime: Number(e.target.value) })}
+                      onChange={(e) => setForm({ ...form, estimatedTime: Math.max(0, Number(e.target.value) || 0) })}
                     />
                   </div>
                 </div>

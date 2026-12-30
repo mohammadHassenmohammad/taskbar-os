@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Check, Edit2, Trash2, Copy, MoveRight, Clock, GripVertical, Play, Square, Target, CheckSquare, ChevronDown, ChevronUp } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Check, Edit2, Trash2, Copy, MoveRight, Clock, GripVertical, Play, Square, Target, CheckSquare, ChevronDown, ChevronUp } from './common/icons';
 import { useStore } from '../store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -30,17 +31,49 @@ const formatTime = (seconds) => {
   return `${s}s`;
 };
 
+const to24HourTime = (raw) => {
+  if (!raw) return '';
+  if (/^\d{2}:\d{2}$/.test(raw)) return raw;
+  const match = String(raw).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return '';
+  let hour = parseInt(match[1], 10);
+  const minute = match[2];
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hour !== 12) hour += 12;
+  if (period === 'AM' && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, '0')}:${minute}`;
+};
+
 export default function TaskCard({ task, date, onEdit, isReadOnly = false, compact = false }) {
   const { 
     deleteTask, duplicateTask, postponeTask, setTaskReminder,
     activeTimer, startTimer, stopTimer, toggleTaskComplete, updateTask 
-  } = useStore();
+  } = useStore(
+    useShallow((s) => ({
+      deleteTask: s.deleteTask,
+      duplicateTask: s.duplicateTask,
+      postponeTask: s.postponeTask,
+      setTaskReminder: s.setTaskReminder,
+      activeTimer: s.activeTimer,
+      startTimer: s.startTimer,
+      stopTimer: s.stopTimer,
+      toggleTaskComplete: s.toggleTaskComplete,
+      updateTask: s.updateTask,
+    }))
+  );
   
   const [isDeleting, setIsDeleting] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showSubtasks, setShowSubtasks] = useState(false);
-  const [tempTime, setTempTime] = useState(task.reminderAt || '');
+  const [tempTime, setTempTime] = useState(() => to24HourTime(task.reminderAt));
+  const deleteTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
+    };
+  }, []);
 
   const isActive = activeTimer?.id === task.id;
 
@@ -94,10 +127,10 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
         opacity: isDeleting ? 0 : 1, 
         x: isDeleting ? 10 : 0,
         scale: isActive ? 1.02 : 1,
-        boxShadow: isActive ? '0 20px 40px rgba(99,102,241,0.3)' : (task.completed ? 'none' : '0 4px 12px rgba(0,0,0,0.05)'),
+        boxShadow: isActive ? 'var(--shadow-md)' : (task.completed ? 'none' : 'var(--shadow-sm)'),
         background: isActive 
-          ? 'linear-gradient(135deg, var(--bg-card) 0%, rgba(99,102,241,0.08) 100%)' 
-          : (task.completed ? 'rgba(34,197,94,0.02)' : 'var(--bg-card)'),
+          ? 'var(--bg-elevated)' 
+          : (task.completed ? 'var(--bg-card)' : 'var(--bg-card)'),
         border: isActive ? '1.5px solid var(--accent-primary)' : (task.completed ? '1px solid rgba(34,197,94,0.2)' : '1px solid var(--border-subtle)')
       }}
       transition={{ duration: 0.3, ease: 'easeOut' }}
@@ -113,37 +146,47 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
 
       <div className={`task-card-content-wrapper ${compact ? 'compact' : ''}`}>
         
-        {/* Left Section: Timer & Status */}
+        {/* Left Section: Completion Check + Timer */}
         {!compact && (
-          <div className="task-card-left">
-            {task.completed ? (
-              <motion.div 
-                initial={{ scale: 0 }} animate={{ scale: 1 }} 
-                className="task-check-premium checked"
-                onClick={() => toggleTaskComplete(task.id, date)}
-                style={{ cursor: 'pointer' }}
-              >
-                <Check size={20} color="white" strokeWidth={3} />
-              </motion.div>
-            ) : (
+          <div className="task-card-left" style={{ gap: 8 }}>
+            <button
+              type="button"
+              disabled={isReadOnly}
+              aria-label={task.completed ? `Mark "${task.title || task.text}" incomplete` : `Mark "${task.title || task.text}" complete`}
+              aria-pressed={Boolean(task.completed)}
+              className={`task-check-premium ${task.completed ? 'checked' : ''}`}
+              onClick={() => {
+                if (!isReadOnly) toggleTaskComplete(task.id, date);
+              }}
+              title={task.completed ? 'Mark incomplete' : 'Mark complete'}
+            >
+              {task.completed && <Check size={16} strokeWidth={3} />}
+            </button>
+            {!task.completed && !isReadOnly && (
               !isActive ? (
-                <button 
-                  className="btn btn-ghost btn-icon task-play-btn" 
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon task-play-btn"
                   onClick={() => startTimer(task.id, 'task', date)}
+                  title="Start focus timer"
+                  aria-label="Start focus timer"
                 >
-                  <Play size={24} fill="currentColor" />
+                  <Play size={15} fill="currentColor" />
                 </button>
               ) : (
-                <button 
-                  className="btn btn-primary btn-icon task-stop-btn" 
+                <button
+                  type="button"
+                  className="btn btn-primary btn-icon task-stop-btn"
                   onClick={() => stopTimer()}
+                  title="Stop timer & complete task"
+                  aria-label="Stop timer"
                 >
-                  <Square size={20} fill="white" />
+                  <Square size={14} fill="currentColor" />
                 </button>
               )
             )}
             {isActive && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                 className="task-timer-display"
               >
@@ -167,7 +210,7 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
                  <div className="task-field-label">Time Invested</div>
                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                    <span className="task-time-badge" style={{ 
-                     background: task.estimatedTime && (task.timeTaken / 60) > task.estimatedTime ? 'rgba(239,68,68,0.1)' : 'rgba(99,102,241,0.1)',
+                     background: task.estimatedTime && (task.timeTaken / 60) > task.estimatedTime ? 'rgba(212, 124, 105, 0.12)' : 'rgba(183, 201, 107, 0.12)',
                      color: task.estimatedTime && (task.timeTaken / 60) > task.estimatedTime ? 'var(--color-danger)' : 'var(--accent-primary)'
                    }}>
                     ⏱ {formatTime(task.timeTaken)}
@@ -236,8 +279,8 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
                     display: 'flex',
                     alignItems: 'center',
                     gap: 4,
-                    background: completedSubtasksCount === subtasksList.length ? 'rgba(16,185,129,0.12)' : 'rgba(99,102,241,0.08)',
-                    color: completedSubtasksCount === subtasksList.length ? '#10b981' : 'var(--accent-primary)',
+                    background: completedSubtasksCount === subtasksList.length ? 'rgba(114, 169, 154, 0.15)' : 'rgba(183, 201, 107, 0.1)',
+                    color: completedSubtasksCount === subtasksList.length ? 'var(--status-success)' : 'var(--accent-primary)',
                     padding: '3px 8px',
                     borderRadius: 6
                   }}
@@ -264,7 +307,7 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
                     border: st.completed ? 'none' : '1.5px solid var(--border-default)',
                     background: st.completed ? 'var(--color-success)' : 'transparent',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: 'white', fontSize: 10, flexShrink: 0
+                    color: 'var(--text-inverse)', fontSize: 10, fontWeight: 900, flexShrink: 0
                   }}>
                     {st.completed ? '✓' : ''}
                   </div>
@@ -290,8 +333,12 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
                   <div style={{ position: 'relative' }}>
                     <button className="btn btn-ghost btn-icon btn-sm action-btn" 
                       style={{ color: task.reminderAt ? 'var(--accent-primary)' : 'var(--text-muted)' }} 
-                      onClick={() => setShowTimePicker(!showTimePicker)}
+                      onClick={() => {
+                        setTempTime(to24HourTime(task.reminderAt));
+                        setShowTimePicker(!showTimePicker);
+                      }}
                       title="Set Reminder"
+                      aria-label="Set reminder"
                     >
                       <Clock size={16} />
                     </button>
@@ -349,8 +396,12 @@ export default function TaskCard({ task, date, onEdit, isReadOnly = false, compa
                 <button className="btn btn-ghost btn-icon btn-sm action-btn" onClick={() => onEdit(task)} title="Edit Mission"><Edit2 size={compact ? 12 : 16} /></button>
                 {!compact && <button className="btn btn-ghost btn-icon btn-sm action-btn" onClick={() => duplicateTask(task.id, date)} title="Duplicate Mission"><Copy size={16} /></button>}
                 <button className="btn btn-ghost btn-icon btn-sm action-btn" style={{ color: 'var(--color-danger)' }} 
-                  onClick={() => { setIsDeleting(true); setTimeout(() => deleteTask(task.id, date), 300); }}
-                  title="Abstain/Delete"
+                  onClick={() => {
+                    setIsDeleting(true);
+                    deleteTimerRef.current = setTimeout(() => deleteTask(task.id, date), 250);
+                  }}
+                  title="Delete task"
+                  aria-label="Delete task"
                 >
                   <Trash2 size={compact ? 12 : 16} />
                 </button>

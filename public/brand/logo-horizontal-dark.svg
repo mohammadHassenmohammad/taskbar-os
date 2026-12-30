@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 44" fill="none" role="img" aria-label="TaskBar OS Horizontal Logo">
+  <rect width="40" height="40" x="2" y="2" rx="10" fill="#171A15" stroke="#343B30" stroke-width="1.5"/>
+  <rect x="9" y="11" width="16" height="5" rx="1.4" fill="#F0EFE7"/>
+  <rect x="27" y="11" width="5" height="5" rx="1.4" fill="#B7C96B"/>
+  <rect x="15" y="18" width="5" height="11" rx="1.4" fill="#F0EFE7"/>
+  <rect x="22" y="24" width="10" height="5" rx="1.4" fill="#818879"/>
+  <line x1="56" y1="11" x2="56" y2="33" stroke="#343B30" stroke-width="1.5"/>
+  <text x="68" y="29" fill="#F0EFE7" font-family="'Space Grotesk', 'Inter', system-ui, sans-serif" font-size="22" font-weight="700" letter-spacing="-0.6">TaskBar</text>
+  <rect x="163" y="13" width="38" height="20" rx="5" fill="#20241D" stroke="#66764A" stroke-width="1"/>
+  <text x="182" y="27" text-anchor="middle" fill="#B7C96B" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="700" letter-spacing="1.2">OS</text>
+</svg>
+

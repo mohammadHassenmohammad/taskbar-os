@@ -1,3 +1,4 @@
+import { Icon } from '../components/common/Icon';
 import { useMemo } from 'react';
 import { useStore } from '../store/useStore';
 import { format, subDays, eachDayOfInterval, startOfWeek, endOfWeek, parse, differenceInMinutes } from 'date-fns';
@@ -6,12 +7,12 @@ import {
   AreaChart, Area, BarChart, Bar, RadarChart, Radar, PolarGrid, PolarAngleAxis,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend
 } from 'recharts';
-import { TrendingUp, Award, Target, Zap, Activity } from 'lucide-react';
+import { TrendingUp, Award, Target, Zap, Activity } from '../components/common/icons';
 
 import { calculateBMR } from '../lib/calorieBurnService';
 
-const HEATMAP_COLORS = ['var(--bg-elevated)', '#1e3a2f', '#166434', '#16a34a', '#22c55e'];
-const CAT_COLORS = ['#6e6aff', '#a78bfa', '#10d98e', '#38bdf8', '#f5a623', '#ff5e72'];
+const HEATMAP_COLORS = ['var(--bg-elevated)', '#2d3724', '#495a2e', '#7c9143', '#b7c96b'];
+const CAT_COLORS = ['#b7c96b', '#d6a45c', '#72a99a', '#8fa9a0', '#d47c69', '#9ab17d'];
 
 function Section({ title, sub, children, delay = 0 }) {
   return (
@@ -281,19 +282,19 @@ export default function Analytics() {
         <Section title="Operative Intelligence" sub="Biometric analysis and mission parameters" delay={0.08}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
              {[
-               { label: 'BMI Index', value: intelligence.bmi, icon: Activity, color: '#6366f1', detail: 'Body Mass Index' },
-               { label: 'BMR (Daily)', value: `${intelligence.bmr} kcal`, icon: Zap, color: '#f59e0b', detail: 'Basal Metabolic Rate' },
-               { label: 'Hydration Target', value: `${intelligence.water} L`, icon: Target, color: '#0ea5e9', detail: 'Recommended daily' },
-               { label: 'Core Mission', value: intelligence.fitnessGoal, icon: Award, color: '#10b981', detail: 'Primary Objective' },
+               { label: 'BMI Index', value: intelligence.bmi, icon: Activity, color: 'var(--accent-primary)', detail: 'Body Mass Index' },
+               { label: 'BMR (Daily)', value: `${intelligence.bmr} kcal`, icon: Zap, color: 'var(--accent-secondary)', detail: 'Basal Metabolic Rate' },
+               { label: 'Hydration Target', value: `${intelligence.water} L`, icon: Target, color: 'var(--accent-health)', detail: 'Recommended daily' },
+               { label: 'Core Mission', value: intelligence.fitnessGoal, icon: Award, color: 'var(--status-success)', detail: 'Primary Objective' },
              ].map((item, idx) => (
-               <div key={idx} style={{ padding: 16, background: 'var(--bg-elevated)', borderRadius: 16, border: '1px solid var(--border-subtle)' }}>
+               <div key={idx} className="ds-glass-tile" style={{ padding: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                     <div style={{ padding: 8, borderRadius: 10, background: `${item.color}15`, color: item.color }}>
+                     <div style={{ padding: 8, borderRadius: 'var(--radius-md)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: item.color, display: 'flex' }}>
                         <item.icon size={16} />
                      </div>
-                     <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>{item.label}</span>
+                     <span className="ds-overline" style={{ fontSize: 10, color: 'var(--text-muted)' }}>{item.label}</span>
                   </div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-primary)' }}>{item.value}</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{item.value}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{item.detail}</div>
                </div>
              ))}
@@ -304,7 +305,7 @@ export default function Analytics() {
       {/* Cross-Module Intelligence & Empirical Correlation Analysis */}
       <Section title="Cross-Module Correlation Analysis" sub={`Empirical insights discovered across 14 days of logged data`} delay={0.09}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
-          <div style={{ padding: 16, background: 'rgba(99,102,241,0.06)', borderRadius: 16, border: '1px solid rgba(99,102,241,0.2)' }}>
+          <div style={{ padding: 16, background: 'var(--bg-elevated)', borderRadius: 16, border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', marginBottom: 6 }}>
               Protein Adherence vs Training
             </div>
@@ -333,7 +334,7 @@ export default function Analytics() {
       {/* Daily Score 30d */}
       <Section title="30-Day Performance" sub="Daily task completion score" delay={0.1}>
         <div style={{ width: '100%', height: 200, minWidth: 0 }}>
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" debounce={80}>
             <AreaChart data={dailyData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
               <defs>
                 <linearGradient id="aGrad" x1="0" y1="0" x2="0" y2="1">
@@ -359,7 +360,7 @@ export default function Analytics() {
         {/* Weekly bar chart */}
         <Section title="Weekly Comparison" sub="Tasks completed per week" delay={0.15}>
           <div style={{ width: '100%', height: 200, minWidth: 0 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" debounce={80}>
               <BarChart data={weeklyData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
                 <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
@@ -377,7 +378,7 @@ export default function Analytics() {
         {/* Priority distribution Pie */}
         <Section title="Priority Distribution" sub="How tasks are distributed" delay={0.2}>
           <div style={{ width: '100%', height: 200, minWidth: 0 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" debounce={80}>
               <PieChart>
                 <Pie data={priorityData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value" nameKey="name">
                   {priorityData.map((entry, index) => (
@@ -396,7 +397,7 @@ export default function Analytics() {
       <Section title="Category Performance" sub="Completion rate per category" delay={0.25}>
         {categoryData.length === 0 ? (
           <div className="empty-state" style={{ padding: 24 }}>
-            <div className="empty-state-icon">📊</div>
+            <div className="empty-state-icon" style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}><Icon icon="archive" size={44} className="text-muted opacity-60" /></div>
             <div className="empty-state-title">No data</div>
           </div>
         ) : (
@@ -426,7 +427,7 @@ export default function Analytics() {
         {/* Fitness Volume 30d */}
         <Section title="Workout Volume" sub="Sets & Tonnage (last 30d)" delay={0.28}>
           <div style={{ width: '100%', height: 200, minWidth: 0 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" debounce={80}>
               <AreaChart data={fitnessData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                 <defs>
                   <linearGradient id="fGrad" x1="0" y1="0" x2="0" y2="1">
@@ -463,7 +464,7 @@ export default function Analytics() {
         {/* Focus vs Fitness Radar */}
         <Section title="Operative Balance" sub="Focus vs Physical Intensity" delay={0.3}>
           <div style={{ width: '100%', height: 200, minWidth: 0 }}>
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" debounce={80}>
                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={[
                  { 
                    subject: 'Consistency', 
@@ -510,8 +511,8 @@ export default function Analytics() {
                 <AreaChart data={sleepData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                   <defs>
                     <linearGradient id="sleepGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                      <stop offset="5%" stopColor="var(--accent-secondary)" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="var(--accent-secondary)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
@@ -520,14 +521,14 @@ export default function Analytics() {
                   <YAxis yAxisId="right" orientation="right" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 8, fontSize: 12 }} />
                   <Area yAxisId="left" type="monotone" dataKey="score" stroke="var(--accent-primary)" strokeWidth={2} fill="var(--accent-primary)" fillOpacity={0.1} name="Task Score" />
-                  <Area yAxisId="right" type="monotone" dataKey="duration" stroke="#8b5cf6" strokeWidth={2} fill="url(#sleepGrad)" name="Sleep Hrs" />
+                  <Area yAxisId="right" type="monotone" dataKey="duration" stroke="var(--accent-secondary)" strokeWidth={2} fill="url(#sleepGrad)" name="Sleep Hrs" />
                 </AreaChart>
              </ResponsiveContainer>
            </div>
            <div style={{ marginTop: 12, padding: 12, background: 'rgba(139,92,246,0.05)', borderRadius: 12, display: 'flex', justifyContent: 'space-between' }}>
               <div>
                  <div style={{ fontSize: 9, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg Duration</div>
-                 <div style={{ fontSize: 14, fontWeight: 900, color: '#8b5cf6' }}>{avgSleepDuration} Hrs</div>
+                 <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--accent-secondary)' }}>{avgSleepDuration} Hrs</div>
               </div>
               <div>
                  <div style={{ fontSize: 9, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg Quality</div>
@@ -538,7 +539,7 @@ export default function Analytics() {
 
         <Section title="Daily Energy Flow" sub="Aggregated energy pulse levels by hour" delay={0.34}>
            <div style={{ width: '100%', height: 200, minWidth: 0 }}>
-             <ResponsiveContainer width="100%" height="100%">
+             <ResponsiveContainer width="100%" height="100%" debounce={80}>
                 <BarChart data={energyFlowData} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
                   <XAxis dataKey="hour" tick={{ fill: 'var(--text-muted)', fontSize: 10 }} axisLine={false} tickLine={false} />

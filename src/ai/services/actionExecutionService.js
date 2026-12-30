@@ -183,7 +183,7 @@ export class ActionExecutionService {
             completed: false
           }, targetDate);
 
-          toast.success(`Task created for ${targetDate}: "${title}"`, { icon: '✅' });
+          toast.success(`Task created for ${targetDate}: "${title}"`);
           return {
             success: true,
             action: actionType,
@@ -211,7 +211,7 @@ export class ActionExecutionService {
 
           if (!search.task.completed) {
             store.toggleTaskComplete(search.task.id, search.date);
-            toast.success(`Mission completed: "${search.task.title}"`, { icon: '🎯' });
+            toast.success(`Mission completed: "${search.task.title}"`);
           }
 
           return {
@@ -258,7 +258,7 @@ export class ActionExecutionService {
 
           const toDate = resolveNaturalDate(payload.toDate || payload.newDate);
           store.postponeTask(search.task.id, search.date, toDate);
-          toast.success(`Rescheduled to ${toDate}: "${search.task.title}"`, { icon: '📅' });
+          toast.success(`Rescheduled to ${toDate}: "${search.task.title}"`);
           return { success: true, message: `Moved "${search.task.title}" from ${search.date} to ${toDate}.` };
         }
 
@@ -320,7 +320,7 @@ export class ActionExecutionService {
             frequency: payload.frequency || 'daily',
             scheduledDays: payload.scheduledDays || [0, 1, 2, 3, 4, 5, 6]
           });
-          toast.success(`Habit created: "${name}"`, { icon: '🌟' });
+          toast.success(`Habit created: "${name}"`);
           return { success: true, message: `Created habit protocol "${name}".` };
         }
 
@@ -330,7 +330,7 @@ export class ActionExecutionService {
           if (!habit) throw new Error(`Could not find habit matching "${query}".`);
 
           store.logHabit(habit.id, targetDate, true);
-          toast.success(`Habit logged: "${habit.name || habit.title}"`, { icon: '🌟' });
+          toast.success(`Habit logged: "${habit.name || habit.title}"`);
           return { success: true, message: `Logged habit "${habit.name || habit.title}" for ${targetDate}.` };
         }
 
@@ -362,7 +362,7 @@ export class ActionExecutionService {
             dueTime,
             days
           });
-          toast.success(`Routine created: "${title}"`, { icon: '⚡' });
+          toast.success(`Routine created: "${title}"`);
           return { 
             success: true, 
             message: `Added routine protocol "${title}" (${category}, ${priority} priority, ${dueTime}).` 
@@ -371,7 +371,7 @@ export class ActionExecutionService {
 
         case 'apply_routine': {
           store.applyRoutinesToDate(targetDate);
-          toast.success(`Applied routine protocols for ${targetDate}`, { icon: '⚡' });
+          toast.success(`Applied routine protocols for ${targetDate}`);
           return { success: true, message: `Generated daily tasks for all active routines for ${targetDate}.` };
         }
 
@@ -392,13 +392,13 @@ export class ActionExecutionService {
           const duration = parseInt(payload.duration || payload.minutes || 25, 10);
           store.startPomodoro('focus', duration, payload.linkedTaskId || null);
           store.setPage('focus');
-          toast.success(`Focus session (${duration}m) initiated`, { icon: '🎯' });
+          toast.success(`Focus session (${duration}m) initiated`);
           return { success: true, message: `Started a ${duration}-minute deep focus block.` };
         }
 
         case 'stop_focus': {
           store.resetPomodoro();
-          toast.success('Focus session ended', { icon: '⏱️' });
+          toast.success('Focus session ended');
           return { success: true, message: 'Current focus session has been stopped and reset.' };
         }
 
@@ -410,7 +410,7 @@ export class ActionExecutionService {
           const current = store.waterLogs?.[targetDate] || 0;
           const newTotal = current + glassesToAdd;
           store.logWater(targetDate, newTotal);
-          toast.success(`Logged ${glassesToAdd} glass(es) water (${newTotal} total)`, { icon: '💧' });
+          toast.success(`Logged ${glassesToAdd} glass(es) water (${newTotal} total)`);
           return { success: true, message: `Logged ${glassesToAdd} glass(es) of water for ${targetDate} (Total: ${newTotal}/${store.waterGoal || 8}).` };
         }
 
@@ -418,14 +418,14 @@ export class ActionExecutionService {
           const hours = parseFloat(payload.hours || 7.5);
           const quality = payload.quality || 'Good';
           store.logSleep(targetDate, { hours, quality, deepSleepHours: payload.deepSleepHours || 2.0 });
-          toast.success(`Sleep logged: ${hours} hrs (${quality})`, { icon: '😴' });
+          toast.success(`Sleep logged: ${hours} hrs (${quality})`);
           return { success: true, message: `Recorded ${hours} hours of sleep (${quality}) for ${targetDate}.` };
         }
 
         case 'log_walking': {
           const steps = parseInt(payload.steps || 5000, 10);
           store.logWalkingActivity(steps, targetDate);
-          toast.success(`Logged ${steps.toLocaleString()} steps`, { icon: '👟' });
+          toast.success(`Logged ${steps.toLocaleString()} steps`);
           return { success: true, message: `Recorded ${steps.toLocaleString()} steps for ${targetDate}.` };
         }
 
@@ -476,7 +476,7 @@ export class ActionExecutionService {
             calculatedNutrients: nutrients
           }, targetDate);
 
-          toast.success(`Food logged: "${foodName}" (${nutrients.calories} kcal)`, { icon: '🥗' });
+          toast.success(`Food logged: "${foodName}" (${nutrients.calories} kcal)`);
           return {
             success: true,
             action: actionType,
@@ -600,7 +600,7 @@ export class ActionExecutionService {
         // ==========================================
         case 'complete_workout': {
           await store.completeWorkout(targetDate);
-          toast.success(`Workout completed for ${targetDate}! (+XP awarded)`, { icon: '🏋️' });
+          toast.success(`Workout completed for ${targetDate}! (+XP awarded)`);
           return { success: true, message: `Workout marked complete for ${targetDate}. High discipline!` };
         }
 
@@ -644,7 +644,7 @@ export class ActionExecutionService {
           const cleanText = String(rawText).replace(/^["']|["']$/g, '').trim();
           store.addQuickNote(targetDate, cleanText);
           store.addMissionNote(targetDate, cleanText);
-          toast.success(`Note captured: "${cleanText}"`, { icon: '📝' });
+          toast.success(`Note captured: "${cleanText}"`);
           return {
             success: true,
             action: actionType,
@@ -680,7 +680,7 @@ export class ActionExecutionService {
             categoryId: payload.categoryId || 'daily_journal',
             tags: payload.tags || ['jarvis', 'reflection']
           });
-          toast.success(`Preserved in Diary OS: "${title}"`, { icon: '📖' });
+          toast.success(`Preserved in Diary OS: "${title}"`);
           return {
             success: true,
             action: actionType,
@@ -829,7 +829,7 @@ export class ActionExecutionService {
           if (res.event) {
             store.addCalendarEvent(res.event);
           }
-          toast.success(`Event scheduled: "${summary}"`, { icon: '🗓️' });
+          toast.success(`Event scheduled: "${summary}"`);
           store.recordToolExecution({
             tool: 'create_calendar_event',
             payload,
@@ -853,7 +853,7 @@ export class ActionExecutionService {
           await calendarClientService.deleteEvent(eventId);
           store.removeCalendarEvent(eventId);
 
-          toast.success(`Calendar event deleted`, { icon: '🗑️' });
+          toast.success(`Calendar event deleted`);
           store.recordToolExecution({
             tool: 'delete_calendar_event',
             payload,
@@ -877,7 +877,7 @@ export class ActionExecutionService {
             lastSync: res.lastSync || new Date().toISOString(),
             cachedCount: res.count || 0
           });
-          toast.success(`Synchronized ${res.count || 0} calendar events`, { icon: '🔄' });
+          toast.success(`Synchronized ${res.count || 0} calendar events`);
           store.recordToolExecution({
             tool: 'sync_calendar',
             result: res,
@@ -936,7 +936,7 @@ export class ActionExecutionService {
         store.logMeal(parsed.mealType, parsed.items, targetDate);
         
         const summary = parsed.items.map(i => `${i.quantity}${i.unit} ${i.foodName}`).join(', ');
-        toast.success(`Logged ${summary} (${parsed.totals.calories} kcal)`, { icon: '🥗' });
+        toast.success(`Logged ${summary} (${parsed.totals.calories} kcal)`);
         
         store.recordToolExecution({
           tool: 'log_meal',
@@ -962,7 +962,7 @@ export class ActionExecutionService {
       if (amount > 0 && amount <= 30) {
         const targetDate = resolveNaturalDate(options.date || 'today');
         store.logWater(targetDate, amount);
-        toast.success(`Logged ${amount} glass${amount > 1 ? 'es' : ''} of water`, { icon: '💧' });
+        toast.success(`Logged ${amount} glass${amount > 1 ? 'es' : ''} of water`);
         return {
           executed: true,
           action: 'log_water',
@@ -985,7 +985,7 @@ export class ActionExecutionService {
           category: 'Work',
           completed: false
         }, targetDate);
-        toast.success(`Task scheduled: "${taskTitle}"`, { icon: '✅' });
+        toast.success(`Task scheduled: "${taskTitle}"`);
         return {
           executed: true,
           action: 'create_task',
@@ -1002,7 +1002,7 @@ export class ActionExecutionService {
         const targetDate = resolveNaturalDate(options.date || 'today');
         store.addQuickNote(targetDate, noteText);
         store.addMissionNote(targetDate, noteText);
-        toast.success(`Note captured: "${noteText}"`, { icon: '📝' });
+        toast.success(`Note captured: "${noteText}"`);
         return {
           executed: true,
           action: 'create_note',
@@ -1024,7 +1024,7 @@ export class ActionExecutionService {
           categoryId: 'daily_journal',
           tags: ['jarvis']
         });
-        toast.success(`Diary entry preserved`, { icon: '📖' });
+        toast.success(`Diary entry preserved`);
         return {
           executed: true,
           action: 'create_diary_entry',
@@ -1037,7 +1037,7 @@ export class ActionExecutionService {
     if (trimmed.match(/^(?:mark workout complete|workout complete|workout done|finished workout)$/i)) {
       const targetDate = resolveNaturalDate(options.date || 'today');
       await store.completeWorkout(targetDate);
-      toast.success(`Workout completed for ${targetDate}!`, { icon: '🏋️' });
+      toast.success(`Workout completed for ${targetDate}!`);
       return {
         executed: true,
         action: 'complete_workout',
@@ -1052,7 +1052,7 @@ export class ActionExecutionService {
       if (typeof store.startFocusSession === 'function') {
         store.startFocusSession(mins);
       }
-      toast.success(`Focus session primed: ${mins}m`, { icon: '⏱️' });
+      toast.success(`Focus session primed: ${mins}m`);
       return {
         executed: true,
         action: 'start_focus',

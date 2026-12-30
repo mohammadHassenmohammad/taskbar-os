@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Check, X, Edit2, Play, Plus, Droplets, Target, ShieldCheck } from 'lucide-react';
+import { Icon } from '../../components/common/Icon';
+import { Check, X, Edit2, Play, Plus, Droplets, Target, ShieldCheck } from '../../components/common/icons';
 import { useStore, today } from '../../store/useStore';
 import toast from 'react-hot-toast';
 
@@ -20,19 +21,19 @@ export default function AISuggestionCard({ suggestion, onDismiss }) {
           category: suggestion.payload?.category || 'Work',
           progress: 0
         }, todayStr);
-        toast.success(`Mission approved & added: "${customTitle}"`, { icon: '🎯' });
+        toast.success(`Mission approved & added: "${customTitle}"`);
         break;
 
       case 'start_focus':
         setPage('focus');
         startPomodoro();
-        toast.success('Focus session initiated via tactical proposal', { icon: '⏱️' });
+        toast.success('Focus session initiated via tactical proposal');
         break;
 
       case 'log_water':
         const nowTime = new Date().toTimeString().slice(0, 5);
         logWater(todayStr, nowTime);
-        toast.success('Hydration logged (+250ml)', { icon: '💧' });
+        toast.success('Hydration logged (+250ml)');
         break;
 
       default:
@@ -71,7 +72,7 @@ export default function AISuggestionCard({ suggestion, onDismiss }) {
             width: 26,
             height: 26,
             borderRadius: 7,
-            background: 'rgba(99, 102, 241, 0.15)',
+            background: 'rgba(var(--accent-primary-rgb), 0.15)',
             color: 'var(--accent-primary)',
             display: 'flex',
             alignItems: 'center',
@@ -105,7 +106,7 @@ export default function AISuggestionCard({ suggestion, onDismiss }) {
           textTransform: 'uppercase',
           padding: '2px 6px',
           borderRadius: 4,
-          background: suggestion.impact === 'High' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(99, 102, 241, 0.12)',
+          background: suggestion.impact === 'High' ? 'rgba(212, 124, 105, 0.15)' : 'rgba(var(--accent-primary-rgb), 0.12)',
           color: suggestion.impact === 'High' ? '#ef4444' : 'var(--accent-primary)'
         }}>
           {suggestion.impact || 'Medium'} Impact

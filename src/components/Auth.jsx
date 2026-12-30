@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Icon } from './common/Icon';
+import { BrandLogo } from './common/BrandLogo';
+import { TiltGlassPanel } from './common/MotionPrimitives';
 import { 
   LogIn, UserPlus, Lock, Mail, ShieldCheck, ArrowLeft, ArrowRight, 
   RefreshCw, User, Zap, Eye, EyeOff,
   Sparkles, CheckCircle, AlertCircle, Compass
-} from 'lucide-react';
+} from './common/icons';
 import toast from 'react-hot-toast';
 
 export default function Auth() {
@@ -203,28 +206,34 @@ export default function Auth() {
   };
 
   return (
-    <div className="auth-container" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-base)', position: 'relative', overflow: 'hidden' }}>
-      {/* Background Ambience */}
+    <div className="auth-container" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden' }}>
+      {/* Subtle Architectural Background Grid & Ambient Light */}
       <div className="auth-bg" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-        <div style={{ position: 'absolute', top: '-10%', left: '50%', transform: 'translateX(-50%)', width: '600px', height: '400px', background: 'radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%)', filter: 'blur(60px)' }} />
+        <div className="auth-mesh" />
       </div>
       
       <div className="auth-content-layer" style={{ width: '100%', maxWidth: '480px', padding: '24px', zIndex: 10 }}>
         <AnimatePresence mode="wait">
           {/* STAGE: WELCOME */}
           {stage === 'welcome' && (
-            <motion.div key="welcome" variants={containerVariants} initial="hidden" animate="visible" exit="exit" className="auth-card" style={{ textAlign: 'center', background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-xl)', padding: '36px 32px', boxShadow: 'var(--shadow-lg)' }}>
+            <motion.div key="welcome" variants={containerVariants} initial="hidden" animate="visible" exit="exit" className="auth-card" style={{ textAlign: 'center', padding: '40px 32px' }}>
               
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 999, background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.25)', marginBottom: 24 }}>
-                <Sparkles size={14} color="var(--accent-primary)" />
-                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', letterSpacing: '0.8px', textTransform: 'uppercase' }}>Professional Productivity OS</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 999, background: 'rgba(var(--accent-primary-rgb), 0.1)', border: '1px solid rgba(var(--accent-primary-rgb), 0.25)', marginBottom: 24 }}>
+                <Sparkles size={13} color="var(--accent-primary)" />
+                <span className="ds-overline" style={{ fontSize: 10 }}>Unified Personal OS</span>
               </div>
 
-              <div style={{ width: 68, height: 68, borderRadius: 20, background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', boxShadow: '0 12px 28px rgba(99,102,241,0.35)' }}>
-                <ShieldCheck size={36} color="#ffffff" />
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '0 auto 24px' }}>
+                <TiltGlassPanel maxTilt={8} perspective={600} style={{ borderRadius: 20 }}>
+                  <div className="ds-depth-layer">
+                    <BrandLogo variant="app-icon" size={72} />
+                  </div>
+                </TiltGlassPanel>
               </div>
 
-              <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.5px', margin: 0 }}>TaskBar OS</h1>
+              <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--type-display-lg)', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 'var(--tracking-display)', margin: 0 }}>
+                TaskBar <span style={{ color: 'var(--accent-primary)', fontFamily: 'var(--font-mono)', fontSize: '0.68em', letterSpacing: '0.06em' }}>OS</span>
+              </h1>
               <p style={{ color: 'var(--text-secondary)', marginTop: 10, fontSize: 14, lineHeight: 1.6, fontWeight: 500 }}>
                 High-performance workspace uniting task management, progressive fitness, bio-tracking, and intelligent insights.
               </p>
@@ -247,27 +256,28 @@ export default function Auth() {
 
                 {/* 1-Click Test & Evaluation Accounts */}
                 <div style={{ marginTop: 12, padding: 14, borderRadius: 12, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    🧪 Quick Test Accounts (1-Click Switcher)
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Icon icon="zap" size={13} style={{ color: 'var(--accent-primary)' }} />
+                    <span>Quick Test Accounts (1-Click Switcher)</span>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <button 
                       type="button"
                       onClick={() => { loginAsTestAccount('admin'); toast.success('Logged in as Administrator!'); }}
                       className="btn btn-outline btn-sm"
-                      style={{ fontSize: 12, padding: '8px 12px', borderColor: 'rgba(99, 102, 241, 0.4)', color: 'var(--accent-primary)', fontWeight: 700 }}
+                      style={{ fontSize: 12, padding: '8px 12px', borderColor: 'rgba(var(--accent-primary-rgb), 0.4)', color: 'var(--accent-primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
                       title="admin@taskbar.local (ADMIN Role)"
                     >
-                      🛡️ Administrator
+                      <Icon icon="shield-check" size={14} /> Administrator
                     </button>
                     <button 
                       type="button"
                       onClick={() => { loginAsTestAccount('user'); toast.success('Logged in as Standard User!'); }}
-                      className="btn btn-outline btn-sm"
-                      style={{ fontSize: 12, padding: '8px 12px', borderColor: 'rgba(16, 185, 129, 0.4)', color: 'var(--color-success)', fontWeight: 700 }}
+                      className="btn btn-secondary btn-sm"
+                      style={{ fontSize: 12, padding: '8px 12px', color: 'var(--color-success)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
                       title="user@taskbar.local (USER Role)"
                     >
-                      👤 Standard User
+                      <Icon icon="user" size={14} /> Standard User
                     </button>
                   </div>
                 </div>
@@ -281,18 +291,21 @@ export default function Auth() {
 
           {/* STAGE: LOGIN */}
           {stage === 'login' && (
-            <motion.div key="login" variants={containerVariants} initial="hidden" animate="visible" exit="exit" className="auth-card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-xl)', padding: '36px 32px', boxShadow: 'var(--shadow-lg)', position: 'relative' }}>
-              <button onClick={() => { setAuthError(''); setStage('welcome'); }} className="btn btn-ghost btn-icon btn-sm" style={{ position: 'absolute', top: 20, left: 20 }} title="Back">
+            <motion.div key="login" variants={containerVariants} initial="hidden" animate="visible" exit="exit" className="auth-card" style={{ padding: '36px 32px', position: 'relative' }}>
+              <button type="button" onClick={() => { setAuthError(''); setStage('welcome'); }} className="btn btn-ghost btn-icon btn-sm" style={{ position: 'absolute', top: 20, left: 20 }} title="Back" aria-label="Go back">
                 <ArrowLeft size={16}/>
               </button>
               
               <div style={{ textAlign: 'center', marginBottom: 28 }}>
-                <h2 style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>Welcome Back</h2>
-                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 6 }}>Authenticate to access your synchronized workspace</p>
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
+                  <BrandLogo variant="symbol" size={30} />
+                </div>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>Sign in</h2>
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 6 }}>Continue to your TaskBar OS workspace</p>
               </div>
 
               {authError && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 'var(--radius-md)', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--color-danger)', fontSize: 12, marginBottom: 18 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 'var(--radius-md)', background: 'rgba(212, 124, 105, 0.1)', border: '1px solid rgba(212, 124, 105, 0.25)', color: 'var(--status-danger)', fontSize: 12, marginBottom: 18 }}>
                   <AlertCircle size={16} style={{ flexShrink: 0 }} />
                   <span>{authError}</span>
                 </div>
@@ -417,7 +430,7 @@ export default function Auth() {
                     <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ display: 'flex', gap: 4, flex: 1 }}>
                         {[1, 2, 3, 4].map(idx => (
-                          <div key={idx} style={{ height: 4, flex: 1, borderRadius: 2, background: idx <= strength.score ? strength.color : 'var(--bg-elevated)', transition: 'all 0.2s' }} />
+                          <div key={idx} style={{ height: 4, flex: 1, borderRadius: 2, background: idx <= strength.score ? strength.color : 'var(--bg-elevated)', transition: 'transform 0.2s, opacity 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s' }} />
                         ))}
                       </div>
                       <span style={{ fontSize: 10, fontWeight: 700, color: strength.color }}>{strength.label}</span>
@@ -634,7 +647,7 @@ export default function Auth() {
                   onClick={onboardingStep < 3 ? () => setOnboardingStep(s => s + 1) : () => handleFinalize(false)} 
                   className="btn btn-primary" style={{ flex: 2 }}
                 >
-                  {onboardingStep < 3 ? <>Next Phase <ArrowRight size={16}/></> : <>Complete Setup <ShieldCheck size={16}/></>}
+                  {onboardingStep < 3 ? <>Continue <ArrowRight size={16}/></> : <>Finish Setup <CheckCircle size={16}/></>}
                 </button>
               </div>
             </motion.div>
@@ -642,19 +655,21 @@ export default function Auth() {
 
           {/* STAGE: FINALIZING */}
           {stage === 'finalizing' && (
-            <motion.div key="finalizing" variants={containerVariants} initial="hidden" animate="visible" exit="exit" className="auth-card" style={{ textAlign: 'center', background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-xl)', padding: '40px 32px', boxShadow: 'var(--shadow-lg)' }}>
-              <div style={{ width: 80, height: 80, margin: '0 auto 24px', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <motion.div 
-                  animate={{ rotate: 360 }} 
-                  transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-                  style={{ position: 'absolute', inset: 0, border: '3px solid rgba(99,102,241,0.15)', borderTop: '3px solid var(--accent-primary)', borderRadius: '50%' }}
-                />
-                <ShieldCheck size={36} color="var(--accent-primary)" />
+            <motion.div key="finalizing" variants={containerVariants} initial="hidden" animate="visible" exit="exit" className="auth-card" style={{ textAlign: 'center', padding: '44px 32px' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
+                <BrandLogo variant="app-icon" size={56} />
               </div>
-              <h2 style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-primary)', margin: 0 }}>Configuring Workspace</h2>
+              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>Setting up your workspace</h2>
               <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8, lineHeight: 1.6 }}>
-                Initializing local encrypted database and tuning your productivity engine...
+                Preparing local storage and syncing your preferences…
               </p>
+              <div style={{ width: 160, height: 2, margin: '24px auto 0', background: 'var(--border-subtle)', borderRadius: 999, overflow: 'hidden' }}>
+                <motion.div
+                  animate={{ x: [-160, 160] }}
+                  transition={{ duration: 1.2, repeat: Infinity, ease: [0.4, 0, 0.2, 1] }}
+                  style={{ width: '56%', height: '100%', background: 'var(--accent-primary)', borderRadius: 999 }}
+                />
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

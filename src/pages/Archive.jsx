@@ -1,7 +1,8 @@
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
-import { Lock, ArrowRight } from 'lucide-react';
+import { Lock, ArrowRight } from '../components/common/icons';
 import TaskCard from '../components/TaskCard';
 import { useState } from 'react';
 
@@ -16,7 +17,7 @@ export default function Archive() {
   if (submittedKeys.length === 0) {
     return (
       <div className="empty-state" style={{ minHeight: '60vh' }}>
-        <div className="empty-state-icon">🗄️</div>
+        <div className="empty-state-icon" style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}><Icon icon="archive" size={44} className="text-muted opacity-60" /></div>
         <div className="empty-state-title">No archived days yet</div>
         <div className="empty-state-sub">Submit a day to see it appear here</div>
         <button className="btn btn-primary btn-sm" style={{ marginTop: 12 }} onClick={() => setPage('today')}>
@@ -57,8 +58,8 @@ export default function Archive() {
             >
               <div style={{
                 width: 44, height: 44, borderRadius: 10,
-                background: pct === 100 ? 'rgba(16,217,142,0.12)' : 'rgba(110,106,255,0.1)',
-                border: `1px solid ${pct === 100 ? 'rgba(16,217,142,0.2)' : 'rgba(110,106,255,0.15)'}`,
+                background: pct === 100 ? 'rgba(114, 169, 154, 0.14)' : 'rgba(var(--accent-primary-rgb), 0.12)',
+                border: `1px solid ${pct === 100 ? 'rgba(114, 169, 154, 0.28)' : 'var(--border-subtle)'}`,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 flexShrink: 0,
               }}>
@@ -86,7 +87,7 @@ export default function Archive() {
               </div>
 
               <div style={{ display: 'flex', align: 'center', gap: 8 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(16,217,142,0.12)', color: 'var(--color-success)', padding: '3px 8px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(114, 169, 154, 0.14)', color: 'var(--color-success)', padding: '3px 8px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <Lock size={9} /> Submitted
                 </span>
                 <span style={{ fontSize: 14, color: 'var(--text-muted)', transition: 'transform 0.2s', transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', display: 'flex', alignItems: 'center' }}>›</span>
@@ -117,7 +118,7 @@ export default function Archive() {
                     style={{ color: 'var(--color-warning)' }}
                     onClick={() => unlockDay(key)}
                   >
-                    🔓 Unlock Edit
+                    Unlock Edit
                   </button>
                 </div>
               </motion.div>

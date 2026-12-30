@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   FolderKanban, Plus, CheckCircle2, Circle, Trash2, Calendar, 
   Tag, Clock, AlertCircle, Edit3, ArrowRight, CheckSquare, Sparkles 
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format, differenceInDays } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -100,9 +101,9 @@ export default function Projects() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 12,
-            background: 'linear-gradient(135deg, var(--accent-primary), #6366f1)',
+            background: 'var(--accent-primary)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 22, boxShadow: '0 4px 16px rgba(99,102,241,0.3)'
+            fontSize: 22, boxShadow: 'var(--shadow-sm)'
           }}>
             📁
           </div>
@@ -211,9 +212,9 @@ export default function Projects() {
                     letterSpacing: 0.8,
                     padding: '3px 8px',
                     borderRadius: 6,
-                    background: 'rgba(99,102,241,0.12)',
+                    background: 'rgba(183, 201, 107, 0.12)',
                     color: 'var(--accent-primary)',
-                    border: '1px solid rgba(99,102,241,0.2)'
+                    border: '1px solid rgba(183, 201, 107, 0.2)'
                   }}>
                     {proj.category}
                   </span>
@@ -272,7 +273,7 @@ export default function Projects() {
                     <div style={{
                       height: '100%',
                       width: `${progress}%`,
-                      background: progress === 100 ? 'var(--color-success)' : 'linear-gradient(90deg, var(--accent-primary), #6366f1)',
+                      background: progress === 100 ? 'var(--color-success)' : 'var(--accent-primary)',
                       borderRadius: 4,
                       transition: 'width 0.3s ease'
                     }} />
@@ -375,7 +376,7 @@ export default function Projects() {
       {showNewModal && (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
           zIndex: 99999, padding: 16
         }}>
           <div className="card" style={{ maxWidth: 500, width: '100%', padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 16 }}>

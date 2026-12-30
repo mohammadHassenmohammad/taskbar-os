@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Award, RefreshCw, CheckCircle, AlertTriangle, TrendingUp, Calendar } from 'lucide-react';
+import { Icon } from '../../components/common/Icon';
+import { FileText, Award, RefreshCw, CheckCircle, AlertTriangle, TrendingUp, Calendar } from '../../components/common/icons';
 import { aiService } from '../services/aiService';
 import { prepareFullContext } from '../services/aiContextService';
 import { useStore } from '../../store/useStore';
@@ -126,7 +127,7 @@ export default function AIReportCard({ period = 'weekly' }) {
                 </div>
                 <div style={{ padding: '10px 12px', background: 'var(--bg-elevated)', borderRadius: 10 }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>Deep Focus Time</div>
-                  <div style={{ fontSize: 16, fontWeight: 900, color: '#8b5cf6' }}>{report.metrics.totalFocusMinutes ?? 0}m</div>
+                  <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--accent-secondary)' }}>{report.metrics.totalFocusMinutes ?? 0}m</div>
                 </div>
                 <div style={{ padding: '10px 12px', background: 'var(--bg-elevated)', borderRadius: 10 }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700 }}>Habit Adherence</div>
@@ -178,7 +179,7 @@ export default function AIReportCard({ period = 'weekly' }) {
           {(report.nextWeekPriorities || []).length > 0 && (
             <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
               <h4 style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-primary)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                🎯 Strategic Next Period Priorities
+                Strategic Next Period Priorities
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {report.nextWeekPriorities.map((prio, idx) => (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, Check, Plus, RefreshCw, Zap, Coffee, ShieldAlert } from 'lucide-react';
+import { Icon } from '../../components/common/Icon';
+import { Calendar, Clock, Check, Plus, RefreshCw, Zap, Coffee, ShieldAlert } from '../../components/common/icons';
 import { aiService } from '../services/aiService';
 import { prepareFullContext } from '../services/aiContextService';
 import { useStore, today } from '../../store/useStore';
@@ -42,13 +43,13 @@ export default function AIDailyPlanner() {
     }, today());
 
     setAcceptedTasks(prev => new Set([...prev, taskItem.taskId || taskItem.title]));
-    toast.success(`Task scheduled: "${taskItem.title}"`, { icon: '📅' });
+    toast.success(`Task scheduled: "${taskItem.title}"`);
   };
 
   const handleStartFocus = (block) => {
     setPage('focus');
     startPomodoro();
-    toast.success(`Initiated ${block.duration}m focus block: "${block.label}"`, { icon: '⏱️' });
+    toast.success(`Initiated ${block.duration}m focus block: "${block.label}"`);
   };
 
   return (
@@ -164,7 +165,7 @@ export default function AIDailyPlanner() {
                             fontSize: 11,
                             fontWeight: 700,
                             color: isAccepted ? '#10b981' : 'var(--accent-primary)',
-                            background: isAccepted ? 'rgba(16,185,129,0.1)' : 'rgba(99,102,241,0.08)',
+                            background: isAccepted ? 'rgba(114, 169, 154, 0.14)' : 'rgba(var(--accent-primary-rgb), 0.1)',
                             padding: '4px 8px',
                             borderRadius: 6,
                             flexShrink: 0
@@ -184,7 +185,7 @@ export default function AIDailyPlanner() {
               {/* Focus Blocks */}
               <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
                 <h4 style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Clock size={16} color="#8b5cf6" />
+                  <Clock size={16} color="var(--accent-secondary)" />
                   <span>Proposed Deep Work Blocks</span>
                 </h4>
 

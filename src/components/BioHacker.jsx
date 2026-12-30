@@ -1,8 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { format, differenceInMinutes, parse } from 'date-fns';
 import { motion } from 'framer-motion';
-import { Moon, Sun, Zap, Save, Plus } from 'lucide-react';
+import { Moon, Sun, Zap, Save, Plus, Activity } from './common/icons';
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from 'recharts';
 import { toast } from 'react-hot-toast';
 
@@ -10,11 +10,18 @@ export default function BioHacker() {
   const { sleepLogs, energyLogs, logSleep, logEnergy, isSleeping, setSleeping } = useStore();
   const today = format(new Date(), 'yyyy-MM-dd');
   
-  const currentSleep = sleepLogs[today] || { start: '22:30', end: '06:30', quality: 7, notes: '' };
-  const currentEnergy = useMemo(() => energyLogs[today] || [], [energyLogs, today]);
+  const storedSleep = sleepLogs?.[today];
+  const currentEnergy = useMemo(() => energyLogs?.[today] || [], [energyLogs, today]);
   
-  const [sleepData, setSleepData] = useState(currentSleep);
+  const [sleepData, setSleepData] = useState(() => storedSleep || { start: '22:30', end: '06:30', quality: 7, notes: '' });
   const [energyLevel, setEnergyLevel] = useState(7);
+
+  // Keep local form synchronized when cloud/store sleep data updates
+  useEffect(() => {
+    if (storedSleep) {
+      setSleepData(storedSleep);
+    }
+  }, [storedSleep]);
 
   const duration = useMemo(() => {
     try {
@@ -30,17 +37,17 @@ export default function BioHacker() {
 
   const handleSaveSleep = () => {
     logSleep(today, sleepData);
-    toast.success('Sleep intelligence synchronized! 🛡️', { icon: '🌙' });
+    toast.success('Sleep intelligence synchronized!');
   };
 
   const handleLogEnergy = () => {
     const time = format(new Date(), 'HH:mm');
     logEnergy(today, time, energyLevel);
-    toast.success(`Energy pulse logged at ${energyLevel}/10! ⚡`);
+    toast.success(`Energy pulse logged at ${energyLevel}/10!`);
   };
 
   const energyChartData = useMemo(() => {
-    if (currentEnergy.length === 0) return [{ time: '08:00', level: 5 }, { time: '22:00', level: 5 }];
+    if (currentEnergy.length === 0) return [];
     return currentEnergy.map(l => ({ ...l, label: l.time }));
   }, [currentEnergy]);
 
@@ -50,7 +57,7 @@ export default function BioHacker() {
       <motion.div className="card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
         <div className="section-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ padding: 8, background: 'rgba(99, 102, 241, 0.1)', borderRadius: 12, color: 'var(--accent-primary)' }}>
+            <div style={{ padding: 8, background: 'rgba(183, 201, 107, 0.12)', borderRadius: 12, color: 'var(--accent-primary)' }}>
               <Moon size={18} />
             </div>
             <div>
@@ -79,9 +86,9 @@ export default function BioHacker() {
                 onClick={() => {
                   setSleepData({ ...sleepData, start: format(new Date(), 'HH:mm') });
                   setSleeping(true);
-                  toast.success('Entering Sleep Mode... 🌙');
+                  toast.success('Entering Sleep Mode...');
                 }}
-                style={{ fontSize: 9, fontWeight: 900, background: isSleeping ? 'var(--bg-active)' : 'var(--accent-primary)', color: 'white', border: 'none', borderRadius: 4, padding: '2px 6px', cursor: isSleeping ? 'default' : 'pointer', opacity: isSleeping ? 0.5 : 1 }}
+                style={{ fontSize: 9, fontWeight: 900, background: isSleeping ? 'var(--bg-active)' : 'var(--accent-primary)', color: isSleeping ? 'var(--text-muted)' : 'var(--text-inverse)', border: 'none', borderRadius: 4, padding: '2px 6px', cursor: isSleeping ? 'default' : 'pointer', opacity: isSleeping ? 0.6 : 1 }}
                >
                  {isSleeping ? 'ASLEEP' : 'SLEEP NOW'}
                </button>
@@ -101,7 +108,7 @@ export default function BioHacker() {
                   setSleeping(false);
                   toast.success('Welcome back, Operative! ☀️');
                 }}
-                style={{ fontSize: 9, fontWeight: 900, background: !isSleeping ? 'var(--bg-active)' : 'var(--color-success)', color: 'white', border: 'none', borderRadius: 4, padding: '2px 6px', cursor: !isSleeping ? 'default' : 'pointer', opacity: !isSleeping ? 0.5 : 1 }}
+                style={{ fontSize: 9, fontWeight: 900, background: !isSleeping ? 'var(--bg-active)' : 'var(--color-success)', color: !isSleeping ? 'var(--text-muted)' : 'var(--text-inverse)', border: 'none', borderRadius: 4, padding: '2px 6px', cursor: !isSleeping ? 'default' : 'pointer', opacity: !isSleeping ? 0.6 : 1 }}
                >
                  WAKE NOW
                </button>
@@ -130,7 +137,7 @@ export default function BioHacker() {
       <motion.div className="card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
         <div className="section-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ padding: 8, background: 'rgba(16, 185, 129, 0.1)', borderRadius: 12, color: 'var(--color-success)' }}>
+            <div style={{ padding: 8, background: 'rgba(114, 169, 154, 0.14)', borderRadius: 12, color: 'var(--color-success)' }}>
               <Zap size={18} />
             </div>
             <div>
@@ -143,39 +150,48 @@ export default function BioHacker() {
           </button>
         </div>
 
-        <div style={{ height: 120, minHeight: 120, margin: '15px 0' }}>
-          <ResponsiveContainer width="99%" height="100%">
-            <AreaChart data={energyChartData}>
-              <defs>
-                <linearGradient id="energyGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--color-success)" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="var(--color-success)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <Tooltip 
-                contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-default)', borderRadius: 8, fontSize: 10 }}
-                labelFormatter={(v) => `Time: ${v}`}
-              />
-              <Area type="monotone" dataKey="level" stroke="var(--color-success)" strokeWidth={3} fill="url(#energyGrad)" />
-            </AreaChart>
-          </ResponsiveContainer>
+        <div style={{ height: 120, minHeight: 120, margin: '15px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {energyChartData.length === 0 ? (
+            <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-md)', color: 'var(--text-muted)', fontSize: 12 }}>
+              <Activity size={20} style={{ opacity: 0.5 }} />
+              <span>No energy pulses logged today</span>
+            </div>
+          ) : (
+            <ResponsiveContainer width="99%" height="100%">
+              <AreaChart data={energyChartData}>
+                <defs>
+                  <linearGradient id="energyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="var(--color-success)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="var(--color-success)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <Tooltip
+                  contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 8, fontSize: 11, color: 'var(--text-primary)' }}
+                  labelFormatter={(v) => `Time: ${v}`}
+                />
+                <Area type="monotone" dataKey="level" name="Energy" stroke="var(--color-success)" strokeWidth={2.5} fill="url(#energyGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
         </div>
 
         <div style={{ background: 'var(--bg-elevated)', padding: 16, borderRadius: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Pulse Intensity</span>
-            <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--color-success)' }}>{energyLevel}</span>
+            <span style={{ fontSize: 18, fontWeight: 900, color: 'var(--color-success)', fontVariantNumeric: 'tabular-nums' }}>{energyLevel}</span>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             {[1,2,3,4,5,6,7,8,9,10].map(val => (
               <button 
                 key={val}
+                type="button"
+                aria-label={`Set energy level ${val}`}
                 onClick={() => setEnergyLevel(val)}
                 style={{ 
                   flex: 1, height: 30, borderRadius: 6, border: 'none',
                   background: energyLevel === val ? 'var(--color-success)' : 'var(--bg-active)',
-                  color: energyLevel === val ? 'white' : 'var(--text-muted)',
-                  fontSize: 10, fontWeight: 900, cursor: 'pointer', transition: 'all 0.2s'
+                  color: energyLevel === val ? 'var(--text-inverse)' : 'var(--text-muted)',
+                  fontSize: 10, fontWeight: 900, cursor: 'pointer', transition: 'transform 0.15s, opacity 0.15s, background-color 0.15s, border-color 0.15s, color 0.15s'
                 }}
               >
                 {val}

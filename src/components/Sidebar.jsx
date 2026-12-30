@@ -1,52 +1,55 @@
 import { useState, useEffect } from 'react';
-import { 
-  ChevronLeft, ChevronRight, LayoutDashboard, CheckSquare, Calendar, BarChart3, 
-  Timer, Sparkles, FileText, Archive, Settings, Repeat, Zap, X, Dumbbell, 
-  Utensils, LogOut, HelpCircle, RefreshCw, Shield, Target, Bot, FolderKanban, Flag, Brain, GraduationCap, Clock, Cpu, Database, ShieldCheck, BookOpen
-} from 'lucide-react';
+import { Icon } from './common/Icon';
+import { BrandLogo } from './common/BrandLogo';
 import { useStore } from '../store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 
 const NAV_ITEMS = [
   { section: 'Main', items: [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'jarvis', label: 'JARVIS Control', icon: Bot, badge: 'AI' },
-    { id: 'today', label: 'Today Tasks', icon: CheckSquare },
-    { id: 'diary', label: 'Diary', icon: BookOpen },
-    { id: 'calendar', label: 'Calendar', icon: Calendar },
+    { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+    { id: 'jarvis', label: 'JARVIS Control', icon: 'bot', badge: 'AI' },
+    { id: 'ai', label: 'AI Insights', icon: 'sparkles' },
+    { id: 'today', label: 'Today Tasks', icon: 'check-square' },
+    { id: 'diary', label: 'Diary', icon: 'book-open' },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar' },
   ]},
   { section: 'Execution & Roadmaps', items: [
-    { id: 'projects', label: 'Projects', icon: FolderKanban },
-    { id: 'goals', label: 'Goals & Vision', icon: Flag },
-    { id: 'habits', label: 'Habits', icon: Target },
-    { id: 'routines', label: 'Routines', icon: Repeat },
-  ]},
-  { section: 'Intelligence & Learning', items: [
-    { id: 'secondBrain', label: 'Second Brain', icon: Brain },
-    { id: 'learning', label: 'Study Hub', icon: GraduationCap },
-    { id: 'timeIntelligence', label: 'Time Allocation', icon: Clock },
-    { id: 'automations', label: 'Automations', icon: Cpu },
-    { id: 'ai', label: 'AI Insights', icon: Sparkles },
+    { id: 'projects', label: 'Projects', icon: 'folder-kanban' },
+    { id: 'goals', label: 'Goals & Vision', icon: 'target' },
+    { id: 'habits', label: 'Habits', icon: 'repeat' },
+    { id: 'routines', label: 'Routines', icon: 'calendar-clock' },
   ]},
   { section: 'Health & Fitness', items: [
-    { id: 'gym', label: 'Fitness OS', icon: Dumbbell },
-    { id: 'diet', label: 'Diet OS', icon: Utensils },
-    { id: 'focus', label: 'Focus Mode', icon: Timer },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    { id: 'gym', label: 'Fitness OS', icon: 'dumbbell' },
+    { id: 'diet', label: 'Diet OS', icon: 'utensils' },
+    { id: 'focus', label: 'Focus Mode', icon: 'timer' },
+    { id: 'analytics', label: 'Analytics', icon: 'bar-chart-3' },
   ]},
   { section: 'System', items: [
-    { id: 'integrations', label: 'Integrations & Tools', icon: ShieldCheck },
-    { id: 'backup', label: 'Backup & Restore', icon: Database },
-    { id: 'settings', label: 'Settings', icon: Settings },
-    { id: 'archive', label: 'Archive', icon: Archive },
-    { id: 'admin', label: 'Admin Console', icon: Shield },
-    { id: 'guide', label: 'Manual', icon: HelpCircle },
+    { id: 'integrations', label: 'Integrations & Tools', icon: 'shield-check' },
+    { id: 'backup', label: 'Backup & Restore', icon: 'database' },
+    { id: 'settings', label: 'Settings', icon: 'settings' },
+    { id: 'archive', label: 'Archive', icon: 'archive' },
+    { id: 'admin', label: 'Admin Console', icon: 'shield' },
+    { id: 'guide', label: 'Manual', icon: 'circle-help' },
   ]},
 ];
 
 export default function Sidebar({ mobileOpen, onMobileClose }) {
-  const { currentPage, setPage, sidebarCollapsed, toggleSidebar, gamification, getLevelInfo, logout, user } = useStore();
+  const { currentPage, setPage, sidebarCollapsed, toggleSidebar, xp, getLevelInfo, logout, user } = useStore(
+    useShallow((s) => ({
+      currentPage: s.currentPage,
+      setPage: s.setPage,
+      sidebarCollapsed: s.sidebarCollapsed,
+      toggleSidebar: s.toggleSidebar,
+      xp: s.gamification?.xp || 0,
+      getLevelInfo: s.getLevelInfo,
+      logout: s.logout,
+      user: s.user,
+    }))
+  );
   const lvl = getLevelInfo();
 
   const [isMobile, setIsMobile] = useState(
@@ -89,9 +92,9 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           ? { x: mobileOpen ? 0 : -280, opacity: 1 } 
           : { width: collapsed ? 68 : 240, x: 0, opacity: 1 }
       }
-      transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
       style={{ 
-        zIndex: 99999, 
+        zIndex: isMobile ? 'var(--z-modal)' : 'var(--z-sidebar)', 
         opacity: 1,
         position: isMobile ? 'fixed' : 'relative',
         top: 0,
@@ -102,26 +105,37 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         boxSizing: 'border-box'
       }}
     >
-      <div className="sidebar-header" style={{ padding: collapsed ? '16px 0' : '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div className="sidebar-header" style={{ padding: collapsed ? '16px 0' : '16px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         {!collapsed && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="logo-icon"><Zap size={18} fill="currentColor" /></div>
-            <span className="logo-text">TaskBar <span style={{ opacity: 0.5, fontWeight: 400 }}>OS</span></span>
-          </div>
+          <button
+            type="button"
+            onClick={() => handleNav('dashboard')}
+            aria-label="Go to Dashboard"
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+          >
+            <BrandLogo variant="horizontal" size={30} />
+          </button>
         )}
         {collapsed && (
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={toggleSidebar} title="Expand Sidebar" style={{ margin: '0 auto' }}>
-            <ChevronRight size={16} />
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon btn-sm"
+            onClick={toggleSidebar}
+            title="Expand Sidebar"
+            aria-label="Expand sidebar"
+            style={{ margin: '0 auto', padding: 4 }}
+          >
+            <BrandLogo variant="symbol" size={22} />
           </button>
         )}
         {!isMobile && !collapsed && (
           <button className="btn btn-ghost btn-icon btn-sm" onClick={toggleSidebar} title="Collapse Sidebar">
-            <ChevronLeft size={16} />
+            <Icon icon="chevron-left" size={16} />
           </button>
         )}
         {isMobile && mobileOpen && (
           <button className="btn btn-ghost btn-icon btn-sm" onClick={onMobileClose}>
-            <X size={18} />
+            <Icon icon="x" size={18} />
           </button>
         )}
       </div>
@@ -143,113 +157,167 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         <style>{`.sidebar-scroll-container::-webkit-scrollbar { display: none; }`}</style>
         
         {/* Navigation */}
-        <nav className="sidebar-nav" style={{ padding: '16px 12px', flexShrink: 0 }}>
-          {filteredNavItems.map((section) => (
-            <div key={section.section} style={{ marginBottom: 12 }}>
-              {!collapsed && <div className="nav-section-label" style={{ color: 'var(--text-muted)', fontSize: 10, fontWeight: 800, marginBottom: 6 }}>{section.section}</div>}
+        <nav className="sidebar-nav" style={{ padding: collapsed ? '12px 0' : '8px 10px', flexShrink: 0 }}>
+          {filteredNavItems.map((section, sectionIdx) => (
+            <div
+              key={section.section}
+              style={{
+                marginBottom: collapsed ? 8 : 8,
+                paddingTop: collapsed && sectionIdx > 0 ? 8 : 0,
+                borderTop: collapsed && sectionIdx > 0 ? '1px solid var(--border-subtle)' : 'none',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: collapsed ? 'center' : 'stretch',
+                width: collapsed ? 36 : '100%',
+                gap: 1,
+              }}
+            >
+              {!collapsed && <div className="nav-section-label" style={{ color: 'var(--text-muted)', fontSize: 9.5, fontWeight: 700, marginBottom: 2 }}>{section.section}</div>}
               {section.items.map((item) => {
-                const Icon = item.icon;
                 const isActive = currentPage === item.id;
                 return (
-                  <div key={item.id} className={`nav-item ${isActive ? 'active' : ''}`}
-                    onClick={() => handleNav(item.id)} title={collapsed ? item.label : ''}
-                    style={{ 
-                      background: isActive ? 'linear-gradient(90deg, rgba(var(--accent-primary-rgb), 0.15) 0%, transparent 100%)' : 'transparent',
-                      borderLeft: isActive ? '3px solid var(--accent-primary)' : '3px solid transparent',
-                      borderRadius: isActive ? '0 var(--radius-md) var(--radius-md) 0' : 'var(--radius-md)',
-                      marginLeft: isActive ? -12 : 0,
-                      paddingLeft: isActive ? 24 : 12,
-                      fontWeight: isActive ? 700 : 500
-                    }}
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={item.label}
+                    className={`nav-item ${isActive ? 'active' : ''}`}
+                    onClick={() => handleNav(item.id)}
+                    title={collapsed ? item.label : ''}
+                    style={
+                      collapsed
+                        ? {
+                            width: 42,
+                            height: 42,
+                            padding: 0,
+                            margin: '0 auto',
+                            justifyContent: 'center',
+                            borderRadius: 'var(--radius-md)',
+                            background: isActive ? 'rgba(var(--accent-primary-rgb), 0.14)' : 'transparent',
+                            border: isActive ? '1px solid rgba(var(--accent-primary-rgb), 0.3)' : '1px solid transparent',
+                            boxShadow: isActive ? 'inset 2px 0 0 var(--accent-primary)' : 'none',
+                            fontFamily: 'var(--font-sans)',
+                          }
+                        : {
+                            width: '100%',
+                            textAlign: 'left',
+                            background: isActive ? 'rgba(var(--accent-primary-rgb), 0.11)' : 'transparent',
+                            borderLeft: isActive ? '2px solid var(--accent-primary)' : '2px solid transparent',
+                            borderRadius: 'var(--radius-md)',
+                            paddingLeft: 12,
+                            fontWeight: isActive ? 600 : 500,
+                            fontFamily: 'var(--font-sans)',
+                          }
+                    }
                   >
-                    <span className="nav-icon" style={{ color: isActive ? 'var(--accent-primary)' : 'inherit' }}><Icon size={18} /></span>
-                    <AnimatePresence>
-                      {!collapsed && (
-                        <motion.span className="nav-label"
-                          initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.15 }}
-                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
-                        >
-                          <span>{item.label}</span>
-                          {item.badge && (
-                            <span style={{
-                              fontSize: 9,
-                              fontWeight: 900,
-                              padding: '1px 5px',
-                              borderRadius: 4,
-                              background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
-                              color: '#ffffff',
-                              letterSpacing: 0.5
-                            }}>
-                              {item.badge}
-                            </span>
-                          )}
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
-                  </div>
+                    <span className="nav-icon" style={{ color: isActive ? 'var(--accent-primary)' : 'inherit' }}>
+                      <Icon icon={item.icon} size={collapsed ? 19 : 18} />
+                    </span>
+                    {!collapsed && (
+                      <span
+                        className="nav-label"
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
+                      >
+                        <span>{item.label}</span>
+                        {item.badge && (
+                          <span style={{
+                            fontSize: 9,
+                            fontWeight: 700,
+                            padding: '1px 5px',
+                            borderRadius: 4,
+                            background: 'var(--bg-elevated)', border: '1px solid var(--border-active)', color: 'var(--accent-primary)',
+                            letterSpacing: 0.5
+                          }}>
+                            {item.badge}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </div>
           ))}
         </nav>
 
-        {/* XP bar — part of scroll to ensure footer doesn't overlap */}
+        {/* XP bar — compact & cleanly separated below scroll area */}
+      </div>
+
+      {/* Fixed Footer: Compact XP Status + User Profile / Expand Control */}
+      <div style={{ flexShrink: 0, borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-sidebar)' }}>
         <AnimatePresence>
           {!collapsed && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
-              style={{ padding: '24px 20px', borderTop: '1px solid var(--border-subtle)', background: 'rgba(var(--accent-primary-rgb), 0.03)', marginTop: 'auto', flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                <motion.div 
-                  whileHover={{ scale: 1.1, rotate: 5 }}
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}
+              style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7 }}>
+                <div
                   style={{ 
-                    width: 36, height: 36, borderRadius: 10, 
-                    background: `linear-gradient(135deg, ${lvl.rankColor || 'var(--accent-primary)'}, var(--accent-secondary))`, 
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', 
-                    fontSize: 16, flexShrink: 0, boxShadow: `0 0 15px ${lvl.rankColor}44` 
+                    width: 28, height: 28, borderRadius: 8, 
+                    background: 'var(--bg-elevated)', border: `1px solid ${lvl.rankColor || 'var(--border-default)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: lvl.rankColor || 'var(--accent-primary)'
                   }}>
-                  {lvl.level <= 3 ? '🌱' : lvl.level <= 6 ? '🔥' : lvl.level <= 10 ? '⭐' : lvl.level <= 15 ? '💎' : lvl.level <= 20 ? '👑' : lvl.level <= 30 ? '🌀' : '🌌'}
-                </motion.div>
+                  {lvl.level <= 3 ? <Icon icon="sprout" size={14} /> : 
+                   lvl.level <= 6 ? <Icon icon="flame" size={14} /> : 
+                   lvl.level <= 10 ? <Icon icon="star" size={14} /> : 
+                   lvl.level <= 15 ? <Icon icon="award" size={14} /> : 
+                   lvl.level <= 20 ? <Icon icon="crown" size={14} /> : 
+                   lvl.level <= 30 ? <Icon icon="shield" size={14} /> : 
+                   <Icon icon="sparkles" size={14} />}
+                </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: lvl.rankColor }}>{lvl.title}</span>
-                    <span style={{ fontSize: 11, color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                      <Zap size={11} fill="var(--accent-primary)" /> {gamification.xp}
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: lvl.rankColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lvl.title}</span>
+                    <span style={{ fontSize: 11, color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                      <Icon icon="zap" size={11} color="var(--accent-primary)" /> {xp}
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    LEVEL {lvl.level} • {lvl.title}
+                  <div style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    LVL {lvl.level} · {Math.round(Math.min(100, lvl.progress))}%
                   </div>
                 </div>
               </div>
-              <div className="level-bar" style={{ height: 6, background: 'var(--bg-elevated)', borderRadius: 10, overflow: 'hidden' }}>
-                <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, lvl.progress)}%` }} transition={{ duration: 1 }} style={{ height: '100%', background: `linear-gradient(90deg, ${lvl.rankColor || 'var(--accent-primary)'}, var(--accent-secondary))`, borderRadius: 10 }} />
+              <div className="level-bar" style={{ height: 4, background: 'var(--bg-elevated)', borderRadius: 10, overflow: 'hidden' }}>
+                <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, lvl.progress)}%` }} transition={{ duration: 0.8 }} style={{ height: '100%', background: 'var(--accent-primary)', borderRadius: 10 }} />
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Mission Safe Padding */}
-        <div style={{ height: 20, flexShrink: 0 }} />
-      </div>
-
-      {/* Fixed Footer: User Profile */}
-      <div style={{ flexShrink: 0, padding: '12px', borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-surface)' }}>
-        {!collapsed && (
-          <div style={{ padding: '12px', borderRadius: 16, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 900 }}>
+        <div style={{ padding: collapsed ? '10px 0' : '8px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+        {collapsed ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon btn-sm"
+              onClick={toggleSidebar}
+              title="Expand Sidebar"
+              aria-label="Expand sidebar"
+              style={{ width: 38, height: 38, borderColor: 'var(--border-subtle)' }}
+            >
+              <Icon icon="chevron-right" size={16} />
+            </button>
+            <div
+              title={user?.username || 'User'}
+              style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-inverse)', fontWeight: 700, fontSize: 13 }}
+            >
+              {(user?.username || 'U')[0].toUpperCase()}
+            </div>
+          </>
+        ) : (
+          <div style={{ width: '100%', padding: '8px 10px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: 9 }}>
+            <div style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-inverse)', fontWeight: 700, fontSize: 12.5, flexShrink: 0 }}>
               {(user?.username || 'U')[0].toUpperCase()}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.username || 'User'}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700 }}>Level {lvl.level} • {lvl.title}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.username || 'User'}</div>
+              <div style={{ fontSize: 9.5, color: 'var(--text-muted)', fontWeight: 500 }}>Level {lvl.level} · {lvl.title}</div>
             </div>
-            <div style={{ display: 'flex', gap: 4 }}>
-              <button onClick={() => window.location.reload()} title="Reload OS" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4 }}><RefreshCw size={14} /></button>
-              <button onClick={logout} title="Logout" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4 }}><LogOut size={14} /></button>
+            <div style={{ display: 'flex', gap: 2 }}>
+              <button type="button" onClick={() => window.location.reload()} title="Reload" aria-label="Reload application" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4, borderRadius: 6 }}><Icon icon="refresh-cw" size={13} /></button>
+              <button type="button" onClick={logout} title="Sign out" aria-label="Sign out" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 4, borderRadius: 6 }}><Icon icon="log-out" size={13} /></button>
             </div>
           </div>
         )}
+        </div>
       </div>
     </motion.div>
   );

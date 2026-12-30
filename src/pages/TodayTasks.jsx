@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Plus, Send, Unlock, ChevronLeft, ChevronRight, Repeat, Info, Trash2, Edit2, Check, RotateCcw, Zap, Target, Sparkles } from 'lucide-react';
+import { Icon } from '../components/common/Icon';
+import { Plus, Send, Unlock, ChevronLeft, ChevronRight, Repeat, Info, Trash2, Edit2, Check, RotateCcw, Zap, Target, Sparkles } from '../components/common/icons';
 import { useStore } from '../store/useStore';
 import { format, addDays, subDays, isToday } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -70,12 +71,15 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
             style={{ padding: '10px 12px', background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)', cursor: 'pointer' }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>🥗 Nutrition Intake</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Icon icon="utensils" size={13} />
+                <span>Nutrition Intake</span>
+              </span>
               <span style={{ fontSize: 10, color: 'var(--accent-primary)', fontWeight: 800 }}>Open Diet OS →</span>
             </div>
             <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--text-primary)', marginTop: 4 }}>
               {dietCal} <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>/ {dietGoals.calories || 2000} kcal</span>
-              <span style={{ fontSize: 12, color: '#6366f1', marginLeft: 10 }}>P: {dietProt}g</span>
+              <span style={{ fontSize: 12, color: 'var(--accent-primary)', marginLeft: 10 }}>P: {dietProt}g</span>
             </div>
           </div>
 
@@ -88,12 +92,15 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
               const isRest = dayWorkout?.name?.toLowerCase().includes('rest');
               const isCompleted = dayWorkout?.completed;
               const hasCompletedSet = dayWorkout?.exercises?.some(ex => ex.sets?.some(s => s.completed));
-              const color = isCompleted ? '#10b981' : (isRest ? '#8b5cf6' : (hasCompletedSet ? '#3b82f6' : '#f59e0b'));
-              const label = isCompleted ? 'Workout Completed ⚡' : (isRest ? 'Rest / Recovery 🧘' : (hasCompletedSet ? `${dayWorkout?.name || 'Workout'} (In Progress)` : (dayWorkout ? `${dayWorkout.name}` : 'Pending Training')));
+              const color = isCompleted ? 'var(--accent-primary)' : (isRest ? 'var(--accent-tertiary)' : (hasCompletedSet ? 'var(--accent-health)' : 'var(--accent-secondary)'));
+              const label = isCompleted ? 'Workout Completed' : (isRest ? 'Rest / Recovery' : (hasCompletedSet ? `${dayWorkout?.name || 'Workout'} (In Progress)` : (dayWorkout ? `${dayWorkout.name}` : 'Pending Training')));
               return (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>🏋️ Workout Status</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Icon icon="dumbbell" size={13} />
+                      <span>Workout Status</span>
+                    </span>
                     <span style={{ fontSize: 10, color: 'var(--color-success)', fontWeight: 800 }}>Fitness OS →</span>
                   </div>
                   <div style={{ fontSize: 13, fontWeight: 900, color, marginTop: 4 }}>
@@ -108,9 +115,9 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
 
       {/* Intelligence Panel */}
       <motion.div className="card" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
-        style={{ padding: '20px', background: 'linear-gradient(135deg, rgba(99,102,241,0.06) 0%, rgba(99,102,241,0.02) 100%)', border: '1.5px solid rgba(99,102,241,0.2)' }}>
+        style={{ padding: '20px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-          <div style={{ padding: 8, borderRadius: 10, background: 'rgba(99,102,241,0.1)', color: 'var(--accent-primary)' }}>
+          <div style={{ padding: 8, borderRadius: 10, background: 'rgba(183, 201, 107, 0.12)', color: 'var(--accent-primary)' }}>
             <Zap size={18} />
           </div>
           <div>
@@ -136,12 +143,12 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div style={{ padding: '10px', borderRadius: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 2 }}>Velocity</div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--accent-primary)' }}>{Math.round(pct * 1.1)}%</div>
+              <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 2 }}>Completion</div>
+              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--accent-primary)', fontVariantNumeric: 'tabular-nums' }}>{pct}%</div>
             </div>
             <div style={{ padding: '10px', borderRadius: 14, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 2 }}>Tasks</div>
-              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--color-success)' }}>{tasks.filter(t => t.completed).length}/{tasks.length}</div>
+              <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--color-success)', fontVariantNumeric: 'tabular-nums' }}>{tasks.filter(t => t.completed).length}/{tasks.length}</div>
             </div>
           </div>
         </div>
@@ -171,8 +178,8 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
       <motion.div className="card" style={{ padding: '16px 18px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)' }} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.05 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ padding: 8, background: 'rgba(99,102,241, 0.1)', borderRadius: 10 }}>
-              <span style={{ fontSize: 18 }}>💧</span>
+            <div style={{ padding: 8, background: 'rgba(183, 201, 107, 0.12)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon icon="droplets" size={18} color="var(--accent-primary)" />
             </div>
             <div>
               <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text-primary)' }}>Hydration Schedule</div>
@@ -192,14 +199,14 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
           </motion.div>
         )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="hydration-scroll-list">
           {sched.map(item => {
             const isDone = completions[item.id];
             const isTodayDate = isToday(new Date(date + 'T12:00:00'));
             
             const handleToggle = () => {
-              if (isSubmitted) return toast.error('This day is submitted and locked! 🔒');
-              if (!isTodayDate) return toast.error('You can only hydrate in the present! 💧');
+              if (isSubmitted) return toast.error('This day is submitted and locked!');
+              if (!isTodayDate) return toast.error('You can only hydrate in the present!');
               toggleWaterScheduleItem(date, item.id);
             };
 
@@ -207,12 +214,12 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
               <div key={item.id} 
                 style={{ 
                   display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', 
-                  background: isDone ? 'rgba(99,102,241, 0.08)' : 'var(--bg-elevated)', 
+                  background: isDone ? 'rgba(183, 201, 107, 0.08)' : 'var(--bg-elevated)', 
                   borderRadius: 'var(--radius-lg)', 
-                  cursor: (isTodayDate && !isSubmitted && !isDone) ? 'pointer' : 'default',
+                  cursor: (isTodayDate && !isSubmitted) ? 'pointer' : 'default',
                   opacity: (isTodayDate && !isSubmitted) ? 1 : 0.6,
                   border: isDone ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                  transition: 'all 0.2s'
+                  transition: 'border-color 0.16s ease, background-color 0.16s ease'
                 }}
               >
                 <div onClick={handleToggle} style={{ 
@@ -221,7 +228,7 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
                   border: `2px solid ${isDone ? 'var(--accent-primary)' : 'var(--border-strong)'}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center'
                 }}>
-                  {isDone && <span style={{ color: 'white', fontSize: 10 }}>✓</span>}
+                  {isDone && <span style={{ color: 'var(--text-inverse)', fontSize: 11, fontWeight: 900 }}>✓</span>}
                 </div>
                 <div style={{ flex: 1 }} onClick={handleToggle}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: isDone ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{item.time}</div>
@@ -269,6 +276,7 @@ export default function TodayTasks() {
   const [editTask, setEditTask] = useState(null);
   const [filter, setFilter] = useState('All');
   const [logInput, setLogInput] = useState('');
+  const [quickNoteInput, setQuickNoteInput] = useState('');
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [editValue, setEditValue] = useState('');
 
@@ -297,10 +305,11 @@ export default function TodayTasks() {
     if (!logInput.trim()) return;
     addMissionNote(activeDate, logInput);
     setLogInput('');
-    toast.success('Mission debrief recorded 🧠');
+    toast.success('Mission debrief recorded');
   };
 
-  const dateLabel = isToday(new Date(activeDate + 'T00:00:00')) ? 'Today' : format(new Date(activeDate + 'T00:00:00'), 'EEEE, MMM d');
+  const isCurrentActiveToday = isToday(new Date(activeDate + 'T12:00:00'));
+  const dateLabel = isCurrentActiveToday ? 'Today' : format(new Date(activeDate + 'T12:00:00'), 'EEEE, MMM d');
 
   return (
     <div className="today-layout">
@@ -324,7 +333,7 @@ export default function TodayTasks() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 1, height: 24, background: 'var(--border-subtle)', display: window.innerWidth > 480 ? 'block' : 'none' }} />
+            <div className="today-header-divider" />
             
             {/* Discipline Grade Badge */}
             <div style={{ 
@@ -334,31 +343,30 @@ export default function TodayTasks() {
               <div style={{ fontSize: 7, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase' }}>DISCIPLINE</div>
               <div style={{ fontSize: 14, fontWeight: 900, color: 'var(--accent-primary)' }}>
                  {(() => {
-                   const t = getTasksForDate(activeDate);
-                   if (t.length === 0) return '-';
-                   const pctGrade = (t.filter(x => x.completed).length / t.length) * 100;
-                   if (pctGrade >= 90) return 'S';
-                   if (pctGrade >= 75) return 'A';
-                   if (pctGrade >= 50) return 'B';
+                   if (tasks.length === 0) return '-';
+                   if (pct >= 90) return 'S';
+                   if (pct >= 75) return 'A';
+                   if (pct >= 50) return 'B';
                    return 'C';
                  })()}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, width: window.innerWidth <= 480 ? '100%' : 'auto', justifyContent: 'center', marginTop: window.innerWidth <= 480 ? 8 : 0 }}>
+          <div className="today-header-actions">
             <button 
+              type="button"
               className={`btn ${focusMode ? 'btn-primary' : 'btn-ghost'} btn-sm`} 
               onClick={toggleFocusMode}
               style={{ fontWeight: 800 }}
             >
-              <Zap size={14} style={{ marginRight: 4 }} /> {focusMode ? 'FOCUS ON' : 'FOCUS'}
+              <Zap size={14} /> {focusMode ? 'FOCUS ON' : 'FOCUS'}
             </button>
-            <button className="btn btn-ghost btn-sm" style={{ flex: window.innerWidth <= 480 ? 1 : 'none' }} onClick={() => setActiveDate(format(new Date(), 'yyyy-MM-dd'))}>Today</button>
-            {isToday(new Date(activeDate + 'T12:00:00')) && (
-              <button className="btn btn-ghost btn-sm" style={{ color: 'var(--color-danger)', fontWeight: 800, flex: window.innerWidth <= 480 ? 1 : 'none' }} onClick={() => {
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveDate(format(new Date(), 'yyyy-MM-dd'))}>Today</button>
+            {isCurrentActiveToday && (
+              <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--color-danger)', fontWeight: 800 }} onClick={() => {
                 if (window.confirm('Reset all tasks and timers for today?')) resetDayTasks(activeDate);
-              }}><RotateCcw size={14} style={{ marginRight: 4 }}/> Reset</button>
+              }}><RotateCcw size={14} /> Reset</button>
             )}
           </div>
         </motion.div>
@@ -398,7 +406,7 @@ export default function TodayTasks() {
           <div className="card" style={{ flex: 1, padding: '12px 16px', minWidth: 200 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>{completed}/{total} tasks · {pct}%</span>
-              {isSubmitted && <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(16,217,142,0.12)', color: 'var(--color-success)', padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase' }}>✓ Submitted</span>}
+              {isSubmitted && <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(114, 169, 154, 0.14)', color: 'var(--color-success)', padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase' }}>✓ Submitted</span>}
             </div>
             <div style={{ height: 5, background: 'var(--border-subtle)', borderRadius: 5, overflow: 'hidden' }}>
               <motion.div style={{ height: '100%', borderRadius: 5, background: pct === 100 ? 'var(--color-success)' : 'linear-gradient(90deg, var(--accent-primary), var(--accent-secondary))' }}
@@ -431,7 +439,9 @@ export default function TodayTasks() {
 
         {focusMode && !activeTimer && (
           <div className="empty-state" style={{ padding: '60px 20px' }}>
-            <div style={{ fontSize: 40, marginBottom: 16 }}>🎯</div>
+            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'center' }}>
+              <Icon icon="target" size={40} className="text-accent-primary" />
+            </div>
             <div className="empty-state-title">No Active Mission</div>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>Start a timer on a task to enter Focus Mode.</div>
             <button className="btn btn-ghost btn-sm" style={{ marginTop: 20 }} onClick={toggleFocusMode}>Disable Focus Mode</button>
@@ -440,36 +450,35 @@ export default function TodayTasks() {
 
         {filtered.length === 0 && (
           <div className="empty-state">
-            <div className="empty-state-icon">📋</div>
+            <div className="empty-state-icon" style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+              <Icon icon="check-square" size={40} style={{ opacity: 0.6 }} />
+            </div>
             <div className="empty-state-title">{filter !== 'All' ? `No ${filter.toLowerCase()} tasks` : 'No tasks yet'}</div>
           </div>
         )}
 
         {/* Actions */}
         <motion.div 
-          style={{ 
-            display: 'flex', gap: 10, paddingBottom: 80, 
-            flexDirection: window.innerWidth <= 480 ? 'column' : 'row' 
-          }} 
+          className="today-actions-row"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
         >
-          {!isSubmitted && isToday(new Date(activeDate + 'T00:00:00')) && (
-            <button className="btn btn-primary" style={{ flex: 1, height: 48 }} onClick={() => { setEditTask(null); setShowModal(true); }}>
+          {!isSubmitted && isCurrentActiveToday && (
+            <button type="button" className="btn btn-primary" style={{ flex: 1, height: 48, justifyContent: 'center' }} onClick={() => { setEditTask(null); setShowModal(true); }}>
               <Plus size={16} /> Add Task
             </button>
           )}
-          {!isSubmitted && total > 0 && isToday(new Date(activeDate + 'T12:00:00')) && (
-            <button className="btn btn-ghost" style={{ height: 48 }} onClick={() => { submitDay(activeDate); toast.success(`Day submitted! Score: ${pct}% 🎉`); }}>
+          {!isSubmitted && total > 0 && isCurrentActiveToday && (
+            <button type="button" className="btn btn-ghost" style={{ height: 48, justifyContent: 'center' }} onClick={() => { submitDay(activeDate); toast.success(`Day submitted! Score: ${pct}%`); }}>
               <Send size={14} /> Submit Day
             </button>
           )}
-          {(isSubmitted || !isToday(new Date(activeDate + 'T00:00:00'))) && (
+          {(isSubmitted || !isCurrentActiveToday) && (
             <div style={{ flex: 1, padding: '12px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
               {isSubmitted ? 'MISSION SUBMITTED & LOCKED' : 'TEMPORAL READ-ONLY MODE'}
             </div>
           )}
-          {isSubmitted && isToday(new Date(activeDate + 'T12:00:00')) && (
-            <button className="btn btn-ghost" style={{ color: 'var(--color-warning)', height: 48 }} onClick={() => { unlockDay(activeDate); toast('Edit mode unlocked', { icon: '🔓' }); }}>
+          {isSubmitted && isCurrentActiveToday && (
+            <button type="button" className="btn btn-ghost" style={{ color: 'var(--color-warning)', height: 48, justifyContent: 'center' }} onClick={() => { unlockDay(activeDate); toast('Edit mode unlocked', { icon: '🔓' }); }}>
               <Unlock size={14} /> Unlock Edit
             </button>
           )}
@@ -562,7 +571,7 @@ export default function TodayTasks() {
                 );
               })}
             </AnimatePresence>
-            {(!missionNotes[activeDate] || missionNotes[activeDate].length === 0) && (
+            {(!missionNotes?.[activeDate] || missionNotes[activeDate].length === 0) && (
               <div style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', padding: '20px 0' }}>
                 No reflections recorded yet for this day.
               </div>
@@ -586,22 +595,27 @@ export default function TodayTasks() {
                   type="text" 
                   placeholder="Capture note or thought..."
                   className="form-input"
-                  id="scratch-input"
+                  value={quickNoteInput}
+                  onChange={(e) => setQuickNoteInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && e.target.value.trim()) {
-                      addQuickNote(activeDate, e.target.value.trim());
-                      e.target.value = '';
+                    if (e.key === 'Enter' && quickNoteInput.trim()) {
+                      addQuickNote(activeDate, quickNoteInput.trim());
+                      setQuickNoteInput('');
                     }
                   }}
                   style={{ flex: 1, height: 48, borderRadius: 14, fontSize: 14, fontWeight: 700 }}
                 />
-                <button className="btn btn-primary btn-icon" onClick={() => {
-                  const el = document.getElementById('scratch-input');
-                  if (el.value.trim()) {
-                    addQuickNote(activeDate, el.value.trim());
-                    el.value = '';
-                  }
-                }}>
+                <button
+                  type="button"
+                  aria-label="Add daily note"
+                  className="btn btn-primary btn-icon"
+                  onClick={() => {
+                    if (quickNoteInput.trim()) {
+                      addQuickNote(activeDate, quickNoteInput.trim());
+                      setQuickNoteInput('');
+                    }
+                  }}
+                >
                   <Plus size={20} />
                 </button>
              </div>

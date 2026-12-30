@@ -1,44 +1,45 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  BookOpen, Plus, Search, Calendar, Star, Pin, Trash2, Edit3, 
-  Sparkles, Download, Check, X, Tag, Heart, Flame, Clock, 
+import {
+  BookOpen, Plus, Search, Calendar, Star, Pin, Trash2, Edit3,
+  Sparkles, Download, Check, X, Tag, Heart, Flame, Clock,
   Smile, Filter, ChevronLeft, ChevronRight, BarChart2, Lightbulb,
   Maximize2, Minimize2, Save, Undo, Redo, Share2, Layers, CheckSquare,
   Dumbbell, FolderKanban, Shield, FileText, ArrowRight, Eye, RefreshCw
-} from 'lucide-react';
-import { 
-  format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, 
-  isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek 
+} from '../components/common/icons';
+import {
+  format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval,
+  isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek
 } from 'date-fns';
 import toast from 'react-hot-toast';
-import { 
-  DEFAULT_DIARY_CATEGORIES, 
-  DIARY_MOODS, 
-  calculateDiaryStats, 
-  queryDiaryEntries, 
-  calculateTextMetrics, 
-  exportEntryToMarkdown, 
-  exportEntriesCollectionToMarkdown 
+import {
+  DEFAULT_DIARY_CATEGORIES,
+  DIARY_MOODS,
+  calculateDiaryStats,
+  queryDiaryEntries,
+  calculateTextMetrics,
+  exportEntryToMarkdown,
+  exportEntriesCollectionToMarkdown
 } from '../lib/diaryService';
 import { generateWritingAssistance, AI_ASSISTANT_MODES } from '../lib/diaryAIService';
 
 export default function Diary() {
-  const { 
-    diaryEntries = [], 
-    diaryCategories = DEFAULT_DIARY_CATEGORIES, 
-    diaryDraft, 
+  const {
+    diaryEntries = [],
+    diaryCategories = DEFAULT_DIARY_CATEGORIES,
+    diaryDraft,
     diaryReflectionPrompts = [],
-    addDiaryEntry, 
-    updateDiaryEntry, 
-    deleteDiaryEntry, 
-    saveDiaryDraft, 
+    addDiaryEntry,
+    updateDiaryEntry,
+    deleteDiaryEntry,
+    saveDiaryDraft,
     clearDiaryDraft,
-    toggleFavoriteDiary, 
-    togglePinDiary, 
-    addDiaryCategory, 
-    updateDiaryCategory, 
+    toggleFavoriteDiary,
+    togglePinDiary,
+    addDiaryCategory,
+    updateDiaryCategory,
     deleteDiaryCategory,
     activeDate,
     tasks = {},
@@ -91,7 +92,7 @@ export default function Diary() {
 
   // Category Manager State
   const [newCatName, setNewCatName] = useState('');
-  const [newCatColor, setNewCatColor] = useState('#6366f1');
+  const [newCatColor, setNewCatColor] = useState('#B7C96B');
   const [newCatDesc, setNewCatDesc] = useState('');
 
   // Statistics
@@ -226,7 +227,7 @@ export default function Diary() {
     setEntryPrivateNotes(diaryDraft.privateNotes || '');
     setReflectionAnswers(diaryDraft.reflectionAnswers || {});
     setEditorOpen(true);
-    toast.success('Recovered auto-saved draft', { icon: '📝' });
+    toast.success('Recovered auto-saved draft');
   };
 
   // Handle Save
@@ -320,7 +321,7 @@ export default function Diary() {
     }
     setAiSuggestion(null);
     setAiAssistantOpen(false);
-    toast.success('AI improvements applied', { icon: '✨' });
+    toast.success('AI improvements applied');
   };
 
   // Cross-module linking today's records
@@ -335,7 +336,7 @@ export default function Diary() {
     const w = workouts[entryDate];
     if (w && w.completed) {
       setLinkedWorkouts([{ id: w.id || entryDate, name: w.name || 'Workout Session' }]);
-      toast.success('Attached today\'s completed workout', { icon: '🏋️' });
+      toast.success('Attached today\'s completed workout');
     } else {
       toast('No completed workout logged for this date', { icon: 'ℹ️' });
     }
@@ -351,7 +352,7 @@ export default function Diary() {
     link.download = entry ? `diary-${entry.date}-${entry.title.replace(/\s+/g, '_')}.md` : `taskbar-os-diary-export-${format(new Date(), 'yyyy-MM-dd')}.md`;
     link.click();
     URL.revokeObjectURL(url);
-    toast.success('Diary exported to Markdown', { icon: '📥' });
+    toast.success('Diary exported to Markdown');
   };
 
   // Category creation
@@ -368,43 +369,41 @@ export default function Diary() {
   };
 
   return (
-    <div className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '0 8px 48px 8px', maxWidth: 1280, margin: '0 auto', width: '100%' }}>
-      
+    <div className="ds-page diary-page-compact" style={{ maxWidth: 1280 }}>
+
       {/* ── 1. HEADER HERO BAR ── */}
-      <motion.div 
+      <motion.div
         className="card hero-card"
-        initial={{ opacity: 0, y: -16 }}
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         style={{
-          padding: '24px 28px',
-          background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(168, 85, 247, 0.12) 50%, var(--bg-card) 100%)',
-          border: '1px solid rgba(99, 102, 241, 0.3)',
+          padding: '16px 22px',
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow-md)',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 20
+          boxShadow: 'var(--shadow-sm)',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
-            width: 52, height: 52, borderRadius: 'var(--radius-md)',
-            background: 'linear-gradient(135deg, var(--accent-primary) 0%, #a855f7 50%, #ec4899 100%)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#ffffff', boxShadow: '0 8px 24px rgba(99, 102, 241, 0.45)'
+            width: 44, height: 44, borderRadius: 'var(--radius-md)',
+            background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)', boxShadow: 'var(--shadow-sm)'
           }}>
-            <BookOpen size={26} strokeWidth={2.2} />
+            <BookOpen size={22} strokeWidth={2.2} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: 24, fontWeight: 900, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
+              <h1 style={{ fontSize: 21, fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em' }}>
                 Diary OS
               </h1>
               <span className="badge" style={{
-                background: 'rgba(99, 102, 241, 0.2)',
+                background: 'rgba(183, 201, 107, 0.14)',
                 color: 'var(--accent-primary)',
-                border: '1px solid rgba(99, 102, 241, 0.4)',
-                fontSize: 10.5,
-                fontWeight: 800,
-                padding: '3px 10px',
+                border: '1px solid rgba(var(--accent-primary-rgb), 0.25)',
+                fontSize: 10,
+                fontWeight: 700,
+                padding: '2px 9px',
                 borderRadius: 'var(--radius-full)',
                 letterSpacing: '0.05em',
                 textTransform: 'uppercase'
@@ -412,132 +411,121 @@ export default function Diary() {
                 Personal Journal & Memory
               </span>
             </div>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0', fontWeight: 500 }}>
+            <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '2px 0 0 0', fontWeight: 500 }}>
               Capture daily thoughts, reflect on progress, and preserve meaningful memories.
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button 
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
             onClick={() => openNewEntry()}
             className="btn btn-primary"
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '10px 22px', borderRadius: 'var(--radius-md)',
-              fontSize: 13.5, fontWeight: 700, cursor: 'pointer',
-              boxShadow: '0 4px 16px rgba(99, 102, 241, 0.4)'
+              display: 'inline-flex', alignItems: 'center', gap: 7,
+              padding: '8px 18px', borderRadius: 'var(--radius-md)',
+              fontSize: 13, fontWeight: 700, cursor: 'pointer'
             }}
           >
-            <Plus size={17} strokeWidth={2.5} />
+            <Plus size={16} strokeWidth={2.5} />
             <span>Write Entry</span>
           </button>
 
-          <button 
+          <button
             onClick={() => handleExportMarkdown()}
             title="Export all published entries as Markdown"
             className="btn btn-secondary"
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '10px 18px', borderRadius: 'var(--radius-md)',
-              fontSize: 13, fontWeight: 600, cursor: 'pointer'
+              display: 'inline-flex', alignItems: 'center', gap: 7,
+              padding: '8px 14px', borderRadius: 'var(--radius-md)',
+              fontSize: 12.5, fontWeight: 600, cursor: 'pointer'
             }}
           >
-            <Download size={15} />
+            <Download size={14} />
             <span>Export</span>
           </button>
         </div>
       </motion.div>
 
       {/* ── 2. STATS BANNER (4 CORE METRICS) ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
         {/* Streak */}
-        <motion.div 
-          className="stat-card" 
-          whileHover={{ y: -3 }}
-          style={{ border: '1px solid rgba(245, 158, 11, 0.3)', background: 'var(--bg-card)' }}
+        <motion.div
+          className="stat-card"
+          style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', padding: '14px 16px' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="stat-label" style={{ color: '#f59e0b' }}>Writing Streak</span>
+            <span className="stat-label" style={{ color: 'var(--accent-secondary)' }}>Writing Streak</span>
             <div style={{
-              width: 38, height: 38, borderRadius: 10,
-              background: 'rgba(245, 158, 11, 0.15)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
-              color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              width: 32, height: 32, borderRadius: 9,
+              background: 'rgba(214, 164, 92, 0.12)', border: '1px solid rgba(214, 164, 92, 0.25)', color: 'var(--accent-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Flame size={20} />
+              <Flame size={17} />
             </div>
           </div>
-          <div className="stat-value" style={{ marginTop: 8, color: 'var(--text-primary)' }}>
-            {stats.streak} <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>days</span>
+          <div className="stat-value" style={{ marginTop: 4, color: 'var(--text-primary)' }}>
+            {stats.streak} <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-muted)' }}>days</span>
           </div>
           <div className="stat-sub">Consecutive writing days</div>
         </motion.div>
 
         {/* Total Entries */}
-        <motion.div 
-          className="stat-card" 
-          whileHover={{ y: -3 }}
-          style={{ border: '1px solid rgba(99, 102, 241, 0.3)', background: 'var(--bg-card)' }}
+        <motion.div
+          className="stat-card"
+          style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', padding: '14px 16px' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="stat-label" style={{ color: '#818cf8' }}>Total Entries</span>
+            <span className="stat-label" style={{ color: 'var(--accent-primary)' }}>Total Entries</span>
             <div style={{
-              width: 38, height: 38, borderRadius: 10,
-              background: 'rgba(99, 102, 241, 0.15)',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
-              color: '#818cf8', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              width: 32, height: 32, borderRadius: 9,
+              background: 'rgba(183, 201, 107, 0.12)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <FileText size={20} />
+              <FileText size={17} />
             </div>
           </div>
-          <div className="stat-value" style={{ marginTop: 8, color: 'var(--text-primary)' }}>
+          <div className="stat-value" style={{ marginTop: 4, color: 'var(--text-primary)' }}>
             {stats.totalEntries}
           </div>
           <div className="stat-sub">Saved stories & records</div>
         </motion.div>
 
         {/* Words Written */}
-        <motion.div 
-          className="stat-card" 
-          whileHover={{ y: -3 }}
-          style={{ border: '1px solid rgba(16, 185, 129, 0.3)', background: 'var(--bg-card)' }}
+        <motion.div
+          className="stat-card"
+          style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', padding: '14px 16px' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="stat-label" style={{ color: '#10b981' }}>Words Written</span>
+            <span className="stat-label" style={{ color: 'var(--accent-health)' }}>Words Written</span>
             <div style={{
-              width: 38, height: 38, borderRadius: 10,
-              background: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              width: 32, height: 32, borderRadius: 9,
+              background: 'rgba(114, 169, 154, 0.12)', border: '1px solid rgba(114, 169, 154, 0.25)', color: 'var(--accent-health)', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Clock size={20} />
+              <Clock size={17} />
             </div>
           </div>
-          <div className="stat-value" style={{ marginTop: 8, color: 'var(--text-primary)' }}>
+          <div className="stat-value" style={{ marginTop: 4, color: 'var(--text-primary)' }}>
             {stats.totalWords.toLocaleString()}
           </div>
           <div className="stat-sub">Across all daily journals</div>
         </motion.div>
 
         {/* Starred Memories */}
-        <motion.div 
-          className="stat-card" 
-          whileHover={{ y: -3 }}
-          style={{ border: '1px solid rgba(236, 72, 153, 0.3)', background: 'var(--bg-card)' }}
+        <motion.div
+          className="stat-card"
+          style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', padding: '14px 16px' }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="stat-label" style={{ color: '#ec4899' }}>Starred Memories</span>
+            <span className="stat-label" style={{ color: 'var(--accent-secondary)' }}>Starred Memories</span>
             <div style={{
-              width: 38, height: 38, borderRadius: 10,
-              background: 'rgba(236, 72, 153, 0.15)',
-              border: '1px solid rgba(236, 72, 153, 0.3)',
-              color: '#ec4899', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              width: 32, height: 32, borderRadius: 9,
+              background: 'rgba(214, 164, 92, 0.12)', border: '1px solid rgba(214, 164, 92, 0.25)', color: 'var(--accent-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Heart size={20} />
+              <Heart size={17} />
             </div>
           </div>
-          <div className="stat-value" style={{ marginTop: 8, color: 'var(--text-primary)' }}>
+          <div className="stat-value" style={{ marginTop: 4, color: 'var(--text-primary)' }}>
             {stats.favoriteCount}
           </div>
           <div className="stat-sub">Milestones & highlights</div>
@@ -548,12 +536,13 @@ export default function Diary() {
       <div style={{
         display: 'flex',
         background: 'var(--bg-surface)',
-        padding: '6px',
+        padding: '4px',
         borderRadius: 'var(--radius-lg)',
         border: '1px solid var(--border-default)',
-        gap: 6,
+        gap: 4,
         overflowX: 'auto',
         width: 'fit-content',
+        maxWidth: '100%',
         boxShadow: 'var(--shadow-sm)'
       }}>
         {[
@@ -572,14 +561,14 @@ export default function Diary() {
               onClick={() => setActiveTab(tab.id)}
               className={isActive ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: 8,
-                padding: '8px 18px', borderRadius: 'var(--radius-md)',
-                fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                display: 'inline-flex', alignItems: 'center', gap: 7,
+                padding: '6px 14px', borderRadius: 'var(--radius-md)',
+                fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                transition: 'all 0.18s ease'
+                transition: 'background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease'
               }}
             >
-              <Icon size={15} />
+              <Icon size={14} />
               <span>{tab.label}</span>
             </button>
           );
@@ -590,56 +579,56 @@ export default function Diary() {
 
       {/* TAB 1: DASHBOARD */}
       {activeTab === 'dashboard' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Today's Prompt Banner */}
           <div style={{
-            padding: '24px 28px',
-            background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.15) 0%, rgba(236, 72, 153, 0.08) 50%, rgba(20, 21, 32, 0.95) 100%)',
-            border: '1px solid rgba(99, 102, 241, 0.3)',
-            borderRadius: 18,
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.25)',
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 18
+            padding: '16px 22px',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 16,
+            boxShadow: 'var(--shadow-sm)',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14
           }}>
-            <div style={{ maxWidth: 720 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 800, color: '#818cf8', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
-                <Sparkles size={15} />
+            <div style={{ maxWidth: 680 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
+                <Sparkles size={14} />
                 <span>Today's Prompt · {format(new Date(), 'EEEE, MMMM d, yyyy')}</span>
               </div>
-              <h2 style={{ fontSize: 19, fontWeight: 900, color: '#f1f3f9', margin: '0 0 6px 0', lineHeight: 1.3 }}>
-                {todayEntries.length > 0 
-                  ? `You've recorded ${todayEntries.length} reflection(s) today. Keep the momentum going!` 
+              <h2 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 4px 0', lineHeight: 1.3 }}>
+                {todayEntries.length > 0
+                  ? `You've recorded ${todayEntries.length} reflection(s) today. Keep the momentum going!`
                   : 'What was the most meaningful highlight or realization of your day?'}
               </h2>
-              <p style={{ fontSize: 13, color: '#9499b8', margin: 0, fontWeight: 500 }}>
+              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: 0, fontWeight: 500 }}>
                 {todayEntries.length > 0
                   ? `Logged today: ${todayEntries.reduce((acc, e) => acc + (e.wordCount || 0), 0)} words across ${todayEntries.length} entry.`
                   : 'Take 2 minutes to write your thoughts, log an achievement, or capture a memory.'}
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <button
                 onClick={() => openNewEntry()}
                 className="btn btn-primary"
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  padding: '10px 20px', borderRadius: 'var(--radius-md)',
-                  fontSize: 13.5, fontWeight: 700, cursor: 'pointer'
+                  display: 'inline-flex', alignItems: 'center', gap: 7,
+                  padding: '8px 16px', borderRadius: 'var(--radius-md)',
+                  fontSize: 13, fontWeight: 700, cursor: 'pointer'
                 }}
               >
-                <Plus size={16} strokeWidth={2.5} />
+                <Plus size={15} strokeWidth={2.5} />
                 <span>Write for Today</span>
               </button>
               <button
                 onClick={() => setActiveTab('reflection')}
                 className="btn btn-secondary"
                 style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8,
-                  padding: '10px 18px', borderRadius: 'var(--radius-md)',
-                  fontSize: 13, fontWeight: 600, cursor: 'pointer'
+                  display: 'inline-flex', alignItems: 'center', gap: 7,
+                  padding: '8px 14px', borderRadius: 'var(--radius-md)',
+                  fontSize: 12.5, fontWeight: 600, cursor: 'pointer'
                 }}
               >
-                <Lightbulb size={15} color="#f59e0b" />
+                <Lightbulb size={14} color="#f59e0b" />
                 <span>Guided Reflection</span>
               </button>
             </div>
@@ -648,15 +637,15 @@ export default function Diary() {
           {/* Pinned Entries */}
           {pinnedEntries.length > 0 && (
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 10 }}>
                 <Pin size={16} color="var(--accent-primary)" />
                 <span>Pinned Memories & Milestones</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
                 {pinnedEntries.map(entry => (
-                  <DiaryCard 
-                    key={entry.id} 
-                    entry={entry} 
+                  <DiaryCard
+                    key={entry.id}
+                    entry={entry}
                     onEdit={() => openEditEntry(entry)}
                     onDelete={() => deleteDiaryEntry(entry.id)}
                     onToggleFav={() => toggleFavoriteDiary(entry.id)}
@@ -670,9 +659,9 @@ export default function Diary() {
 
           {/* Recent Entries */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>
-                <Clock size={16} color="var(--accent-primary)" />
+                <Clock size={15} color="var(--accent-primary)" />
                 <span>Recent Diary Entries</span>
               </div>
               <button
@@ -686,16 +675,16 @@ export default function Diary() {
             </div>
 
             {diaryEntries.filter(e => !e.isDraft).length === 0 ? (
-              <div className="card" style={{ padding: '48px 24px', textAlign: 'center', borderStyle: 'dashed' }}>
+              <div className="card" style={{ padding: '28px 20px', textAlign: 'center', borderStyle: 'dashed' }}>
                 <div style={{
-                  width: 52, height: 52, borderRadius: '50%', background: 'rgba(99,102,241,0.15)',
+                  width: 44, height: 44, borderRadius: '50%', background: 'rgba(183, 201, 107, 0.12)',
                   color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  margin: '0 auto 16px auto'
+                  margin: '0 auto 12px auto'
                 }}>
-                  <BookOpen size={24} />
+                  <BookOpen size={20} />
                 </div>
-                <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>Your Diary is ready for your story</h3>
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 auto 16px auto', maxWidth: 420 }}>
+                <h3 style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 4px 0' }}>Your Diary is ready for your story</h3>
+                <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '0 auto 14px auto', maxWidth: 420 }}>
                   No thoughts or memories logged yet. Click "Write Entry" to record your experiences, reflections, or breakthroughs.
                 </p>
                 <button
@@ -709,9 +698,9 @@ export default function Diary() {
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
                 {diaryEntries.filter(e => !e.isDraft).slice(0, 6).map(entry => (
-                  <DiaryCard 
-                    key={entry.id} 
-                    entry={entry} 
+                  <DiaryCard
+                    key={entry.id}
+                    entry={entry}
                     onEdit={() => openEditEntry(entry)}
                     onDelete={() => deleteDiaryEntry(entry.id)}
                     onToggleFav={() => toggleFavoriteDiary(entry.id)}
@@ -822,9 +811,9 @@ export default function Diary() {
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
               {filteredEntries.map(entry => (
-                <DiaryCard 
-                  key={entry.id} 
-                  entry={entry} 
+                <DiaryCard
+                  key={entry.id}
+                  entry={entry}
                   onEdit={() => openEditEntry(entry)}
                   onDelete={() => deleteDiaryEntry(entry.id)}
                   onToggleFav={() => toggleFavoriteDiary(entry.id)}
@@ -896,7 +885,7 @@ export default function Diary() {
                       minHeight: 80, padding: 8, borderRadius: 'var(--radius-md)',
                       background: isCurrentMonth ? 'var(--bg-base)' : 'rgba(0,0,0,0.15)',
                       border: isToday ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                      boxShadow: isToday ? '0 0 0 1px rgba(99,102,241,0.3)' : 'none',
+                      boxShadow: isToday ? '0 0 0 1px var(--border-subtle)' : 'none',
                       opacity: isCurrentMonth ? 1 : 0.35,
                       cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'
                     }}
@@ -906,7 +895,7 @@ export default function Diary() {
                         {format(day, 'd')}
                       </span>
                       {dayEntries.length > 0 && (
-                        <span className="badge" style={{ background: 'rgba(99,102,241,0.2)', color: 'var(--accent-primary)', fontSize: 9, padding: '1px 6px' }}>
+                        <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 9, padding: '1px 6px' }}>
                           {dayEntries.length}
                         </span>
                       )}
@@ -1112,7 +1101,7 @@ export default function Diary() {
         {editorOpen && (
           <div style={{
             position: 'fixed', inset: 0, zIndex: 1000,
-            background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(6px)',
+            background: 'rgba(8, 10, 8, 0.82)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: distractionFree ? 0 : 16
           }}>
             <motion.div
@@ -1136,7 +1125,7 @@ export default function Diary() {
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 800 }}>
+                  <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.12)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 800 }}>
                     {editingEntryId ? 'EDITING ENTRY' : 'NEW DIARY ENTRY'}
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -1324,7 +1313,7 @@ export default function Diary() {
                         className="btn btn-ghost btn-sm"
                         style={{ width: '100%', justifyContent: 'flex-start', fontSize: 12, padding: '6px 8px' }}
                       >
-                        <FileText size={14} color="#ec4899" />
+                        <FileText size={14} color="var(--accent-secondary)" />
                         <span>Summarize Entry</span>
                       </button>
 
@@ -1334,21 +1323,21 @@ export default function Diary() {
                         className="btn btn-ghost btn-sm"
                         style={{ width: '100%', justifyContent: 'flex-start', fontSize: 12, padding: '6px 8px' }}
                       >
-                        🏆 <span>Extract Wins</span>
+                        <Icon icon="trophy" size={14} /> <span>Extract Wins</span>
                       </button>
                       <button
                         onClick={() => handleRunAIAssistant(AI_ASSISTANT_MODES.EXTRACT_LESSONS)}
                         className="btn btn-ghost btn-sm"
                         style={{ width: '100%', justifyContent: 'flex-start', fontSize: 12, padding: '6px 8px' }}
                       >
-                        💡 <span>Extract Lessons</span>
+                        <Icon icon="sparkles" size={14} /> <span>Extract Lessons</span>
                       </button>
                       <button
                         onClick={() => handleRunAIAssistant(AI_ASSISTANT_MODES.ACTION_ITEMS)}
                         className="btn btn-ghost btn-sm"
                         style={{ width: '100%', justifyContent: 'flex-start', fontSize: 12, padding: '6px 8px' }}
                       >
-                        🎯 <span>Extract Action Items</span>
+                        <Icon icon="check-square" size={14} /> <span>Extract Action Items</span>
                       </button>
                     </div>
                   )}
@@ -1356,7 +1345,7 @@ export default function Diary() {
               </div>
 
               {/* Editor Textarea Area */}
-              <div style={{ flex: 1, padding: 24, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ flex: 1, minHeight: 0, padding: 24, overflowY: 'auto', overscrollBehaviorY: 'contain', display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <input
                   type="text"
                   placeholder="Entry Title..."
@@ -1383,8 +1372,8 @@ export default function Diary() {
                 {/* AI Suggestion Diff Box */}
                 {aiSuggestion && (
                   <div style={{
-                    padding: 16, borderRadius: 'var(--radius-md)', background: 'rgba(99,102,241,0.1)',
-                    border: '1px solid rgba(99,102,241,0.3)', display: 'flex', flexDirection: 'column', gap: 10
+                    padding: 16, borderRadius: 'var(--radius-md)', background: 'rgba(183, 201, 107, 0.1)',
+                    border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 10
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1441,7 +1430,7 @@ export default function Diary() {
                     className="btn btn-ghost btn-sm"
                     style={{ fontSize: 11, padding: '4px 10px' }}
                   >
-                    <Shield size={13} color="#8b5cf6" />
+                    <Shield size={13} color="var(--accent-primary)" />
                     <span>{showPrivateNotes ? 'Hide Private Notes' : 'Private Notes'}</span>
                   </button>
                 </div>
@@ -1449,7 +1438,7 @@ export default function Diary() {
                 {/* Private Notes */}
                 {showPrivateNotes && (
                   <div style={{ padding: 12, background: 'rgba(139,92,246,0.06)', borderRadius: 'var(--radius-md)', border: '1px solid rgba(139,92,246,0.2)' }}>
-                    <label style={{ fontSize: 11, fontWeight: 800, color: '#8b5cf6', display: 'block', marginBottom: 4 }}>🔒 PRIVATE LOCAL NOTES</label>
+                    <label style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', display: 'block', marginBottom: 4 }}>PRIVATE LOCAL NOTES</label>
                     <textarea
                       rows={2}
                       placeholder="Sensitive thoughts kept strictly local..."
@@ -1520,9 +1509,8 @@ export default function Diary() {
  */
 function DiaryCard({ entry, onEdit, onDelete, onToggleFav, onTogglePin, onExport }) {
   return (
-    <motion.div 
-      className="card"
-      whileHover={{ y: -4, borderColor: 'var(--border-strong)' }}
+    <div
+      className="card hover-lift"
       style={{
         padding: '20px 22px',
         background: 'var(--bg-card)',
@@ -1532,15 +1520,14 @@ function DiaryCard({ entry, onEdit, onDelete, onToggleFav, onTogglePin, onExport
         justifyContent: 'space-between', gap: 14,
         position: 'relative',
         boxShadow: 'var(--shadow-sm)',
-        transition: 'all 0.2s ease'
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span className="badge" style={{
-            background: 'rgba(99, 102, 241, 0.15)',
+            background: 'rgba(183, 201, 107, 0.12)',
             color: 'var(--accent-primary)',
-            border: '1px solid rgba(99, 102, 241, 0.3)',
+            border: '1px solid var(--border-subtle)',
             fontSize: 10.5,
             fontWeight: 800,
             padding: '3px 10px',
@@ -1580,14 +1567,14 @@ function DiaryCard({ entry, onEdit, onDelete, onToggleFav, onTogglePin, onExport
           </div>
         </div>
 
-        <h4 
+        <h4
           onClick={onEdit}
           style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: 0, cursor: 'pointer', lineHeight: 1.3 }}
         >
           {entry.title || 'Untitled Entry'}
         </h4>
 
-        <p 
+        <p
           onClick={onEdit}
           style={{
             fontSize: 13, color: 'var(--text-secondary)', margin: 0, lineHeight: 1.6,
@@ -1602,7 +1589,7 @@ function DiaryCard({ entry, onEdit, onDelete, onToggleFav, onTogglePin, onExport
             {entry.tags.slice(0, 3).map(t => (
               <span key={t} style={{
                 fontSize: 11, fontWeight: 600, color: 'var(--accent-primary)',
-                background: 'rgba(99, 102, 241, 0.1)', padding: '2px 8px', borderRadius: 6
+                background: 'rgba(183, 201, 107, 0.1)', padding: '2px 8px', borderRadius: 6
               }}>#{t}</span>
             ))}
           </div>
@@ -1628,6 +1615,6 @@ function DiaryCard({ entry, onEdit, onDelete, onToggleFav, onTogglePin, onExport
           </button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

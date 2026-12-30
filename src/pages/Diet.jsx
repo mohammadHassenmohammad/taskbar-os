@@ -1,3 +1,4 @@
+import { Icon } from '../components/common/Icon';
 import { useState, useMemo, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { INITIAL_FOOD_DATABASE, MEAL_TYPES, GOAL_TYPES, ACTIVITY_LEVELS, UNIT_LABEL_MAP } from '../lib/foodDatabase';
@@ -15,7 +16,7 @@ import {
   BookOpen, PieChart as PieIcon, Sliders, Check, Info, AlertTriangle, User, Zap,
   Footprints, X, Edit2, Bookmark, Camera, Mic, MicOff, Send, Copy, CheckCircle2,
   Settings, ShieldCheck, ArrowRight
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format, subDays, addDays, parseISO } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
@@ -32,7 +33,7 @@ import {
 } from '../lib/activityCalculationService';
 
 const MACRO_COLORS = {
-  protein: '#6366f1', // Indigo
+  protein: 'var(--accent-primary, #B7C96B)', // Indigo
   carbs: '#38bdf8',   // Sky
   fat: '#f59e0b',     // Amber
   fiber: '#10b981',   // Emerald
@@ -383,7 +384,7 @@ export default function Diet() {
 
       rec.onstart = () => {
         setIsListening(true);
-        toast('Listening... describe your meal', { icon: '🎙️' });
+        toast('Listening... describe your meal');
       };
 
       rec.onresult = (evt) => {
@@ -418,7 +419,7 @@ export default function Diet() {
       const dataUrl = evt.target.result;
       setPhotoPreview(dataUrl);
       setIsPhotoAnalyzing(true);
-      toast('Analyzing meal photo...', { icon: '📸' });
+      toast('Analyzing meal photo...');
 
       try {
         const res = await fetch('/api/ai/vision-food', {
@@ -446,7 +447,7 @@ export default function Diet() {
         }
       } catch (err) {
         setIsPhotoAnalyzing(false);
-        toast('Photo received. Please enter the dish name for accurate calculation.', { icon: '🍲' });
+        toast('Photo received. Please enter the dish name for accurate calculation.');
       }
     };
     reader.readAsDataURL(file);
@@ -502,8 +503,8 @@ export default function Diet() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ 
               width: 44, height: 44, borderRadius: 'var(--radius-md)', 
-              background: 'linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(16,185,129,0.2) 100%)',
-              border: '1px solid rgba(99,102,241,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center',
               color: 'var(--accent-primary)'
             }}>
               <Utensils size={22} />
@@ -550,17 +551,17 @@ export default function Diet() {
         {/* ── AI SMART FOOD LOGGING BAR (Natural Language, Voice & Vision) ── */}
         <div style={{
           marginTop: 20,
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(16,185,129,0.06) 100%)',
+          background: 'var(--bg-card)',
           borderRadius: 'var(--radius-lg)',
           padding: '16px 20px',
-          border: '1px solid rgba(99,102,241,0.25)',
+          border: '1px solid var(--border-subtle)',
           boxShadow: '0 4px 20px rgba(0,0,0,0.2)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 0.8 }}>
               <Sparkles size={16} />
               <span>AI Smart Food & Meal Logging</span>
-              <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 10 }}>NL · Voice · Vision</span>
+              <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 10 }}>NL · Voice · Vision</span>
             </div>
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
               Auto-extracts foods, quantities, units & calculates verified nutrition
@@ -667,7 +668,7 @@ export default function Diet() {
                   fontSize: 11,
                   color: 'var(--text-secondary)',
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease'
+                  transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease'
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent-primary)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-subtle)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
@@ -701,7 +702,7 @@ export default function Diet() {
                   borderRadius: 'var(--radius-md)',
                   fontWeight: isActive ? 700 : 500,
                   display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '8px 16px', transition: 'all 0.2s ease'
+                  padding: '8px 16px', transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease'
                 }}
               >
                 <Icon size={15} />
@@ -961,7 +962,7 @@ export default function Diet() {
 
           {/* DATA INSIGHTS BANNER */}
           {insights.length > 0 && (
-            <div className="card" style={{ padding: '16px 20px', background: 'rgba(99,102,241,0.05)', border: '1px solid rgba(99,102,241,0.2)' }}>
+            <div className="card" style={{ padding: '16px 20px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 12, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 1 }}>
                 <Sparkles size={16} />
                 <span>Nutrition Insights & Recommendations</span>
@@ -1019,7 +1020,7 @@ export default function Diet() {
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: 8 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>{mealType}</span>
-                          <span className="badge" style={{ fontSize: 10, background: 'rgba(99,102,241,0.1)', color: 'var(--accent-primary)' }}>
+                          <span className="badge" style={{ fontSize: 10, background: 'rgba(183, 201, 107, 0.12)', color: 'var(--accent-primary)' }}>
                             {mealEntries.length} {mealEntries.length === 1 ? 'item' : 'items'}
                           </span>
                         </div>
@@ -1157,7 +1158,7 @@ export default function Diet() {
                   Reusable meal combinations for fast, reliable logging
                 </p>
               </div>
-              <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 700 }}>
+              <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 700 }}>
                 {(savedMeals || []).length} Saved
               </span>
             </div>
@@ -1386,9 +1387,9 @@ export default function Diet() {
                       style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                         padding: '12px 16px', borderRadius: 'var(--radius-md)', cursor: 'pointer',
-                        background: isSelected ? 'rgba(99,102,241,0.15)' : 'var(--bg-elevated)',
+                        background: isSelected ? 'rgba(183, 201, 107, 0.15)' : 'var(--bg-elevated)',
                         border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                        transition: 'all 0.15s ease'
+                        transition: 'background-color 150ms ease, border-color 150ms ease'
                       }}
                     >
                       <div>
@@ -1449,7 +1450,7 @@ export default function Diet() {
 
               {selectedFood ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div style={{ background: 'rgba(99,102,241,0.08)', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid rgba(99,102,241,0.2)' }}>
+                  <div style={{ background: 'rgba(183, 201, 107, 0.08)', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-primary)' }}>{selectedFood.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Status: {selectedFood.rawOrCooked}</div>
                   </div>
@@ -1637,7 +1638,7 @@ export default function Diet() {
                   Reusable meal combinations for fast, reliable logging
                 </p>
               </div>
-              <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 700 }}>
+              <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 700 }}>
                 {(savedMeals || []).length} Saved
               </span>
             </div>
@@ -1815,7 +1816,7 @@ export default function Diet() {
                 <h4 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                   7-Day Calorie & Protein Intake Trends
                 </h4>
-                <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
+                <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
                   Verified Logs Only
                 </span>
               </div>
@@ -1827,7 +1828,7 @@ export default function Diet() {
                 </div>
               ) : (
                 <div style={{ width: '100%', height: 260 }}>
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" debounce={80}>
                     <BarChart data={weeklyAnalyticsData}>
                       <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
                       <YAxis stroke="var(--text-muted)" fontSize={11} />
@@ -1855,7 +1856,7 @@ export default function Diet() {
               ) : (
                 <>
                   <div style={{ width: '100%', height: 200 }}>
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" debounce={80}>
                       <PieChart>
                         <Pie data={pieMacroData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={4}>
                           {pieMacroData.map((entry, index) => (
@@ -1893,7 +1894,7 @@ export default function Diet() {
           {/* PERSONAL METRICS & BMR/TDEE AUTO CALCULATOR */}
           <div className="card" style={{ padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <div style={{ padding: 8, background: 'rgba(99,102,241,0.1)', borderRadius: 'var(--radius-md)', color: 'var(--accent-primary)' }}>
+              <div style={{ padding: 8, background: 'rgba(183, 201, 107, 0.12)', borderRadius: 'var(--radius-md)', color: 'var(--accent-primary)' }}>
                 <User size={20} />
               </div>
               <div>
@@ -2032,7 +2033,7 @@ export default function Diet() {
 
               {/* Calculated BMR & TDEE Status Card */}
               {dietGoals.bmr && dietGoals.tdee && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, background: 'rgba(99,102,241,0.06)', padding: 12, borderRadius: 'var(--radius-md)', border: '1px solid rgba(99,102,241,0.2)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, background: 'var(--bg-elevated)', padding: 12, borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
                   <div>
                     <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Basal Metabolic Rate (BMR)</span>
                     <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)' }}>{dietGoals.bmr} <span style={{ fontSize: 10 }}>kcal/day</span></div>
@@ -2176,7 +2177,7 @@ export default function Diet() {
                   Configure your eating philosophy and JARVIS nutrition coaching guidance
                 </p>
               </div>
-              <span className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
+              <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
                 Preferences
               </span>
             </div>
@@ -2209,7 +2210,7 @@ export default function Diet() {
                           color: isSelected ? '#fff' : 'var(--text-secondary)',
                           border: isSelected ? 'none' : '1px solid var(--border-subtle)',
                           cursor: 'pointer',
-                          transition: 'all 0.2s ease'
+                          transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease'
                         }}
                       >
                         {opt.label}
@@ -2364,11 +2365,11 @@ export default function Diet() {
         {showNLPreview && nlPreviewData && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
-              style={{ background: 'var(--bg-card)', borderRadius: 24, padding: 24, maxWidth: 580, width: '100%', maxHeight: '90vh', overflowY: 'auto', border: '1px solid rgba(99,102,241,0.3)', boxShadow: '0 30px 60px rgba(0,0,0,0.6)' }}
+              style={{ background: 'var(--bg-card)', borderRadius: 24, padding: 24, maxWidth: 580, width: '100%', maxHeight: '90vh', overflowY: 'auto', border: '1px solid var(--border-subtle)', boxShadow: '0 30px 60px rgba(0,0,0,0.6)' }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div>
@@ -2467,7 +2468,7 @@ export default function Diet() {
               </div>
 
               {/* Aggregated Totals Pill */}
-              <div style={{ padding: 14, background: 'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(16,185,129,0.1) 100%)', borderRadius: 12, border: '1px solid rgba(99,102,241,0.3)', marginBottom: 20 }}>
+              <div style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)', marginBottom: 20 }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 }}>
                   Meal Totals
                 </div>
@@ -2513,7 +2514,7 @@ export default function Diet() {
         {showEditModal && editingEntry && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
@@ -2597,7 +2598,7 @@ export default function Diet() {
         {showWalkModal && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
@@ -2614,8 +2615,8 @@ export default function Diet() {
               {/* Mode Tabs */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 18 }}>
                 {[
-                  { id: 'steps', label: '👟 Steps' },
-                  { id: 'distance', label: '📍 Distance' },
+                  { id: 'steps', label: 'Steps', icon: 'footprints' },
+                  { id: 'distance', label: 'Distance', icon: 'map-pin' },
                   { id: 'duration', label: '⏱ Duration' },
                 ].map(mode => (
                   <button

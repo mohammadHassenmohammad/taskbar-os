@@ -22,13 +22,13 @@ import { format } from 'date-fns';
  */
 
 export const RANKS = [
-  { minLvl: 1,  maxLvl: 4,   title: 'Recruit',       color: '#94a3b8', badge: '🔰', name: 'Recruit' },
-  { minLvl: 5,  maxLvl: 9,   title: 'Operative',     color: '#38bdf8', badge: '⚡', name: 'Operative' },
-  { minLvl: 10, maxLvl: 19,  title: 'Specialist',    color: '#818cf8', badge: '⚔️', name: 'Specialist' },
-  { minLvl: 20, maxLvl: 34,  title: 'Vanguard',      color: '#a855f7', badge: '🛡️', name: 'Vanguard' },
-  { minLvl: 35, maxLvl: 49,  title: 'Elite',         color: '#fb7185', badge: '👑', name: 'Elite' },
-  { minLvl: 50, maxLvl: 74,  title: 'Neural Master', color: '#facc15', badge: '🏆', name: 'Neural Master' },
-  { minLvl: 75, maxLvl: 9999, title: 'Transcendent',  color: '#ec4899', badge: '🌌', name: 'Transcendent' },
+  { minLvl: 1,  maxLvl: 4,   title: 'Recruit',       color: '#818879', badge: '🔰', name: 'Recruit' },
+  { minLvl: 5,  maxLvl: 9,   title: 'Operative',     color: '#B7C96B', badge: '⚡', name: 'Operative' },
+  { minLvl: 10, maxLvl: 19,  title: 'Specialist',    color: '#8FA9A0', badge: '⚔️', name: 'Specialist' },
+  { minLvl: 20, maxLvl: 34,  title: 'Vanguard',      color: '#72A99A', badge: '🛡️', name: 'Vanguard' },
+  { minLvl: 35, maxLvl: 49,  title: 'Elite',         color: '#D6A45C', badge: '👑', name: 'Elite' },
+  { minLvl: 50, maxLvl: 74,  title: 'Neural Master', color: '#E0B670', badge: '🏆', name: 'Neural Master' },
+  { minLvl: 75, maxLvl: 9999, title: 'Transcendent',  color: '#E5CB92', badge: '🌌', name: 'Transcendent' },
 ];
 
 /**

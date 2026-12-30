@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { calendarClientService } from '../services/calendarService';
 import { 
   Calendar as CalendarIcon, ShieldCheck, Key, RefreshCw, CheckCircle2, 
   AlertTriangle, XCircle, ExternalLink, Zap, Terminal, Activity, 
   Lock, Check, Settings, Eye, Sliders, Database, ArrowRight
-} from 'lucide-react';
+} from '../components/common/icons';
 import toast from 'react-hot-toast';
 
 export default function Integrations() {
@@ -54,7 +55,7 @@ export default function Integrations() {
     try {
       const redirectUri = `${window.location.origin}/integrations`;
       const res = await calendarClientService.handleOAuthCallback(code, redirectUri);
-      toast.success(`Google Calendar successfully connected as ${res.email || 'Primary Account'}!`, { icon: '🎉' });
+      toast.success(`Google Calendar successfully connected as ${res.email || 'Primary Account'}!`);
       // Clear code from URL without reload
       window.history.replaceState({}, document.title, window.location.pathname);
       await loadCalendarStatus();
@@ -137,7 +138,7 @@ export default function Integrations() {
         lastSync: res.lastSync || new Date().toISOString(),
         cachedCount: res.count || 0
       });
-      toast.success(`Synchronized ${res.count || 0} events from Google Calendar`, { icon: '🔄' });
+      toast.success(`Synchronized ${res.count || 0} events from Google Calendar`);
     } catch (err) {
       toast.error(err.message || 'Sync failed');
     } finally {
@@ -174,7 +175,7 @@ export default function Integrations() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ background: 'var(--accent-glow, rgba(99, 102, 241, 0.15))', padding: 8, borderRadius: 10, color: 'var(--accent-primary, #6366f1)' }}>
+            <div style={{ background: 'var(--accent-glow)', padding: 8, borderRadius: 10, color: 'var(--accent-primary)' }}>
               <ShieldCheck size={24} />
             </div>
             <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>

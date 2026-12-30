@@ -1,0 +1,1257 @@
+/* ==========================================================================
+   TaskBar OS — Unified Premium Design System
+   Industrial Graphite × Tactical Olive Edition
+   Single Source of Truth for Spacing (8pt), Type Scale, Glass & Lighting
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. TYPOGRAPHY SYSTEM (Plus Jakarta Sans Display + Inter UI + JetBrains Mono)
+     ------------------------------------------------------------------------ */
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+
+  /* Responsive Type Scale (refined, balanced hierarchy) */
+  --type-display-xl: clamp(2rem, 3.6vw, 3rem);         /* 32px → 48px */
+  --type-display-lg: clamp(1.625rem, 2.6vw, 2.25rem);  /* 26px → 36px */
+  --type-h1: clamp(1.375rem, 2vw, 1.75rem);            /* 22px → 28px */
+  --type-h2: clamp(1.1875rem, 1.5vw, 1.375rem);        /* 19px → 22px */
+  --type-h3: clamp(1rem, 1.15vw, 1.125rem);            /* 16px → 18px */
+  --type-h4: 0.9375rem;                                /* 15px */
+  --type-body-lg: 0.96875rem;                          /* 15.5px */
+  --type-body: 0.875rem;                               /* 14px */
+  --type-body-sm: 0.8125rem;                           /* 13px */
+  --type-caption: 0.75rem;                             /* 12px */
+  --type-overline: 0.6875rem;                          /* 11px */
+  --type-button: 0.84375rem;                           /* 13.5px */
+
+  /* Line Heights & Tracking */
+  --leading-tight: 1.18;
+  --leading-snug: 1.32;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.65;
+  --tracking-display: -0.025em;
+  --tracking-heading: -0.018em;
+  --tracking-overline: 0.07em;
+
+  /* ------------------------------------------------------------------------
+     2. 8-POINT SPACING SYSTEM (with 4px half-step)
+     ------------------------------------------------------------------------ */
+  --space-0: 0px;
+  --space-1: 4px;      /* Micro spacing */
+  --space-2: 8px;      /* Tight spacing */
+  --space-3: 12px;     /* Compact step */
+  --space-4: 16px;     /* Standard spacing */
+  --space-6: 24px;     /* Component spacing */
+  --space-8: 32px;     /* Section internal spacing */
+  --space-12: 48px;    /* Large spacing */
+  --space-16: 64px;    /* Section separation */
+  --space-20: 80px;    /* Major section spacing */
+  --space-24: 96px;    /* Large editorial spacing */
+  --space-32: 128px;   /* Hero & major composition spacing */
+
+  /* Layout & Container Rhythm */
+  --container-max: 1440px;
+  --container-narrow: 920px;
+  --page-pad-x: clamp(16px, 2.5vw, 32px);
+  --page-pad-y: clamp(16px, 2.2vw, 28px);
+  --topbar-height: 64px;
+
+  /* Radii Hierarchy */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  /* ------------------------------------------------------------------------
+     3. MOTION LANGUAGE (Unified easing & duration tokens)
+     ------------------------------------------------------------------------ */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expressive: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --duration-fast: 140ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  --transition-fast: var(--duration-fast) var(--ease-standard);
+  --transition-base: var(--duration-base) var(--ease-standard);
+  --transition-slow: var(--duration-slow) var(--ease-expressive);
+
+  /* Breakpoints (reference) */
+  --bp-sm: 480px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+}
+
+/* --------------------------------------------------------------------------
+   4. 60-30-10 COLOR RULE ARCHITECTURE (Dark & Light Themes)
+      60% Dominant  — Primary & secondary canvas surfaces
+      30% Secondary — Sidebar, navigation, cards, elevated panels
+      10% Accent    — Primary CTAs, active indicators, logo beacon
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] {
+  /* 60% Dominant Canvas */
+  --color-dominant-60: #11130F;
+  --color-dominant-alt: #151812;
+  /* 30% Secondary Structure & Surfaces */
+  --color-secondary-30: #171A15;
+  --color-surface-card: #20241D;
+  --color-surface-elevated: #292E25;
+  /* 10% Strategic Brand Accent */
+  --color-accent-10: #B7C96B;
+
+  --bg-secondary: var(--color-dominant-alt);
+  --surface-hairline: rgba(240, 239, 231, 0.07);
+  --surface-highlight: inset 0 1px 0 rgba(240, 239, 231, 0.08);
+  --surface-highlight-strong: inset 0 1px 0 rgba(240, 239, 231, 0.14);
+
+  /* Selective Layered Glass (restrained & crisp) */
+  --glass-bg: rgba(25, 29, 22, 0.78);
+  --glass-bg-strong: rgba(20, 23, 17, 0.9);
+  --glass-border: rgba(240, 239, 231, 0.08);
+  --glass-border-active: rgba(183, 201, 107, 0.28);
+  --glass-blur: blur(10px) saturate(115%);
+  --glass-blur-subtle: blur(8px) saturate(110%);
+
+  /* Restrained Ambient Lighting (zero neon) */
+  --ambient-canvas:
+    radial-gradient(900px 520px at 8% -6%, rgba(183, 201, 107, 0.07), transparent 62%),
+    radial-gradient(760px 480px at 94% 4%, rgba(214, 164, 92, 0.045), transparent 60%);
+  --ambient-hero:
+    radial-gradient(680px 340px at 14% 0%, rgba(183, 201, 107, 0.14), transparent 65%),
+    radial-gradient(520px 320px at 92% 18%, rgba(214, 164, 92, 0.09), transparent 68%),
+    linear-gradient(180deg, rgba(41, 46, 37, 0.92) 0%, rgba(23, 26, 21, 0.96) 100%);
+
+  /* Elevation Shadows */
+  --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.35), var(--surface-highlight);
+  --shadow-elevated: 0 8px 24px -8px rgba(0, 0, 0, 0.55), var(--surface-highlight);
+  --shadow-floating: 0 20px 48px -12px rgba(0, 0, 0, 0.68), var(--surface-highlight-strong);
+  --shadow-glass: 0 12px 32px -10px rgba(0, 0, 0, 0.52), var(--surface-highlight);
+}
+
+/* --------------------------------------------------------------------------
+   5. LIGHT THEME: 60-30-10 WARM PAPER & DEEP TACTICAL OLIVE
+   -------------------------------------------------------------------------- */
+[data-theme="light"] {
+  /* 60% Dominant Canvas */
+  --color-dominant-60: #F5F4EE;
+  --color-dominant-alt: #EFECE1;
+  /* 30% Secondary Structure & Surfaces */
+  --color-secondary-30: #EAE8DE;
+  --color-surface-card: #FFFFFF;
+  --color-surface-elevated: #EFECE1;
+  /* 10% Strategic Brand Accent */
+  --color-accent-10: #687932;
+
+  --bg-secondary: var(--color-dominant-alt);
+  --surface-hairline: rgba(28, 32, 24, 0.08);
+  --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --surface-highlight-strong: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-bg-strong: rgba(245, 244, 238, 0.92);
+  --glass-border: rgba(28, 32, 24, 0.09);
+  --glass-border-active: rgba(104, 121, 50, 0.32);
+  --glass-blur: blur(10px) saturate(112%);
+  --glass-blur-subtle: blur(6px) saturate(108%);
+
+  --ambient-canvas:
+    radial-gradient(920px 540px at 8% -6%, rgba(104, 121, 50, 0.07), transparent 62%),
+    radial-gradient(760px 480px at 94% 4%, rgba(181, 132, 52, 0.06), transparent 60%),
+    radial-gradient(640px 420px at 50% 100%, rgba(78, 130, 116, 0.045), transparent 65%);
+  --ambient-hero:
+    radial-gradient(680px 340px at 14% 0%, rgba(104, 121, 50, 0.12), transparent 65%),
+    radial-gradient(520px 320px at 92% 18%, rgba(181, 132, 52, 0.09), transparent 68%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(239, 236, 225, 0.94) 100%);
+
+  --shadow-surface: 0 1px 3px rgba(28, 32, 24, 0.06), var(--surface-highlight);
+  --shadow-elevated: 0 10px 26px -10px rgba(28, 32, 24, 0.14), var(--surface-highlight);
+  --shadow-floating: 0 22px 48px -14px rgba(28, 32, 24, 0.18), var(--surface-highlight-strong);
+  --shadow-glass: 0 12px 30px -12px rgba(28, 32, 24, 0.12), var(--surface-highlight);
+}
+
+/* --------------------------------------------------------------------------
+   6. GLOBAL TYPOGRAPHY & CANVAS AMBIENT ENVIRONMENT
+   -------------------------------------------------------------------------- */
+body {
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: var(--leading-normal);
+  background-color: var(--bg-base);
+}
+
+h1, h2, h3, h4,
+.topbar-title,
+.stat-value,
+.logo-text,
+.ds-display,
+.ds-heading {
+  font-family: var(--font-display);
+}
+
+h1 {
+  font-size: var(--type-h1);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+}
+
+h2 {
+  font-size: var(--type-h2);
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-heading);
+}
+
+h3 {
+  font-size: var(--type-h3);
+  line-height: var(--leading-snug);
+  letter-spacing: -0.015em;
+}
+
+.main-content {
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  min-width: 0;
+  background-color: var(--bg-base);
+}
+
+/* Dedicated static GPU-composited ambient lighting layer.
+   Avoids background-attachment: fixed which forces software repaints on every scroll frame. */
+.main-content::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--ambient-canvas);
+  pointer-events: none;
+  z-index: 0;
+  contain: strict;
+  transform: translate3d(0, 0, 0);
+}
+
+.main-content > * {
+  position: relative;
+  z-index: 1;
+}
+
+.page-content {
+  min-height: 0;
+  min-width: 0;
+  padding: var(--page-pad-y) var(--page-pad-x);
+  scroll-padding-top: var(--space-8);
+  overscroll-behavior-y: contain;
+  overflow-anchor: auto;
+  contain: layout style;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Scroll anchor offset under sticky/glass topbar */
+.page-content section[id],
+.page-content [data-anchor],
+.ds-section-header {
+  scroll-margin-top: var(--space-16);
+}
+
+/* GPU-composited scroll progress hairline (scaleX only, zero layout/re-render) */
+.ds-scroll-progress {
+  position: absolute;
+  top: var(--topbar-height);
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent-primary);
+  transform-origin: 0% 50%;
+  pointer-events: none;
+  z-index: 25;
+  opacity: 0.85;
+  will-change: transform;
+}
+
+@media (max-width: 768px) {
+  .ds-scroll-progress {
+    top: 56px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. UNIFIED COMPONENT SURFACES (Glass, Cards, Buttons, Controls)
+   -------------------------------------------------------------------------- */
+
+/* Layered Glass Utilities (zero in-scroll backdrop blur for locked 60/120Hz scrolling) */
+.ds-glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+}
+
+.ds-glass-strong {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-floating);
+}
+
+/* Topbar: crisp high-opacity surface anchor (no per-frame scroll blur repaint) */
+.topbar {
+  height: var(--topbar-height);
+  padding: 0 var(--space-6);
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: var(--surface-highlight);
+  position: relative;
+  z-index: 20;
+  contain: layout style paint;
+}
+
+.topbar-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+}
+
+/* Sidebar: grounded depth with hairline edge */
+.sidebar {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: var(--surface-highlight);
+  contain: layout style;
+}
+
+/* Bottom Mobile Navigation: crisp grounded surface bar */
+.bottom-nav-container {
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--glass-border);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.28), var(--surface-highlight);
+  contain: layout style paint;
+}
+
+/* Unified Card Hierarchy */
+.card {
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-surface);
+  contain: layout style;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base),
+    transform var(--transition-fast);
+}
+
+.card:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-elevated);
+}
+
+.stat-card {
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-6);
+  gap: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-surface);
+  contain: layout style;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base),
+    transform var(--transition-fast);
+}
+
+.stat-card:hover {
+  border-color: var(--glass-border-active);
+  box-shadow: var(--shadow-elevated);
+  transform: translateY(-2px);
+}
+
+.stat-label {
+  font-size: var(--type-overline);
+  font-weight: 700;
+  letter-spacing: var(--tracking-overline);
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-size: clamp(1.375rem, 2vw, 1.875rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Button Precision */
+.btn {
+  min-height: 36px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--type-button);
+  border-radius: var(--radius-md);
+  gap: var(--space-2);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.btn-primary {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -4px rgba(var(--accent-primary-rgb), 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
+
+.btn-sm {
+  min-height: 32px;
+  padding: 6px var(--space-3);
+  font-size: var(--type-caption);
+}
+
+.btn-lg {
+  min-height: 44px;
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--type-body-lg);
+}
+
+.btn-icon {
+  min-height: 36px;
+  min-width: 36px;
+  padding: var(--space-2);
+  justify-content: center;
+}
+
+.btn-icon.btn-sm {
+  min-height: 30px;
+  min-width: 30px;
+  padding: 6px;
+}
+
+/* Unified Inputs */
+.form-input,
+.form-textarea,
+.form-select {
+  border-radius: var(--radius-md);
+  padding: 10px var(--space-4);
+  font-size: var(--type-body);
+  border: 1px solid var(--border-default);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.form-input:focus,
+.form-textarea:focus,
+.form-select:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(var(--accent-primary-rgb), 0.16);
+}
+
+.form-label {
+  font-size: var(--type-overline);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Unified Modals & Command Palette */
+.modal {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-floating);
+}
+
+.search-box {
+  border-radius: var(--radius-xl) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--shadow-floating) !important;
+  background: var(--bg-card) !important;
+}
+
+/* Unified Badge & Tab Bar */
+.badge {
+  font-size: var(--type-overline);
+  letter-spacing: 0.04em;
+  padding: var(--space-1) 10px;
+  border-radius: var(--radius-full);
+}
+
+.tab-bar {
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  gap: var(--space-1);
+}
+
+.tab-btn {
+  padding: 7px var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--type-caption);
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* --------------------------------------------------------------------------
+   8. IMMERSIVE FULL-BLEED HERO & STRUCTURAL LAYOUT PRIMITIVES
+   -------------------------------------------------------------------------- */
+.ds-page {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-bottom: var(--space-16);
+}
+
+.ds-full-bleed-hero {
+  position: relative;
+  width: 100%;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-8);
+  background: var(--ambient-hero);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-elevated);
+  overflow: hidden;
+}
+
+.ds-full-bleed-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(var(--accent-primary-rgb), 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--accent-primary-rgb), 0.032) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: 0.65;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ds-full-bleed-hero::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--accent-primary-rgb), 0.45) 35%,
+    rgba(var(--accent-secondary-rgb), 0.3) 65%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ds-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.ds-hero-title {
+  font-family: var(--font-display);
+  font-size: var(--type-display-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.ds-hero-sub {
+  font-size: var(--type-body);
+  color: var(--text-secondary);
+  margin: var(--space-2) 0 0;
+  max-width: 58ch;
+  line-height: var(--leading-normal);
+}
+
+.ds-overline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-overline);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-overline);
+  color: var(--accent-primary);
+}
+
+.ds-hero-score-panel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+}
+
+.ds-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: var(--space-4);
+}
+
+.ds-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.ds-section-title {
+  font-family: var(--font-display);
+  font-size: var(--type-h3);
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+  color: var(--text-primary);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ds-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-subtle), transparent);
+  margin: var(--space-4) 0;
+}
+
+/* --------------------------------------------------------------------------
+   9. FULL-BLEED AUTH EXPERIENCE
+   -------------------------------------------------------------------------- */
+.auth-container {
+  background: var(--bg-base) !important;
+  background-image: var(--ambient-hero) !important;
+}
+
+.auth-card {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: var(--radius-2xl) !important;
+  box-shadow: var(--shadow-floating) !important;
+}
+
+/* --------------------------------------------------------------------------
+   10. RESPONSIVE & REDUCED-MOTION / ECO SAFETY
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .topbar {
+    padding: 0 var(--space-4);
+    height: 56px;
+  }
+
+  .ds-full-bleed-hero {
+    padding: var(--space-6) var(--space-4);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-4);
+  }
+
+  .ds-hero-score-panel {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  .stat-card {
+    padding: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover,
+  .stat-card:hover,
+  .btn-primary:hover {
+    transform: none;
+  }
+  .ds-scroll-progress {
+    display: none;
+  }
+}
+
+.eco-mode .ds-glass,
+.eco-mode .ds-glass-strong,
+.eco-mode .topbar,
+.eco-mode .bottom-nav-container,
+.eco-mode .ds-hero-score-panel,
+.eco-mode .search-box,
+.eco-mode .auth-card,
+.eco-mode .modal {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   11. SELECTIVE 3D DEPTH, SPECULAR SHEEN & CARD HIERARCHY
+   -------------------------------------------------------------------------- */
+
+/* Zero-re-render, zero-repaint GPU transform Spotlight glow (sub-0.2ms @ 120Hz) */
+.spotlight-card-glow {
+  position: absolute;
+  top: -140px;
+  left: -140px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(var(--mx, 140px), var(--my, 140px), 0);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+  background: radial-gradient(
+    circle,
+    var(--spot-color, rgba(var(--accent-primary-rgb), 0.14)) 0%,
+    transparent 68%
+  );
+  z-index: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-card:hover .spotlight-card-glow {
+    opacity: 1;
+  }
+}
+
+/* 3D Tilt Glass Stage & Panel */
+.ds-tilt-stage {
+  transform-style: preserve-3d;
+}
+
+.ds-tilt-panel {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ds-tilt-panel:hover {
+    will-change: transform;
+    transition-duration: 90ms, var(--duration-fast), var(--duration-base);
+  }
+}
+
+.ds-tilt-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-standard);
+  background: radial-gradient(
+    280px circle at var(--sx, 50%) var(--sy, 0%),
+    rgba(240, 239, 231, 0.045),
+    transparent 62%
+  );
+  z-index: 1;
+}
+
+[data-theme="light"] .ds-tilt-sheen {
+  background: radial-gradient(
+    280px circle at var(--sx, 50%) var(--sy, 0%),
+    rgba(255, 255, 255, 0.36),
+    transparent 62%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ds-tilt-panel:hover .ds-tilt-sheen {
+    opacity: 1;
+  }
+}
+
+.ds-tilt-content {
+  position: relative;
+  z-index: 2;
+  transform: translateZ(0);
+}
+
+.ds-depth-layer {
+  transform: translateZ(16px);
+  transform-style: preserve-3d;
+}
+
+/* Differentiated Card Tiers (Primary Accent vs Secondary Grounded) */
+.ds-card-primary {
+  background:
+    linear-gradient(155deg, rgba(var(--accent-primary-rgb), 0.085) 0%, transparent 46%),
+    var(--bg-card);
+  border: 1px solid var(--glass-border-active);
+  box-shadow:
+    var(--shadow-elevated),
+    inset 0 1px 0 rgba(var(--accent-primary-rgb), 0.22);
+}
+
+.ds-card-primary:hover {
+  box-shadow:
+    var(--shadow-floating),
+    inset 0 1px 0 rgba(var(--accent-primary-rgb), 0.3);
+}
+
+/* Refined Modal Frame (crisp surface without GPU blur thrash) */
+.modal {
+  background: var(--bg-card);
+}
+
+/* Restrained Focus Timer Pedestal */
+.ds-focus-pedestal {
+  position: relative;
+  width: 312px;
+  height: 312px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(var(--accent-primary-rgb), 0.1), transparent 62%),
+    var(--bg-card);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--shadow-floating),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Physical Press Depth on Primary CTA */
+.btn-primary:active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* --------------------------------------------------------------------------
+   12. REFINED ELEVATED SURFACE SYSTEM (Restrained Glass & Calm Hover)
+       Matte machined surfaces with whisper-subtle specular edge highlights
+       and calm, grounded hover feedback (no aggressive zoom/jump).
+   -------------------------------------------------------------------------- */
+
+:root {
+  --glass-card-bg:
+    linear-gradient(180deg, rgba(240, 239, 231, 0.032) 0%, rgba(28, 32, 25, 0.94) 100%);
+  --glass-card-border: rgba(240, 239, 231, 0.08);
+  --glass-card-border-hover: rgba(183, 201, 107, 0.32);
+  --glass-card-bevel: inset 0 1px 0 rgba(240, 239, 231, 0.075);
+  --glass-card-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    var(--glass-card-bevel);
+  --glass-card-shadow-hover:
+    0 10px 24px -10px rgba(0, 0, 0, 0.52),
+    0 2px 6px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(240, 239, 231, 0.12);
+
+  --glass-hero-panel-bg:
+    linear-gradient(160deg, rgba(240, 239, 231, 0.055) 0%, rgba(27, 31, 24, 0.8) 100%);
+  --glass-hero-panel-shadow:
+    0 14px 34px -14px rgba(0, 0, 0, 0.62),
+    0 3px 10px -2px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(240, 239, 231, 0.14);
+}
+
+[data-theme="light"] {
+  --glass-card-bg:
+    linear-gradient(180deg, #FFFFFF 0%, #FAF9F4 100%);
+  --glass-card-border: rgba(28, 32, 24, 0.09);
+  --glass-card-border-hover: rgba(104, 121, 50, 0.34);
+  --glass-card-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-card-shadow:
+    0 2px 6px -1px rgba(28, 32, 24, 0.07),
+    var(--glass-card-bevel);
+  --glass-card-shadow-hover:
+    0 10px 24px -10px rgba(28, 32, 24, 0.14),
+    0 2px 6px rgba(28, 32, 24, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+
+  --glass-hero-panel-bg:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(245, 243, 236, 0.84) 100%);
+  --glass-hero-panel-shadow:
+    0 14px 32px -14px rgba(28, 32, 24, 0.18),
+    0 3px 10px -2px rgba(28, 32, 24, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Balanced single-row KPI grid on desktop (no lonely orphan card) */
+.ds-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+  gap: var(--space-4);
+  overflow: visible;
+}
+
+@media (max-width: 1120px) {
+  .ds-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .ds-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+
+/* Crisp matte-glass KPI / stat cards across ALL pages — calm, refined hover */
+.stat-card {
+  position: relative;
+  background: var(--glass-card-bg);
+  border: 1px solid var(--glass-card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-card-shadow);
+  transform: translateY(0);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stat-card::before {
+  content: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stat-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--glass-card-border-hover);
+    box-shadow: var(--glass-card-shadow-hover);
+  }
+}
+
+.stat-card:active {
+  transform: translateY(0);
+}
+
+/* Subtle Elevated Hero Daily Health Score Slab (no continuous scroll blur) */
+.ds-hero-score-panel {
+  background: var(--glass-hero-panel-bg);
+  border: 1px solid rgba(var(--accent-primary-rgb), 0.2);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-hero-panel-shadow);
+  padding: 18px 24px;
+}
+
+.ds-hero-score-panel:hover {
+  border-color: var(--glass-card-border-hover);
+  box-shadow:
+    0 18px 40px -14px rgba(0, 0, 0, 0.68),
+    0 4px 12px -2px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(240, 239, 231, 0.18);
+}
+
+[data-theme="light"] .ds-hero-score-panel:hover {
+  box-shadow:
+    0 18px 36px -14px rgba(28, 32, 24, 0.2),
+    0 4px 12px -2px rgba(28, 32, 24, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* Clean Nested Tile (no heavy blur stacked inside cards) */
+.ds-glass-tile {
+  position: relative;
+  background: var(--bg-elevated);
+  border: 1px solid var(--glass-card-border);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 0 rgba(240, 239, 231, 0.045);
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease;
+}
+
+[data-theme="light"] .ds-glass-tile {
+  box-shadow: 0 1px 2px rgba(28, 32, 24, 0.04);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ds-glass-tile:hover {
+    transform: translateY(-1px);
+    border-color: var(--glass-card-border-hover);
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.42);
+  }
+  [data-theme="light"] .ds-glass-tile:hover {
+    box-shadow: 0 6px 16px -8px rgba(28, 32, 24, 0.12);
+  }
+}
+
+/* Primary Highlight Card (quiet accent border + very soft top tint) */
+.ds-card-primary {
+  background:
+    linear-gradient(160deg, rgba(var(--accent-primary-rgb), 0.06) 0%, transparent 45%),
+    var(--bg-card);
+  border: 1px solid rgba(var(--accent-primary-rgb), 0.24);
+  box-shadow:
+    0 8px 22px -12px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(240, 239, 231, 0.08);
+}
+
+[data-theme="light"] .ds-card-primary {
+  background:
+    linear-gradient(160deg, rgba(var(--accent-primary-rgb), 0.055) 0%, transparent 45%),
+    #FFFFFF;
+  box-shadow:
+    0 8px 20px -12px rgba(28, 32, 24, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Restrained, tactile buttons */
+.btn-primary {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 14px -6px rgba(var(--accent-primary-rgb), 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+.btn-secondary {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  box-shadow: inset 0 1px 0 rgba(240, 239, 231, 0.06);
+}
+
+[data-theme="light"] .btn-secondary {
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(28, 32, 24, 0.05);
+}
+
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  border-color: var(--glass-card-border-hover);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.35);
+}
+
+/* Calm Eco & Reduced-motion safety */
+.eco-mode .ds-hero-score-panel,
+.eco-mode .topbar,
+.eco-mode .bottom-nav-container,
+.eco-mode .search-box,
+.eco-mode .auth-card,
+.eco-mode .modal {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .stat-card:hover,
+  .ds-glass-tile:hover,
+  .btn-primary:hover,
+  .btn-secondary:hover {
+    transform: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   13. TODAY TASKS STICKY SIDEBAR & HYDRATION SCROLL FIX
+       Ensures the right-hand panel (incl. Hydration Schedule) scrolls cleanly
+       on desktop without getting clipped off-screen under position: sticky.
+   -------------------------------------------------------------------------- */
+.today-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.today-side {
+  width: 100%;
+  max-height: calc(100dvh - var(--topbar-height, 64px) - var(--space-12));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  position: sticky;
+  top: 0;
+  padding-right: 4px;
+  padding-bottom: var(--space-6);
+}
+
+.hydration-scroll-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-right: 4px;
+}
+
+@media (max-width: 1024px) {
+  .today-layout {
+    grid-template-columns: 1fr;
+  }
+  .today-side {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+    width: 100%;
+  }
+  .hydration-scroll-list {
+    max-height: 320px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   14. VIEWPORT-FITTED DESKTOP LAYOUTS (Calendar & Sidebar Density)
+       Eliminates unnecessary scrolling when content fits in one desktop frame.
+   -------------------------------------------------------------------------- */
+.calendar-layout {
+  display: flex;
+  gap: var(--space-4);
+  height: calc(100dvh - var(--topbar-height, 64px) - (var(--page-pad-y) * 2));
+  min-height: 520px;
+  align-items: stretch;
+}
+
+.calendar-main-col {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calendar-month-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px;
+}
+
+.calendar-days-grid {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(50px, 1fr);
+  gap: 6px;
+}
+
+.calendar-layout .cal-day {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: 50px;
+  padding: 6px 8px;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+.calendar-detail-panel {
+  width: 356px;
+  flex-shrink: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.calendar-detail-card {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+  overflow: hidden;
+}
+
+.calendar-detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -4px;
+  padding: 0 4px 4px;
+}
+
+@media (max-width: 1100px) {
+  .calendar-layout {
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  .calendar-month-card {
+    flex: none;
+  }
+  .calendar-days-grid {
+    grid-auto-rows: minmax(58px, auto);
+  }
+  .calendar-layout .cal-day {
+    aspect-ratio: 1;
+    height: auto;
+  }
+  .calendar-detail-panel {
+    width: 100%;
+    height: auto;
+    margin-top: var(--space-2);
+  }
+  .calendar-detail-card {
+    height: auto;
+    overflow: visible;
+  }
+  .calendar-detail-scroll {
+    overflow-y: visible;
+  }
+}
+
+/* Compact expanded sidebar vertical rhythm on desktop (mobile keeps 48px touch targets) */
+@media (min-width: 769px) {
+  .sidebar:not(.collapsed) .nav-section-label {
+    padding: 6px 10px 3px;
+    font-size: 9.5px;
+  }
+  .sidebar:not(.collapsed) .nav-item {
+    padding: 6.5px 10px;
+    gap: 10px;
+    font-size: 13px;
+  }
+}
+
+/* Compact Diary initial frame helper */
+/* Calm hardware-accelerated card hover utility (zero JS spring overhead in lists) */
+.hover-lift {
+  transition: transform 140ms var(--ease-standard), border-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift:hover {
+    transform: translate3d(0, -2px, 0);
+    border-color: var(--border-strong) !important;
+  }
+}
+
+.diary-page-compact {
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+

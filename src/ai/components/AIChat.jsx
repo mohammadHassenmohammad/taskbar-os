@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Icon } from '../../components/common/Icon';
 import {
   Send,
   Plus,
@@ -15,7 +16,7 @@ import {
   Bot,
   Mic, MicOff, Volume2, VolumeX,
   Compass, Archive, Shield, Zap, ChevronLeft, ChevronRight
-} from 'lucide-react';
+} from '../../components/common/icons';
 import AIMessage from './AIMessage';
 import { voiceManager, VOICE_STATES } from '../voice/voiceStateManager';
 import { indicParlerTTS } from '../voice/tts/indicParlerProvider';

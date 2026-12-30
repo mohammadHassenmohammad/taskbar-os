@@ -1,3 +1,4 @@
+import { Icon } from '../components/common/Icon';
 import { useState, useEffect } from 'react';
 import { useStore, MUSCLE_GROUPS, calculateLevel } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,7 +7,7 @@ import {
   ChevronRight, ChevronLeft, X, Play, TrendingUp, Settings2,
   RotateCcw, Target, Hash, Zap, Search, Activity, Award, Check,
   Info, Square, Sparkles, Trophy, Dumbbell
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format, addDays, subDays } from 'date-fns';
 import { toast } from 'react-hot-toast';
 import Confetti from 'react-confetti';
@@ -15,7 +16,7 @@ import { estimateStrengthWorkoutCalories } from '../lib/calorieBurnService';
 // ─── Motivational Data ───────────────────────────────────────────────────────
 const MUSCLE_COLORS = {
   Chest: '#E11D48', Back: '#2563EB', Legs: '#059669', Core: '#7C3AED',
-  Shoulders: '#EA580C', Arms: '#DB2777', Cardio: '#0891B2', 'Full Body': '#4F46E5', Flexibility: '#14b8a6',
+  Shoulders: '#EA580C', Arms: '#DB2777', Cardio: '#0891B2', 'Full Body': '#B7C96B', Flexibility: '#14b8a6',
 };
 const QUOTES = {
   Chest:    ['Pain is temporary. Pride is forever.','Push through the burn.','Every rep builds the warrior.'],
@@ -35,11 +36,11 @@ function getWorkoutQuote(schedName = '') {
   return QUOTES.default[new Date().getDate() % QUOTES.default.length];
 }
 function getPrimaryColor(exercises = []) {
-  return MUSCLE_COLORS[exercises[0]?.muscle] || '#6e6aff';
+  return MUSCLE_COLORS[exercises[0]?.muscle] || 'var(--accent-primary)';
 }
 
 const RestTimer = ({ restTimer, stopRestTimer }) => {
-  const { setRestTimer } = useStore();
+  const setRestTimer = useStore((s) => s.setRestTimer);
   if (!restTimer.running && restTimer.timeLeft === 0) return null;
   const pct = restTimer.duration > 0 ? (restTimer.timeLeft / restTimer.duration) * 100 : 0;
   const r = 26, circ = 2 * Math.PI * r;
@@ -62,14 +63,13 @@ const RestTimer = ({ restTimer, stopRestTimer }) => {
         exit={{ y: 100, opacity: 0, scale: 0.9 }}
         transition={{ type: 'spring', damping: 20, stiffness: 150 }}
         style={{
-          position: 'fixed', bottom: 30, right: 30, zIndex: 99999,
-          background: 'rgba(15, 17, 26, 0.9)',
-          backdropFilter: 'blur(16px)',
-          color: 'white',
-          padding: '18px 22px', borderRadius: '24px',
+          position: 'fixed', bottom: 28, right: 28, zIndex: 'var(--z-modal)',
+          background: 'var(--bg-card)',
+          color: 'var(--text-primary)',
+          padding: '16px 20px', borderRadius: 'var(--radius-xl)',
           display: 'flex', alignItems: 'center', gap: 16,
-          boxShadow: '0 20px 80px rgba(0, 0, 0, 0.8), 0 0 20px rgba(124, 58, 237, 0.3)',
-          border: '1px solid rgba(255,255,255,0.12)', minWidth: 320,
+          boxShadow: 'var(--shadow-floating)',
+          border: '1px solid var(--glass-border-active)', minWidth: 312,
         }}
       >
         <div style={{ position: 'relative', width: 60, height: 60, flexShrink: 0 }}>
@@ -83,37 +83,35 @@ const RestTimer = ({ restTimer, stopRestTimer }) => {
             />
             <defs>
               <linearGradient id="timerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#8b5cf6" />
-                <stop offset="100%" stopColor="#ec4899" />
+                <stop offset="0%" stopColor="var(--accent-primary)" />
+                <stop offset="100%" stopColor="var(--accent-secondary)" />
               </linearGradient>
             </defs>
           </svg>
-          <motion.div 
-            animate={{ scale: [1, 1.05, 1] }}
-            transition={{ duration: 1, repeat: Infinity }}
-            style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>
+          <div
+            style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
             {restTimer.timeLeft}s
-          </motion.div>
+          </div>
         </div>
         
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 9, fontWeight: 900, opacity: 0.5, textTransform: 'uppercase', letterSpacing: 1.5, color: '#a78bfa' }}>REST INTERVAL</div>
-          <div style={{ fontSize: 24, fontWeight: 950, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ fontSize: 9, fontWeight: 900, opacity: 0.7, textTransform: 'uppercase', letterSpacing: 1.5, color: 'var(--accent-secondary)' }}>REST INTERVAL</div>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
             {Math.floor(restTimer.timeLeft/60)}:{String(restTimer.timeLeft%60).padStart(2,'0')}
           </div>
           
           {/* Controls: -15s, Pause, +15s */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-            <button onClick={() => handleAddSec(-15)} style={{ padding: '2px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.08)', color: 'white', border: 'none', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>-15s</button>
-            <button onClick={handleTogglePause} style={{ padding: '2px 8px', borderRadius: 8, background: 'rgba(139,92,246,0.2)', color: '#a78bfa', border: '1px solid rgba(139,92,246,0.4)', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>
+            <button onClick={() => handleAddSec(-15)} style={{ padding: '3px 9px', borderRadius: 6, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>-15s</button>
+            <button onClick={handleTogglePause} style={{ padding: '3px 9px', borderRadius: 6, background: 'rgba(var(--accent-primary-rgb), 0.14)', color: 'var(--accent-primary)', border: '1px solid rgba(var(--accent-primary-rgb), 0.32)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
               {restTimer.running ? 'Pause' : 'Resume'}
             </button>
-            <button onClick={() => handleAddSec(15)} style={{ padding: '2px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.08)', color: 'white', border: 'none', fontSize: 10, fontWeight: 800, cursor: 'pointer' }}>+15s</button>
+            <button onClick={() => handleAddSec(15)} style={{ padding: '3px 9px', borderRadius: 6, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>+15s</button>
           </div>
         </div>
 
-        <button onClick={stopRestTimer} title="Skip Rest" style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '12px', color: 'white', padding: '6px 12px', fontSize: 11, fontWeight: 800, cursor: 'pointer', flexShrink: 0 }}>
-          Skip ➔
+        <button onClick={stopRestTimer} title="Skip Rest" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)', color: 'var(--text-primary)', padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>
+          Skip
         </button>
       </motion.div>
     </AnimatePresence>
@@ -189,7 +187,7 @@ export default function Gym() {
       if (age > TWO_HOURS) {
         console.warn('[Fitness OS] Auto-clearing stale timer:', activeTimer);
         clearActiveTimer();
-        toast.success('Stale timer cleared — Gym unlocked! ⚡', { icon: '🔓' });
+        toast.success('Stale timer cleared — Gym unlocked! ⚡');
       }
     }
   }, [activeTimer, clearActiveTimer]);
@@ -243,7 +241,7 @@ export default function Gym() {
 
     const muscleColors = {
       Chest: '#f97316', Back: '#3b82f6', Legs: '#22c55e', Core: '#a855f7',
-      Shoulders: '#06b6d4', Arms: '#f59e0b', Cardio: '#ef4444', 'Full Body': '#ec4899',
+      Shoulders: '#06b6d4', Arms: '#f59e0b', Cardio: '#ef4444', 'Full Body': '#B7C96B',
     };
 
     const heroColor = getPrimaryColor(exercises);
@@ -293,9 +291,9 @@ export default function Gym() {
             const isActive = dow === activeDow_;
             const isToday_ = dow === todayDow_;
             const isRest = !s?.exercises?.length;
-            const col = isRest ? 'var(--border-default)' : (MUSCLE_COLORS[s.exercises[0]?.muscle] || '#6e6aff');
+            const col = isRest ? 'var(--border-default)' : (MUSCLE_COLORS[s.exercises[0]?.muscle] || 'var(--accent-primary)');
             return (
-              <motion.button key={dow} whileHover={{ scale: 1.06 }} whileTap={{ scale: 0.93 }}
+              <motion.button key={dow} whileHover={{ y: -2 }} whileTap={{ scale: 0.97 }}
                 onClick={() => { const b=new Date(),t=new Date(b); t.setDate(b.getDate()+(dow-todayDow_)); setGymActiveDate(format(t,'yyyy-MM-dd')); }}
                 style={{
                   flexShrink:0, display:'flex', flexDirection:'column', alignItems:'center', gap:5,
@@ -352,7 +350,7 @@ export default function Gym() {
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:12 }}>
                   <div style={{ flex:1 }}>
                     <div style={{ fontSize:10, fontWeight:900, color:heroColor, textTransform:'uppercase', letterSpacing:2.5, marginBottom:6 }}>
-                      {isToday ? "⚡ Today's Mission" : `📅 ${format(new Date(gymActiveDate+'T12:00:00'),'EEEE')}`}
+                      {isToday ? "Today's Mission" : `📅 ${format(new Date(gymActiveDate+'T12:00:00'),'EEEE')}`}
                     </div>
                     <div style={{ fontSize:22, fontWeight:900, color:'var(--text-primary)', letterSpacing:-0.5, lineHeight:1.2 }}>{sched.name}</div>
                     <div style={{ fontSize:12, color:'var(--text-muted)', marginTop:8, fontStyle:'italic', lineHeight:1.5, maxWidth:400 }}>
@@ -391,7 +389,7 @@ export default function Gym() {
                     {[
                       { icon: '🏋️', label: 'Sets', value: `${liveCompletedSets}/${totalSets}` },
                       { icon: '📦', label: 'Volume', value: `${liveVolumeKg.toLocaleString()}kg` },
-                      { icon: '🔥', label: 'Est. Kcal', value: `~${estCalResult.estimatedCalories}` },
+                      { icon: 'flame', label: 'Est. Kcal', value: `~${estCalResult.estimatedCalories}` },
                       { icon: '⚡', label: 'XP So Far', value: `+${liveXP}` },
                     ].map(stat => (
                       <div key={stat.label} style={{ textAlign:'center', padding:'8px 4px', borderRadius:'var(--radius-md)', background:'rgba(255,255,255,0.03)', border:'1px solid var(--border-subtle)' }}>
@@ -408,7 +406,7 @@ export default function Gym() {
                 <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize:10, fontWeight:800, color:'var(--text-muted)', textTransform:'uppercase', letterSpacing:1 }}>Session Progress</span>
                   <span style={{ fontSize:11, fontWeight:900, color: progressPct===100 ? '#22c55e' : heroColor }}>
-                    {doneSets}/{totalSets} sets {progressPct===100 ? '🔥' : `(${progressPct}%)`}
+                    {doneSets}/{totalSets} sets {progressPct===100 ? '✓' : `(${progressPct}%)`}
                   </span>
                 </div>
                 <div style={{ height:10, background:'var(--bg-elevated)', borderRadius:'var(--radius-full)', overflow:'hidden' }}>
@@ -432,7 +430,7 @@ export default function Gym() {
             const doneCount = currentWorkout ? ex.sets?.filter(s => s.completed).length : 0;
             const exPct = Math.round((doneCount / numSets) * 100);
             const allExDone = doneCount === numSets && numSets > 0;
-            const tagColor = muscleColors[ex.muscle] || '#6e6aff';
+            const tagColor = muscleColors[ex.muscle] || 'var(--accent-primary)';
 
             const allSetsDoneForEx = currentWorkout && ex.sets?.every(s => s.completed);
             const isExActive = activeTimer?.id === ex.id && activeTimer?.type === 'exercise';
@@ -445,20 +443,18 @@ export default function Gym() {
                 className="card exercise-card-premium"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ 
-                  opacity: isOtherExActive ? 0.4 : 1, 
+                  opacity: isOtherExActive ? 0.5 : 1, 
                   y: 0,
-                  scale: isExActive ? 1.02 : 1,
-                  boxShadow: isExActive ? `0 0 40px ${tagColor}30` : 'var(--shadow-md)',
-                  border: isExActive ? `2px solid ${tagColor}` : allExDone ? '1.5px solid var(--color-success)' : '1px solid var(--border-subtle)',
+                  boxShadow: isExActive ? `0 8px 28px -8px ${tagColor}40` : 'var(--shadow-surface)',
+                  border: isExActive ? `1.5px solid ${tagColor}` : allExDone ? '1px solid var(--color-success)' : '1px solid var(--border-subtle)',
                 }}
                 style={{
                   padding: 0,
                   overflow: 'hidden',
                   background: isExActive 
-                    ? `linear-gradient(135deg, var(--bg-card) 0%, ${tagColor}08 100%)` 
-                    : allExDone ? 'rgba(34, 197, 94, 0.03)' : 'var(--bg-card)',
-                  transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                  filter: isOtherExActive ? 'grayscale(0.8) blur(0.5px)' : 'none',
+                    ? `linear-gradient(155deg, ${tagColor}0c 0%, var(--bg-card) 48%)` 
+                    : allExDone ? 'rgba(114, 169, 154, 0.04)' : 'var(--bg-card)',
+                  transition: 'opacity 180ms ease, border-color 180ms ease, box-shadow 200ms ease',
                   pointerEvents: isOtherExActive ? 'none' : 'auto'
                 }}
               >
@@ -481,7 +477,7 @@ export default function Gym() {
                   </div>
                   <div style={{ flex: 1, minWidth: 200 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 2 }}>
-                      <span style={{ fontSize: 18, fontWeight: 950, color: allExDone ? 'var(--color-success)' : 'var(--text-primary)', letterSpacing: -0.8 }}>{ex.name}</span>
+                      <span style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: allExDone ? 'var(--color-success)' : 'var(--text-primary)', letterSpacing: '-0.02em' }}>{ex.name}</span>
                       <button 
                         type="button"
                         onClick={() => setShowExDetailModal(ex)}
@@ -524,7 +520,7 @@ export default function Gym() {
                               if (allSetsDoneForEx) {
                                 stopTimer();
                               } else {
-                                toast.error('Incomplete Sequence: Finish all sets first!', { icon: '🚫', style: { borderRadius: '10px', background: '#333', color: '#fff' } });
+                                toast.error('Incomplete Sequence: Finish all sets first!', { style: { borderRadius: '10px', background: '#333', color: '#fff' } });
                               }
                             }}
                             whileTap={allSetsDoneForEx ? { scale: 0.95 } : { x: [-4, 4, -4, 4, 0] }}
@@ -536,19 +532,17 @@ export default function Gym() {
                               fontWeight: 900, fontSize: 13, letterSpacing: 1,
                               boxShadow: allSetsDoneForEx ? '0 8px 20px rgba(239,68,68,0.4)' : 'none',
                               cursor: 'pointer',
-                              transition: 'all 0.3s'
+                              transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease'
                             }}
                           >
                             <Square size={14} fill="currentColor" style={{ marginRight: 8 }} /> FINISH
                           </motion.button>
                           {!allSetsDoneForEx && (
-                            <motion.div 
-                              animate={{ opacity: [0.4, 1, 0.4] }}
-                              transition={{ duration: 2, repeat: Infinity }}
-                              style={{ fontSize: 9, fontWeight: 800, color: 'var(--color-danger)', textTransform: 'uppercase' }}
+                            <div
+                              style={{ fontSize: 9, fontWeight: 800, color: 'var(--color-danger)', textTransform: 'uppercase', opacity: 0.85 }}
                             >
                               Check all sets to unlock
-                            </motion.div>
+                            </div>
                           )}
                         </div>
                       )}
@@ -574,7 +568,7 @@ export default function Gym() {
                             key={set.id}
                             disabled={!isExActive || allExDone}
                             onClick={() => toggleSetComplete(gymActiveDate, ex.id, set.id)}
-                            whileHover={isExActive ? { scale: 1.02, y: -4, background: tagColor + '20' } : {}}
+                            whileHover={isExActive ? { y: -1 } : {}}
                             whileTap={isExActive ? { scale: 0.98 } : {}}
                             className="btn-set-premium"
                             style={{
@@ -584,18 +578,15 @@ export default function Gym() {
                               width: '100%',
                               opacity: (!isExActive && !allExDone) ? 0.4 : 1,
                               cursor: (!isExActive && !allExDone) ? 'not-allowed' : 'pointer',
-                              transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                              boxShadow: set.completed ? `0 10px 25px ${tagColor}25` : 'none',
+                              transition: 'background-color 160ms ease, border-color 160ms ease, transform 140ms ease',
+                              boxShadow: set.completed ? `0 8px 20px ${tagColor}22` : 'none',
                               position: 'relative',
                               overflow: 'hidden'
                             }}
                           >
                             {isExActive && !set.completed && (
-                              <motion.div 
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: [0.05, 0.1, 0.05] }}
-                                transition={{ duration: 2, repeat: Infinity }}
-                                style={{ position: 'absolute', inset: 0, background: tagColor }}
+                              <div
+                                style={{ position: 'absolute', inset: 0, background: tagColor, opacity: 0.06, pointerEvents: 'none' }}
                               />
                             )}
                             <div style={{ 
@@ -603,9 +594,8 @@ export default function Gym() {
                               background: set.completed ? tagColor : 'rgba(255,255,255,0.03)', 
                               border: `2px solid ${set.completed ? tagColor : 'var(--border-strong)'}`, 
                               display:'flex', alignItems:'center', justifyContent:'center',
-                              transition: 'all 0.3s',
-                              boxShadow: isExActive && !set.completed ? `0 0 10px ${tagColor}40` : 'none',
-                              animation: isExActive && !set.completed ? 'pulse-border 2s infinite' : 'none'
+                              transition: 'background-color 160ms ease, border-color 160ms ease, color 160ms ease',
+                              boxShadow: isExActive && !set.completed ? `0 0 8px ${tagColor}30` : 'none',
                             }}>
                               {set.completed && <Check size={14} color="white" strokeWidth={3} />}
                             </div>
@@ -688,8 +678,8 @@ export default function Gym() {
                 <motion.div 
                   animate={{ rotate: [0, 10, -10, 10, 0] }}
                   transition={{ duration: 0.5, delay: 0.5 }}
-                  style={{ fontSize: 64, marginBottom: 16 }}>🏆</motion.div>
-                <div style={{ fontSize: 26, fontWeight: 950, marginBottom: 8, letterSpacing: -1 }}>MISSION ACCOMPLISHED</div>
+                  style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}><Icon icon="award" size={48} className="text-warning" /></motion.div>
+                <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, marginBottom: 8, letterSpacing: '-0.02em' }}>Workout Complete</div>
                 <div style={{ fontSize: 14, opacity: 0.8, fontWeight: 600, maxWidth: 300, margin: '0 auto' }}>
                   You have absolute mastery over this protocol. {totalSets} sets crushed with peak intensity.
                 </div>
@@ -703,7 +693,7 @@ export default function Gym() {
 
   const renderScheduleTab = () => {
     const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const muscleColors = { Chest:'#f97316', Back:'#3b82f6', Legs:'#22c55e', Core:'#a855f7', Shoulders:'#06b6d4', Arms:'#f59e0b', Cardio:'#ef4444', 'Full Body':'#ec4899' };
+    const muscleColors = { Chest:'#f97316', Back:'#3b82f6', Legs:'#22c55e', Core:'#a855f7', Shoulders:'#06b6d4', Arms:'#f59e0b', Cardio:'#ef4444', 'Full Body': '#B7C96B' };
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         <div className="card-glass" style={{ padding: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
@@ -726,13 +716,13 @@ export default function Gym() {
                 style={{ cursor: 'pointer', padding: 0, overflow: 'hidden', border: isToday_ ? '2px solid var(--accent-primary)' : '1px solid var(--border-default)' }}
               >
                 {/* Card Header */}
-                <div style={{ padding: '16px 20px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', background: isToday_ ? 'rgba(110,106,255,0.06)' : 'transparent' }}
+                <div style={{ padding: '16px 20px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', background: isToday_ ? 'var(--bg-card)' : 'transparent' }}
                   onClick={() => setShowScheduleModal(idx)}
                 >
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)' }}>{day}</span>
-                      {isToday_ && <span style={{ fontSize: 9, fontWeight: 900, color: 'var(--accent-primary)', background: 'rgba(110,106,255,0.12)', padding: '2px 8px', borderRadius: 'var(--radius-full)', textTransform: 'uppercase', letterSpacing: 1 }}>Today</span>}
+                      {isToday_ && <span style={{ fontSize: 9, fontWeight: 900, color: 'var(--accent-primary)', background: 'rgba(183, 201, 107, 0.12)', padding: '2px 8px', borderRadius: 'var(--radius-full)', textTransform: 'uppercase', letterSpacing: 1 }}>Today</span>}
                     </div>
                     {sched && <div style={{ fontSize: 12, color: 'var(--accent-primary)', fontWeight: 700, marginTop: 2 }}>{sched.name}</div>}
                   </div>
@@ -750,7 +740,7 @@ export default function Gym() {
                   {sched ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {sched.exercises.map((ex, i) => {
-                        const color = muscleColors[ex.muscle] || '#6e6aff';
+                        const color = muscleColors[ex.muscle] || 'var(--accent-primary)';
                         return (
                           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', borderLeft: `3px solid ${color}` }}>
                             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>{ex.name}</span>
@@ -789,7 +779,7 @@ export default function Gym() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-card)', padding: '8px 16px', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)', boxShadow: '0 8px 30px rgba(0,0,0,0.12)', position: 'relative' }}>
             <button className="btn btn-ghost btn-icon btn-sm" onClick={handlePrevDay} style={{ width: 28, height: 28 }}><ChevronLeft size={14} /></button>
             <div style={{ minWidth: 120 }}>
-              <div style={{ fontSize: 14, fontWeight: 950, color: 'var(--text-primary)', letterSpacing: -0.4, lineHeight: 1.1 }}>{isToday ? 'Today' : format(new Date(gymActiveDate + 'T12:00:00'), 'EEEE')}</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em', lineHeight: 1.15 }}>{isToday ? 'Today' : format(new Date(gymActiveDate + 'T12:00:00'), 'EEEE')}</div>
               <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 1 }}>{format(new Date(gymActiveDate + 'T12:00:00'), 'MMM d, yyyy')}</div>
             </div>
             <button className="btn btn-ghost btn-icon btn-sm" onClick={handleNextDay} style={{ width: 28, height: 28 }}><ChevronRight size={14} /></button>
@@ -806,7 +796,7 @@ export default function Gym() {
               border: '1px solid rgba(255,255,255,0.2)'
             }}
           >
-            🔥 {gamification.gymStreak} DAY STREAK
+            <Icon icon="flame" size={14} /> {gamification.gymStreak} DAY STREAK
           </motion.div>
         )}
       </div>
@@ -891,7 +881,7 @@ export default function Gym() {
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {muscles.map(m => {
-                      const col = MUSCLE_COLORS[m] || '#6e6aff';
+                      const col = MUSCLE_COLORS[m] || 'var(--accent-primary)';
                       const active = libraryFilter === m;
                       return (
                         <button key={m} onClick={() => setLibraryFilter(m)}
@@ -904,7 +894,7 @@ export default function Gym() {
                 {/* Grid */}
                 <div className="grid-3">
                   {filtered.map(ex => {
-                    const col = MUSCLE_COLORS[ex.muscle] || '#6e6aff';
+                    const col = MUSCLE_COLORS[ex.muscle] || 'var(--accent-primary)';
                     return (
                       <motion.div key={ex.id} className="card" whileHover={{ y: -3, borderColor: col }}
                         style={{ cursor: 'pointer', padding: 0, overflow: 'hidden', borderTop: `3px solid ${col}` }}
@@ -986,9 +976,9 @@ export default function Gym() {
                 
                 {/* ── ELITE PERFORMANCE METRICS ── */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-                  <motion.div whileHover={{ y: -5 }} className="card" style={{ background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)', border: '1px solid #4338ca', padding: 20 }}>
+                  <motion.div whileHover={{ y: -3 }} className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-active)', padding: 20 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                      <Zap size={18} color="#818cf8" />
+                      <Zap size={18} color="var(--accent-primary)" />
                       <span style={{ fontSize: 11, fontWeight: 900, color: '#a5b4fc', textTransform: 'uppercase', letterSpacing: 1.5 }}>Total Intensity</span>
                       <button className="btn btn-ghost btn-icon btn-xs" title="Volume = Sets x Reps x Weight. Measures total workload."><Info size={12} color="#a5b4fc" /></button>
                     </div>
@@ -996,7 +986,7 @@ export default function Gym() {
                     <div style={{ fontSize: 11, color: '#a5b4fc', marginTop: 4, fontWeight: 600 }}>Total weight moved all-time</div>
                   </motion.div>
 
-                  <motion.div whileHover={{ y: -5 }} className="card" style={{ background: 'linear-gradient(135deg, #14532d 0%, #166534 100%)', border: '1px solid #15803d', padding: 20 }}>
+                  <motion.div whileHover={{ y: -3 }} className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--accent-health)', padding: 20 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
                       <Activity size={18} color="#4ade80" />
                       <span style={{ fontSize: 11, fontWeight: 900, color: '#86efac', textTransform: 'uppercase', letterSpacing: 1.5 }}>Sets Crushed</span>
@@ -1005,7 +995,7 @@ export default function Gym() {
                     <div style={{ fontSize: 11, color: '#86efac', marginTop: 4, fontWeight: 600 }}>Completed with 100% effort</div>
                   </motion.div>
 
-                  <motion.div whileHover={{ y: -5 }} className="card" style={{ background: 'linear-gradient(135deg, #7c2d12 0%, #9a3412 100%)', border: '1px solid #c2410c', padding: 20 }}>
+                  <motion.div whileHover={{ y: -3 }} className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--accent-secondary)', padding: 20 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
                       <Zap size={18} color="#fb923c" />
                       <span style={{ fontSize: 11, fontWeight: 900, color: '#fdba74', textTransform: 'uppercase', letterSpacing: 1.5 }}>Warpath Streak</span>
@@ -1020,12 +1010,12 @@ export default function Gym() {
                   {/* ── MUSCLE DOMINANCE ── */}
                   <div className="card" style={{ padding: 24, border: '1px solid var(--border-default)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-                      <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>💪 Muscle Dominance</h3>
+                      <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}><Icon icon="dumbbell" size={16} /> Muscle Dominance</h3>
                       <div style={{ fontSize: 10, fontWeight: 900, background: 'var(--bg-elevated)', padding: '4px 10px', borderRadius: 'var(--radius-full)', color: 'var(--text-muted)' }}>BY SET VOLUME</div>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                       {topMuscles.length > 0 ? topMuscles.map(([muscle, count]) => {
-                        const col = MUSCLE_COLORS[muscle] || '#6e6aff';
+                        const col = MUSCLE_COLORS[muscle] || 'var(--accent-primary)';
                         const pct = (count / maxMuscleVal) * 100;
                         return (
                           <div key={muscle}>
@@ -1083,16 +1073,16 @@ export default function Gym() {
                         const dStr = format(d, 'yyyy-MM-dd');
                         const hasWorkout = !!workouts[dStr] && workouts[dStr].exercises?.some(ex => ex.sets?.some(s => s.completed));
                         return (
-                          <motion.div
+                          <div
                             key={i}
-                            whileHover={{ scale: 1.2, zIndex: 10 }}
+                            className="hover-lift"
                             title={dStr}
                             style={{
                               aspectRatio: '1/1',
                               borderRadius: 6,
                               background: hasWorkout ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' : 'var(--bg-elevated)',
                               border: dStr === todayStr ? '2px solid white' : '1px solid var(--border-subtle)',
-                              boxShadow: hasWorkout ? '0 4px 12px rgba(110,106,255,0.4)' : 'none',
+                              boxShadow: hasWorkout ? 'var(--shadow-sm)' : 'none',
                               cursor: 'help'
                             }}
                           />
@@ -1237,11 +1227,11 @@ export default function Gym() {
                     if (Math.abs(diff) > 1.5) genInsights.push({ type: 'info', icon: diff > 0 ? '⬆️' : '⬇️', title: diff > 0 ? 'Mass Gaining Phase' : 'Cutting Phase Detected', body: `Weight shifted ${Math.abs(diff).toFixed(1)}kg (${r[0]}→${r[2]}kg). ${diff > 0 ? 'Track calories for lean gains.' : 'Maintain protein to preserve muscle.'}` });
                   }
                   if (genInsights.length === 0) genInsights.push({ type: 'success', icon: '✅', title: 'All Systems Nominal', body: 'Frequency, volume, and balance within optimal parameters.' });
-                  const cs = { danger: { bg:'rgba(239,68,68,0.08)', bd:'rgba(239,68,68,0.3)', tx:'#ef4444' }, warning: { bg:'rgba(245,158,11,0.08)', bd:'rgba(245,158,11,0.3)', tx:'#f59e0b' }, success: { bg:'rgba(16,185,129,0.08)', bd:'rgba(16,185,129,0.3)', tx:'#10b981' }, info: { bg:'rgba(99,102,241,0.08)', bd:'rgba(99,102,241,0.3)', tx:'#6366f1' } };
+                  const cs = { danger: { bg:'rgba(239,68,68,0.08)', bd:'rgba(239,68,68,0.3)', tx:'#ef4444' }, warning: { bg:'rgba(245,158,11,0.08)', bd:'rgba(245,158,11,0.3)', tx:'#f59e0b' }, success: { bg:'rgba(16,185,129,0.08)', bd:'rgba(16,185,129,0.3)', tx:'#10b981' }, info: { bg:'rgba(183, 201, 107, 0.08)', bd:'rgba(183, 201, 107, 0.3)', tx:'var(--accent-primary)' } };
                   return (
                     <div className="card" style={{ padding: 24 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
-                        <div style={{ padding: 10, background: 'rgba(139,92,246,0.12)', borderRadius: 14 }}><Sparkles size={22} color="#8b5cf6" /></div>
+                        <div style={{ padding: 10, background: 'rgba(183, 201, 107, 0.12)', borderRadius: 14 }}><Sparkles size={22} color="var(--accent-primary)" /></div>
                         <div>
                           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>Tactical Intelligence Report</h3>
                           <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginTop: 2 }}>Auto-generated from {statsWorkouts.length} sessions (28 days)</div>
@@ -1439,14 +1429,14 @@ export default function Gym() {
         {showExDetailModal && (() => {
           const ex = showExDetailModal;
           const libEx = exerciseLibrary.find(l => l.name === ex.name) || ex;
-          const col = MUSCLE_COLORS[ex.muscle] || '#6e6aff';
+          const col = MUSCLE_COLORS[ex.muscle] || 'var(--accent-primary)';
           const exPrs = (personalRecords || []).filter(pr => pr.exerciseName === ex.name);
           const bestPR = exPrs.sort((a,b) => (b.weight || 0) - (a.weight || 0))[0];
 
           return (
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(10px)', zIndex: 99998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
             >
               <motion.div
                 initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
@@ -1454,7 +1444,7 @@ export default function Gym() {
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                   <div>
-                    <div style={{ fontSize: 20, fontWeight: 950, color: 'var(--text-primary)', letterSpacing: -0.5 }}>{ex.name}</div>
+                    <div style={{ fontFamily: 'var(--font-display)', fontSize: 19, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>{ex.name}</div>
                     <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                       <span style={{ fontSize: 10, fontWeight: 800, background: col, color: 'white', padding: '2px 8px', borderRadius: 'var(--radius-full)', textTransform: 'uppercase' }}>{ex.muscle}</span>
                       <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600, background: 'var(--bg-elevated)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>{libEx.equipment || 'Bodyweight'}</span>
@@ -1467,7 +1457,7 @@ export default function Gym() {
                   
                   {/* Form Cues & Guidance */}
                   <div style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 16, border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: 11, fontWeight: 900, color: col, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}>💡 Form Cues & Guidance</div>
+                    <div style={{ fontSize: 11, fontWeight: 900, color: col, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6 }}><Icon icon="sparkles" size={14} /> Form Cues & Guidance</div>
                     <div style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                       {libEx.instructions || 'Maintain controlled movement, avoid using momentum, and focus on full range of motion.'}
                     </div>
@@ -1476,7 +1466,7 @@ export default function Gym() {
                   {/* Purpose */}
                   {libEx.purpose && (
                     <div style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 16, border: '1px solid var(--border-subtle)' }}>
-                      <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>🎯 Purpose</div>
+                      <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}><Icon icon="target" size={14} /> Purpose</div>
                       <div style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{libEx.purpose}</div>
                     </div>
                   )}
@@ -1484,12 +1474,12 @@ export default function Gym() {
                   {/* Personal Best Record */}
                   <div style={{ padding: 14, background: 'rgba(139,92,246,0.1)', borderRadius: 16, border: '1px solid rgba(139,92,246,0.3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <div style={{ fontSize: 10, fontWeight: 900, color: '#a78bfa', textTransform: 'uppercase', letterSpacing: 1 }}>Personal Record</div>
+                      <div style={{ fontSize: 10, fontWeight: 900, color: 'var(--accent-secondary)', textTransform: 'uppercase', letterSpacing: 1 }}>Personal Record</div>
                       <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)', marginTop: 2 }}>
                         {bestPR ? `${bestPR.weight}kg × ${bestPR.reps} reps` : 'No PR recorded yet'}
                       </div>
                     </div>
-                    <Trophy size={24} color="#a78bfa" />
+                    <Trophy size={24} color="var(--accent-secondary)" />
                   </div>
 
                 </div>
@@ -1508,7 +1498,7 @@ export default function Gym() {
         {showBuilderModal && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(10px)', zIndex: 99998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
@@ -1517,7 +1507,7 @@ export default function Gym() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Dumbbell size={22} color="var(--accent-primary)" />
-                  <h3 style={{ fontSize: 18, fontWeight: 950, color: 'var(--text-primary)', margin: 0 }}>Custom Workout Builder</h3>
+                  <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Custom Workout Builder</h3>
                 </div>
                 <button onClick={() => setShowBuilderModal(false)} className="btn btn-ghost btn-icon btn-sm"><X size={18}/></button>
               </div>
@@ -1616,7 +1606,7 @@ export default function Gym() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(12px)', zIndex: 99998, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+              style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.68)', zIndex: 'var(--z-modal)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
             >
               <motion.div
                 initial={{ scale: 0.8, y: 40, opacity: 0 }}
@@ -1632,7 +1622,7 @@ export default function Gym() {
                     transition={{ duration: 0.6, delay: 0.3 }}
                     style={{ fontSize: 56, marginBottom: 12 }}
                   >🏆</motion.div>
-                  <div style={{ fontSize: 24, fontWeight: 950, color: 'var(--text-primary)', letterSpacing: -1 }}>WORKOUT COMPLETE</div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>Workout Complete</div>
                   <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600, marginTop: 4 }}>{w.name || 'Strength Session'}</div>
                 </div>
 
@@ -1642,9 +1632,9 @@ export default function Gym() {
                     { emoji: '⏱', label: 'Duration', value: `${durationMins} min` },
                     { emoji: '🏋️', label: 'Sets Completed', value: completedSets.length },
                     { emoji: '📦', label: 'Total Volume', value: `${totalVolume.toLocaleString()} kg` },
-                    { emoji: '🔥', label: 'Est. Calories', value: `~${estCal} kcal` },
+                    { icon: 'flame', label: 'Est. Calories', value: `~${estCal} kcal` },
                     { emoji: '⚡', label: 'XP Earned', value: `+${xpEarned} XP` },
-                    { emoji: '🏆', label: 'New PRs', value: newPRs.length },
+                    { icon: 'trophy', label: 'New PRs', value: newPRs.length },
                   ].map(stat => (
                     <div key={stat.label} style={{ background: 'var(--bg-elevated)', borderRadius: 16, padding: '14px 16px', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
                       <div style={{ fontSize: 20, marginBottom: 4 }}>{stat.emoji}</div>
@@ -1657,11 +1647,11 @@ export default function Gym() {
                 {/* PRs Section */}
                 {newPRs.length > 0 && (
                   <div style={{ background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 16, padding: '14px 18px', marginBottom: 20 }}>
-                    <div style={{ fontSize: 11, fontWeight: 900, color: '#a78bfa', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>🏅 New Personal Records</div>
+                    <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--accent-secondary)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>New Personal Records</div>
                     {newPRs.map(pr => (
                       <div key={pr.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid rgba(139,92,246,0.1)' }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{pr.exerciseName}</div>
-                        <div style={{ fontSize: 12, fontWeight: 900, color: '#a78bfa' }}>{pr.weight}kg × {pr.reps} reps</div>
+                        <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--accent-secondary)' }}>{pr.weight}kg × {pr.reps} reps</div>
                       </div>
                     ))}
                   </div>
@@ -1690,7 +1680,7 @@ export default function Gym() {
                 {/* Streak */}
                 {gamification.gymStreak > 0 && (
                   <div style={{ textAlign: 'center', marginBottom: 20 }}>
-                    <span style={{ fontSize: 22 }}>🔥</span>
+                    <Icon icon="flame" size={20} className="text-warning" />
                     <span style={{ fontSize: 14, fontWeight: 900, color: '#f97316', marginLeft: 6 }}>
                       {gamification.gymStreak} Day Workout Streak!
                     </span>

@@ -1,3 +1,4 @@
+import { Icon } from '../components/common/Icon';
 import { useState } from 'react';
 import { useStore, NOTIFICATION_SOUNDS } from '../store/useStore'; // Sync Heartbeat: 1778478600
 import { playNotificationSound } from '../lib/audio';
@@ -7,7 +8,7 @@ import {
   Volume2, Zap, Shield, User, Globe, Coffee, Monitor, 
   Cloud, RefreshCw, Mail, Lock, Target, Key, Play, Database, Plus, Minus,
   FileText, AlertTriangle, X, Check, Brain, Cpu, ShieldCheck
-} from 'lucide-react';
+} from '../components/common/icons';
 import { aiService } from '../ai/services/aiService';
 import { aiMemoryService } from '../ai/services/aiMemoryService';
 import toast from 'react-hot-toast';
@@ -92,7 +93,7 @@ export default function Settings() {
       const res = await aiService.testConnection();
       setDiagnosticResult(res);
       if (res.connected) {
-        toast.success(`Connected to Gemini (${res.activeModel}) in ${res.latencyMs || 0}ms! 🚀`);
+        toast.success(`Connected to Gemini (${res.activeModel}) in ${res.latencyMs || 0}ms!`);
       } else {
         toast.error(res.error || 'Connection failed', { icon: '⚠️' });
       }
@@ -129,7 +130,7 @@ export default function Settings() {
 
   const handleSave = () => {
     updateSettings(localSettings);
-    toast.success('System protocols updated! ⚡');
+    toast.success('System protocols updated!');
   };
 
   const handlePasswordChange = async () => {
@@ -137,7 +138,7 @@ export default function Settings() {
     setIsChangingPass(true);
     try {
       await updateUserPassword(newPassword);
-      toast.success('Security credentials updated! 🔒');
+      toast.success('Security credentials updated!');
       setNewPassword('');
     } catch (err) {
       toast.error(err.message || 'Failed to update password.');
@@ -197,7 +198,7 @@ export default function Settings() {
   const handleReset = () => {
     if (window.confirm('⚠️ WARNING: This will permanently purge all mission intelligence and reset your profile. This action cannot be undone. Proceed?')) {
       resetAccount();
-      toast.success('System purge complete. OS recalibrated. 🛡️');
+      toast.success('System purge complete. OS recalibrated.');
     }
   };
 
@@ -228,12 +229,12 @@ export default function Settings() {
     waterGoal: user?.waterGoal || '2.5'
   }));
 
-  const { updateProfile } = useStore();
+  const updateProfile = useStore((s) => s.updateProfile);
 
   const handleProfileSave = async () => {
     try {
       await updateProfile(profileForm);
-      toast.success('Profile Intelligence Synchronized! ⚡');
+      toast.success('Profile Intelligence Synchronized!');
     } catch {
       toast.error('Failed to update profile.');
     }
@@ -257,9 +258,9 @@ export default function Settings() {
               display: 'flex', alignItems: 'center', gap: 12, padding: '14px 18px', borderRadius: 16,
               background: activeTab === tab.id ? 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' : 'transparent',
               color: activeTab === tab.id ? 'white' : 'var(--text-secondary)',
-              border: 'none', cursor: 'pointer', transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)', textAlign: 'left',
+              border: 'none', cursor: 'pointer', transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1)', textAlign: 'left',
               fontWeight: activeTab === tab.id ? 800 : 600, fontSize: 14,
-              boxShadow: activeTab === tab.id ? '0 10px 20px rgba(99, 102, 241, 0.2)' : 'none'
+              boxShadow: 'var(--shadow-sm)'
             }}
           >
             <tab.icon size={18} />
@@ -401,8 +402,8 @@ export default function Settings() {
                     onClick={() => theme !== 'light' && toggleTheme()}
                     style={{ 
                       padding: 24, borderRadius: 20, border: `2px solid ${theme === 'light' ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
-                      background: theme === 'light' ? 'white' : 'var(--bg-elevated)', cursor: 'pointer', transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                      boxShadow: theme === 'light' ? '0 10px 30px rgba(99, 102, 241, 0.15)' : 'none'
+                      background: theme === 'light' ? 'white' : 'var(--bg-elevated)', cursor: 'pointer', transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                      boxShadow: 'var(--shadow-sm)'
                     }}>
                     <Sun size={28} color={theme === 'light' ? 'var(--accent-primary)' : 'var(--text-muted)'} />
                     <div style={{ marginTop: 14, fontWeight: 800, fontSize: 15, color: theme === 'light' ? 'var(--text-primary)' : 'var(--text-muted)' }}>Light Mode</div>
@@ -412,8 +413,8 @@ export default function Settings() {
                     onClick={() => theme !== 'dark' && toggleTheme()}
                     style={{ 
                       padding: 24, borderRadius: 20, border: `2px solid ${theme === 'dark' ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
-                      background: theme === 'dark' ? '#0d0e14' : 'var(--bg-elevated)', cursor: 'pointer', transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                      boxShadow: theme === 'dark' ? '0 10px 30px rgba(99, 102, 241, 0.15)' : 'none'
+                      background: theme === 'dark' ? '#0d0e14' : 'var(--bg-elevated)', cursor: 'pointer', transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                      boxShadow: 'var(--shadow-sm)'
                     }}>
                     <Moon size={28} color={theme === 'dark' ? 'var(--accent-primary)' : 'var(--text-muted)'} />
                     <div style={{ marginTop: 14, fontWeight: 800, fontSize: 15, color: theme === 'dark' ? 'white' : 'var(--text-muted)' }}>Dark Mode</div>
@@ -537,8 +538,8 @@ export default function Settings() {
                               fontWeight: 700,
                               padding: '2px 8px',
                               borderRadius: 6,
-                              background: 'rgba(99, 102, 241, 0.1)',
-                              border: '1px solid rgba(99, 102, 241, 0.25)',
+                              background: 'rgba(183, 201, 107, 0.12)',
+                              border: '1px solid var(--border-subtle)',
                               color: 'var(--accent-primary)'
                             }}
                           >
@@ -564,7 +565,7 @@ export default function Settings() {
                   )}
 
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                    💡 <strong>Self-Healing Discovery:</strong> TaskBar OS dynamically calls Google's <code>ListModels</code> API to discover and select available generative models, with automatic fallback if a model alias is deprecated.
+                    <Icon icon="sparkles" size={14} /> <strong>Self-Healing Discovery:</strong> TaskBar OS dynamically calls Google's <code>ListModels</code> API to discover and select available generative models, with automatic fallback if a model alias is deprecated.
                   </div>
                 </div>
 
@@ -779,7 +780,7 @@ export default function Settings() {
                 ].map((s) => (
                   <div key={s.key} style={{ padding: '20px', background: 'var(--bg-elevated)', borderRadius: 24, border: '1.5px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                        <div style={{ padding: 10, background: 'rgba(99, 102, 241, 0.1)', borderRadius: 14, color: 'var(--accent-primary)' }}>
+                        <div style={{ padding: 10, background: 'rgba(183, 201, 107, 0.12)', borderRadius: 14, color: 'var(--accent-primary)' }}>
                            <s.icon size={20} />
                         </div>
                         <div>
@@ -935,8 +936,7 @@ export default function Settings() {
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(0,0,0,0.8)',
-              backdropFilter: 'blur(8px)',
+              background: 'rgba(8, 10, 8, 0.82)',
               zIndex: 99999,
               display: 'flex',
               alignItems: 'center',
@@ -960,7 +960,7 @@ export default function Settings() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)' }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(183, 201, 107, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent-primary)' }}>
                     <Database size={20} />
                   </div>
                   <div>
@@ -992,7 +992,7 @@ export default function Settings() {
               </div>
 
               {/* Pre-restore backup safeguard */}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'rgba(99,102,241,0.06)', borderRadius: 12, border: '1px solid rgba(99,102,241,0.2)', marginBottom: 20, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)', marginBottom: 20, cursor: 'pointer' }}>
                 <input 
                   type="checkbox" 
                   checked={createPreBackup} 

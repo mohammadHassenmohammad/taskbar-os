@@ -78,7 +78,7 @@ export default function JarvisHologramSphere({
       const rotZ = time * 0.18;
 
       // 1. HUD VIEWPORT CORNER BRACKETS & RETICLES (Identical to Stark HUD Reference)
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+      ctx.strokeStyle = 'rgba(183, 201, 107, 0.45)';
       ctx.lineWidth = 1.2;
 
       const pad = 12;
@@ -113,7 +113,7 @@ export default function JarvisHologramSphere({
       ctx.stroke();
 
       // Top Telemetry Header Bar
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.25)';
+      ctx.fillStyle = 'rgba(183, 201, 107, 0.25)';
       ctx.fillRect(pad + arm + 6, pad, size - (pad + arm) * 2 - 12, 2);
 
       // Micro ticks on top bar
@@ -124,23 +124,23 @@ export default function JarvisHologramSphere({
 
       // Telemetry Status Labels
       ctx.font = '8px monospace';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
+      ctx.fillStyle = 'rgba(183, 201, 107, 0.7)';
       ctx.fillText('SYS.LOC // 40.7128°N', pad + 4, size - pad - 6);
       ctx.fillText(isSpeaking ? 'VOCAL.OUT // ACTIVE' : isListening ? 'MIC.IN // LISTENING' : 'NEURAL.CORE // NOMINAL', size - pad - 110, size - pad - 6);
 
       // 2. RADIAL BACKGROUND GLOW & CONCENTRIC RADAR RINGS
       const bgGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, baseR * 1.5);
       if (isSpeaking) {
-        bgGlow.addColorStop(0, 'rgba(0, 240, 255, 0.25)');
+        bgGlow.addColorStop(0, 'rgba(183, 201, 107, 0.25)');
         bgGlow.addColorStop(0.5, 'rgba(14, 165, 233, 0.12)');
         bgGlow.addColorStop(1, 'transparent');
       } else if (isListening) {
-        bgGlow.addColorStop(0, 'rgba(0, 240, 255, 0.2)');
-        bgGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.1)');
+        bgGlow.addColorStop(0, 'rgba(183, 201, 107, 0.2)');
+        bgGlow.addColorStop(0.5, 'rgba(114, 169, 154, 0.15)');
         bgGlow.addColorStop(1, 'transparent');
       } else {
-        bgGlow.addColorStop(0, 'rgba(0, 240, 255, 0.12)');
-        bgGlow.addColorStop(0.6, 'rgba(2, 132, 199, 0.05)');
+        bgGlow.addColorStop(0, 'rgba(183, 201, 107, 0.12)');
+        bgGlow.addColorStop(0.6, 'rgba(114, 169, 154, 0.08)');
         bgGlow.addColorStop(1, 'transparent');
       }
       ctx.fillStyle = bgGlow;
@@ -156,7 +156,7 @@ export default function JarvisHologramSphere({
 
       // Segmented outer arc brackets (4 large quadrants with gaps)
       ctx.lineWidth = 2;
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+      ctx.strokeStyle = 'rgba(183, 201, 107, 0.4)';
       for (let q = 0; q < 4; q++) {
         const start = q * (Math.PI / 2) + 0.15;
         const end = (q + 1) * (Math.PI / 2) - 0.15;
@@ -167,7 +167,7 @@ export default function JarvisHologramSphere({
 
       // Micro teeth / tick marks along outer perimeter
       ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.strokeStyle = 'rgba(114, 169, 154, 0.5)';
       const TICK_COUNT = 48;
       for (let t = 0; t < TICK_COUNT; t++) {
         const angle = (t / TICK_COUNT) * Math.PI * 2;
@@ -236,16 +236,16 @@ export default function JarvisHologramSphere({
       };
 
       // Ring A: Main Tilted Equatorial Belt (Continuous, electric cyan)
-      draw3DRing(baseR * 1.08, rotX * 0.7, rotY, time * 0.3, [8, 4], 'rgba(0, 240, 255, 0.75)', 1.5);
+      draw3DRing(baseR * 1.08, rotX * 0.7, rotY, time * 0.3, [8, 4], 'rgba(183, 201, 107, 0.75)', 1.5);
 
       // Ring B: Polar Meridian Ring (Counter-rotating)
-      draw3DRing(baseR * 0.98, rotX + Math.PI / 3, -rotY * 0.8, -time * 0.4, [14, 6], 'rgba(56, 189, 248, 0.65)', 1.2);
+      draw3DRing(baseR * 0.98, rotX + Math.PI / 3, -rotY * 0.8, -time * 0.4, [14, 6], 'rgba(114, 169, 154, 0.65)', 1.2);
 
       // Ring C: Diagonal Fast Orbit Ring
-      draw3DRing(baseR * 1.18, -rotX * 0.8, rotY * 1.2, time * 0.6, [4, 8], 'rgba(14, 165, 233, 0.5)', 1.0);
+      draw3DRing(baseR * 1.18, -rotX * 0.8, rotY * 1.2, time * 0.6, [4, 8], 'rgba(214, 164, 92, 0.5)', 1.0);
 
       // Ring D: Inner Dense Orbit Ring
-      draw3DRing(baseR * 0.82, rotX * 1.3, rotY * 0.5, -time * 0.5, [18, 5, 2, 5], 'rgba(0, 240, 255, 0.8)', 1.4);
+      draw3DRing(baseR * 0.82, rotX * 1.3, rotY * 0.5, -time * 0.5, [18, 5, 2, 5], 'rgba(183, 201, 107, 0.8)', 1.4);
 
       // 5. 3D PARTICLE CONSTELLATION NODES & LATITUDE RIBS
       particles.forEach((p) => {
@@ -283,14 +283,14 @@ export default function JarvisHologramSphere({
         const alpha = Math.max(0.15, Math.min(1.0, (z3 + 1) / 2));
 
         // Draw particle dot
-        ctx.fillStyle = `rgba(0, 240, 255, ${alpha * 0.85})`;
+        ctx.fillStyle = `rgba(183, 201, 107, ${alpha * 0.85})`;
         ctx.beginPath();
         ctx.arc(px, py, p.size * scale, 0, Math.PI * 2);
         ctx.fill();
 
         // Connect nearby foreground points with subtle cybernetic filaments
         if (z3 > 0.4 && p.x > 0) {
-          ctx.strokeStyle = `rgba(0, 240, 255, ${alpha * 0.18})`;
+          ctx.strokeStyle = `rgba(183, 201, 107, ${alpha * 0.25})`;
           ctx.lineWidth = 0.5;
           ctx.beginPath();
           ctx.moveTo(px, py);
@@ -307,9 +307,9 @@ export default function JarvisHologramSphere({
       // Multi-layer Coronal Energy Gradient
       const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, actualCoreR * 1.8);
       coreGrad.addColorStop(0, '#ffffff'); // Pure intense white nucleus
-      coreGrad.addColorStop(0.25, '#00f0ff'); // Vibrant electric cyan
-      coreGrad.addColorStop(0.6, 'rgba(2, 132, 199, 0.7)'); // Deep azure
-      coreGrad.addColorStop(0.85, 'rgba(14, 165, 233, 0.2)');
+      coreGrad.addColorStop(0.25, '#B7C96B'); // Vibrant electric cyan
+      coreGrad.addColorStop(0.6, 'rgba(114, 169, 154, 0.7)'); // Deep azure
+      coreGrad.addColorStop(0.85, 'rgba(183, 201, 107, 0.2)');
       coreGrad.addColorStop(1, 'transparent');
 
       ctx.fillStyle = coreGrad;
@@ -319,7 +319,7 @@ export default function JarvisHologramSphere({
 
       // Sharp Core Center Disk
       ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = '#00f0ff';
+      ctx.shadowColor = '#B7C96B';
       ctx.shadowBlur = 24;
       ctx.beginPath();
       ctx.arc(cx, cy, actualCoreR * 0.45, 0, Math.PI * 2);
@@ -345,7 +345,7 @@ export default function JarvisHologramSphere({
         const waveProgress = (time * 1.5) % 1;
         const waveR = baseR * (0.4 + waveProgress * 0.85);
         const waveAlpha = (1 - waveProgress) * 0.6;
-        ctx.strokeStyle = `rgba(0, 240, 255, ${waveAlpha})`;
+        ctx.strokeStyle = `rgba(183, 201, 107, ${waveAlpha})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(cx, cy, waveR, 0, Math.PI * 2);
@@ -353,11 +353,27 @@ export default function JarvisHologramSphere({
       }
 
       ctx.restore();
-      animId = requestAnimationFrame(render);
+      if (!document.hidden) {
+        animId = requestAnimationFrame(render);
+      } else {
+        animId = null;
+      }
     };
 
-    animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
+    const handleVisibility = () => {
+      if (!document.hidden && animId === null) {
+        animId = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    if (!document.hidden) {
+      animId = requestAnimationFrame(render);
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (animId !== null) cancelAnimationFrame(animId);
+    };
   }, [size, voiceState?.isSpeaking, voiceState?.isListening, voiceState?.interimTranscript, isThinking]);
 
   const handleMouseMove = (e) => {
@@ -398,8 +414,8 @@ export default function JarvisHologramSphere({
           width: size,
           height: size,
           filter: isHovered 
-            ? 'drop-shadow(0 0 25px rgba(0, 240, 255, 0.7))' 
-            : 'drop-shadow(0 0 15px rgba(0, 240, 255, 0.45))',
+            ? 'drop-shadow(0 0 16px rgba(183, 201, 107, 0.5))' 
+            : 'drop-shadow(0 0 15px rgba(183, 201, 107, 0.45))',
           transition: 'filter 0.2s ease'
         }}
       />

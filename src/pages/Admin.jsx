@@ -1,3 +1,4 @@
+import { Icon } from '../components/common/Icon';
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -6,7 +7,7 @@ import {
   Zap, ArrowLeft, ShieldAlert, Cpu, Filter, Trash2, 
   Settings, Download, AlertTriangle, UserCheck, UserX, Clock, 
   Layers, TrendingUp, X
-} from 'lucide-react';
+} from '../components/common/icons';
 import { useStore } from '../store/useStore';
 import { generateGrandOperationalReport } from '../lib/analyticsService';
 import { reconcileXpLedger } from '../lib/xpService';
@@ -401,7 +402,7 @@ export default function Admin() {
               </h1>
               <span style={{ 
                 fontSize: 10, fontWeight: 800, textTransform: 'uppercase', 
-                padding: '2px 8px', borderRadius: 6, background: 'rgba(99, 102, 241, 0.15)', 
+                padding: '2px 8px', borderRadius: 6, background: 'rgba(var(--accent-primary-rgb), 0.15)', 
                 color: 'var(--accent-primary)', border: '1px solid var(--accent-primary)' 
               }}>
                 ADMIN
@@ -678,7 +679,7 @@ export default function Admin() {
                       <td style={{ padding: '12px 16px' }}>
                         <span style={{ 
                           fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 6,
-                          background: u.role === 'ADMIN' ? 'rgba(99, 102, 241, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                          background: u.role === 'ADMIN' ? 'rgba(var(--accent-primary-rgb), 0.15)' : 'var(--bg-elevated)',
                           color: u.role === 'ADMIN' ? 'var(--accent-primary)' : 'var(--text-secondary)',
                           border: u.role === 'ADMIN' ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                           textTransform: 'uppercase'
@@ -837,7 +838,7 @@ export default function Admin() {
 
             <div style={{ 
               marginTop: 20, padding: 14, borderRadius: 10, 
-              background: 'rgba(99, 102, 241, 0.05)', border: '1px solid rgba(99, 102, 241, 0.2)',
+              background: 'rgba(var(--accent-primary-rgb), 0.06)', border: '1px solid rgba(var(--accent-primary-rgb), 0.22)',
               fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6
             }}>
               <strong>Privacy Assurance:</strong> In strict compliance with TaskBar OS privacy principles, administrators inspect only aggregated telemetry and operational metadata. Private reflection journals, scratchpads, and subjective mood diaries remain strictly client-isolated.

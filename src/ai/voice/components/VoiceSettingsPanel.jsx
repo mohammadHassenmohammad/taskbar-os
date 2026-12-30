@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { Icon } from '../../../components/common/Icon';
 import { useStore } from '../../../store/useStore.js';
 import { 
   Volume2, VolumeX, Mic, Play, X, 
   Sparkles, Sliders, CheckCircle2, Radio, Zap,
   Activity, Clock, Gauge
-} from 'lucide-react';
+} from '../../../components/common/icons';
 import { rapidJarvisTTS, RAPID_JARVIS_STYLES } from '../tts/rapidJarvisProvider.js';
 import { voiceManager } from '../voiceStateManager.js';
 import toast from 'react-hot-toast';

@@ -46,7 +46,7 @@ export default function AIStatus({ status }) {
           fontWeight: 700,
           padding: '2px 8px',
           borderRadius: 6,
-          background: isCloud ? 'rgba(99, 102, 241, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+          background: isCloud ? 'rgba(var(--accent-primary-rgb), 0.14)' : 'rgba(var(--accent-secondary-rgb), 0.14)',
           color: isCloud ? 'var(--accent-primary)' : '#f59e0b'
         }}>
           {isCloud ? 'Free Cloud Tier' : 'Offline'}

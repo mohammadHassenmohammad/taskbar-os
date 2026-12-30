@@ -1,7 +1,9 @@
+import { Icon } from '../components/common/Icon';
 import { useState } from 'react';
 import { useStore, CATEGORIES } from '../store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Repeat, Trash2, Edit2, ToggleLeft, ToggleRight, X, Save, Info, Clock } from 'lucide-react';
+import { Plus, Repeat, Trash2, Edit2, ToggleLeft, ToggleRight, X, Save, Info, Clock } from '../components/common/icons';
 import toast from 'react-hot-toast';
 
 const PRIORITIES = ['Low', 'Medium', 'High'];
@@ -10,7 +12,7 @@ const PRIORITY_COLORS = { Low: 'var(--priority-low)', Medium: 'var(--priority-me
 const WEEKDAYS_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 function RoutineModal({ routine, onClose }) {
-  const { addRoutine, updateRoutine } = useStore();
+  const { addRoutine, updateRoutine } = useStore(useShallow((s) => ({ addRoutine: s.addRoutine, updateRoutine: s.updateRoutine })));
   const isEdit = Boolean(routine);
   const [form, setForm] = useState({
     title: routine?.title || '', 
@@ -37,7 +39,7 @@ function RoutineModal({ routine, onClose }) {
     
     if (isEdit) { 
       updateRoutine(routine.id, form); 
-      toast.success('Routine updated & synced! 🔁'); 
+      toast.success('Routine updated & synced!'); 
     }
     else { 
       addRoutine(form); 
@@ -56,7 +58,7 @@ function RoutineModal({ routine, onClose }) {
         </div>
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
-            <div style={{ background: 'rgba(110,106,255,0.08)', border: '1px solid rgba(110,106,255,0.15)', borderRadius: 'var(--radius-md)', padding: '10px 14px', fontSize: 12, color: 'var(--text-secondary)', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '10px 14px', fontSize: 12, color: 'var(--text-secondary)', display: 'flex', gap: 8, alignItems: 'flex-start' }}>
               <Info size={14} style={{ flexShrink: 0, marginTop: 1, color: 'var(--accent-primary)' }} />
               This mission will automatically initialize on your selected days.
             </div>
@@ -74,8 +76,8 @@ function RoutineModal({ routine, onClose }) {
                     style={{ 
                       flex: 1, height: 36, borderRadius: 10, border: '1px solid var(--border-subtle)', 
                       background: form.days.includes(i) ? 'var(--accent-primary)' : 'var(--bg-elevated)',
-                      color: form.days.includes(i) ? 'white' : 'var(--text-muted)',
-                      fontSize: 12, fontWeight: 800, cursor: 'pointer', transition: 'all 0.2s'
+                      color: form.days.includes(i) ? 'var(--text-inverse)' : 'var(--text-muted)',
+                      fontSize: 12, fontWeight: 800, cursor: 'pointer', transition: 'transform 0.2s, opacity 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s'
                     }}
                   >
                     {day}
@@ -123,7 +125,15 @@ function RoutineModal({ routine, onClose }) {
 }
 
 export default function Routines() {
-  const { routines, toggleRoutine, deleteRoutine, getRoutineStats, addRoutine } = useStore();
+  const { routines, toggleRoutine, deleteRoutine, getRoutineStats, addRoutine } = useStore(
+    useShallow((s) => ({
+      routines: s.routines,
+      toggleRoutine: s.toggleRoutine,
+      deleteRoutine: s.deleteRoutine,
+      getRoutineStats: s.getRoutineStats,
+      addRoutine: s.addRoutine,
+    }))
+  );
   const [showModal, setShowModal] = useState(false);
   const [editRoutine, setEditRoutine] = useState(null);
 
@@ -167,7 +177,7 @@ export default function Routines() {
       {/* Routine list */}
       {routines.length === 0 ? (
         <div className="empty-state" style={{ padding: '80px 40px', background: 'var(--bg-card)', border: '1px dashed var(--border-subtle)', borderRadius: 'var(--radius-xl)' }}>
-          <div className="empty-state-icon" style={{ fontSize: 48, marginBottom: 16 }}>🔁</div>
+          <div className="empty-state-icon" style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}><Icon icon="repeat" size={48} className="text-muted opacity-60" /></div>
           <div className="empty-state-title" style={{ fontSize: 18, fontWeight: 900 }}>No recurring routines configured</div>
           <div className="empty-state-sub" style={{ maxWidth: 400, margin: '12px auto', lineHeight: 1.6 }}>Add recurring tasks like morning planning, fitness sessions, or weekly reviews to appear automatically on selected days.</div>
           <button className="btn btn-primary" style={{ marginTop: 24 }} onClick={() => setShowModal(true)}>
@@ -210,8 +220,8 @@ export default function Routines() {
                         return (
                           <div key={di} style={{ 
                             width: 18, height: 18, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 9, fontWeight: 900, background: isActive ? 'rgba(99,102,241,0.15)' : 'var(--bg-elevated)',
-                            color: isActive ? 'var(--accent-primary)' : 'var(--text-muted)', border: isActive ? '1px solid rgba(99,102,241,0.2)' : '1px solid transparent'
+                            fontSize: 9, fontWeight: 900, background: isActive ? 'rgba(var(--accent-primary-rgb), 0.15)' : 'var(--bg-elevated)',
+                            color: isActive ? 'var(--accent-primary)' : 'var(--text-muted)', border: isActive ? '1px solid rgba(var(--accent-primary-rgb), 0.28)' : '1px solid transparent'
                           }}>
                             {d}
                           </div>
@@ -228,7 +238,7 @@ export default function Routines() {
                 {/* Actions */}
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button className="btn btn-ghost btn-icon btn-sm" title={r.enabled ? 'Pause Protocol' : 'Resume Protocol'}
-                    onClick={() => { toggleRoutine(r.id); toast(r.enabled ? 'Protocol paused' : 'Protocol active 🔁', { icon: r.enabled ? '⏸️' : '▶️' }); }}>
+                    onClick={() => { toggleRoutine(r.id); toast(r.enabled ? 'Protocol paused' : 'Protocol active'); }}>
                     {r.enabled ? <ToggleRight size={20} color="var(--color-success)" /> : <ToggleLeft size={20} />}
                   </button>
                   <button className="btn btn-ghost btn-icon btn-sm" onClick={() => { setEditRoutine(r); setShowModal(true); }}><Edit2 size={16} /></button>
@@ -251,7 +261,7 @@ export default function Routines() {
       {/* Suggestions Overlay */}
       {routines.length < 3 && (
         <motion.div className="card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
-          style={{ padding: 24, background: 'linear-gradient(135deg, var(--bg-card) 0%, rgba(99,102,241,0.03) 100%)', border: '1.5px solid var(--border-subtle)', borderRadius: 'var(--radius-xl)' }}>
+          style={{ padding: 24, background: 'var(--bg-card)', border: '1.5px solid var(--border-subtle)', borderRadius: 'var(--radius-xl)' }}>
           <div style={{ fontSize: 16, fontWeight: 900, marginBottom: 16, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 10 }}>
             <Plus size={18} color="var(--accent-primary)" />
             Tactical Suggestions

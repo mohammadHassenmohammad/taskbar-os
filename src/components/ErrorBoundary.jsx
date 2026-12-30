@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Icon } from './common/Icon';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -26,39 +26,39 @@ export class ErrorBoundary extends React.Component {
           padding: '40px 24px',
           margin: '20px auto',
           maxWidth: 480,
-          background: 'var(--bg-card, #12141f)',
-          borderRadius: 24,
-          border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
+          background: 'var(--bg-card)',
+          borderRadius: 'var(--radius-xl)',
+          border: '1px solid var(--border-default)',
+          boxShadow: 'var(--shadow-lg)',
           textAlign: 'center',
-          color: 'var(--text-primary, #fff)'
+          color: 'var(--text-primary)'
         }}>
           <div style={{
             width: 56, height: 56, borderRadius: '50%',
-            background: 'rgba(239, 68, 68, 0.12)',
+            background: 'rgba(212, 124, 105, 0.14)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 16px', color: '#ef4444'
+            margin: '0 auto 16px', color: 'var(--status-danger)'
           }}>
-            <AlertTriangle size={28} />
+            <Icon icon="triangle-alert" size={28} />
           </div>
           <h3 style={{ fontSize: 20, fontWeight: 900, marginBottom: 8, letterSpacing: '-0.5px' }}>
             Something went wrong
           </h3>
-          <p style={{ fontSize: 13, color: 'var(--text-muted, #94a3b8)', marginBottom: this.state.error ? 12 : 24, lineHeight: 1.5 }}>
-            We couldn't load this section. An isolated runtime exception occurred.
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: this.state.error ? 12 : 24, lineHeight: 1.5 }}>
+            We couldn&apos;t load this section. An isolated runtime exception occurred.
           </p>
           {this.state.error && (
             <div style={{
               fontSize: 11,
-              color: '#ef4444',
-              background: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              padding: '6px 12px',
-              borderRadius: 8,
+              color: 'var(--status-danger)',
+              background: 'rgba(212, 124, 105, 0.08)',
+              border: '1px solid rgba(212, 124, 105, 0.25)',
+              padding: '8px 12px',
+              borderRadius: 'var(--radius-sm)',
               margin: '0 auto 20px',
               maxWidth: 420,
               wordBreak: 'break-word',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               textAlign: 'left'
             }}>
               {this.state.error.message || String(this.state.error)}
@@ -70,12 +70,11 @@ export class ErrorBoundary extends React.Component {
               className="btn btn-primary"
               style={{
                 display: 'flex', alignItems: 'center', gap: 8,
-                padding: '10px 20px', borderRadius: 12,
-                background: 'linear-gradient(135deg, #6366f1, #4f46e5)',
-                color: 'white', border: 'none', fontWeight: 800, fontSize: 13, cursor: 'pointer'
+                padding: '10px 20px', borderRadius: 'var(--radius-md)',
+                fontWeight: 800, fontSize: 13, cursor: 'pointer'
               }}
             >
-              <RefreshCw size={14} /> Retry Section
+              <Icon icon="refresh-cw" size={14} /> Retry Section
             </button>
           </div>
         </div>

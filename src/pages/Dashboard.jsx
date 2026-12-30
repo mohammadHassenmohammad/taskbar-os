@@ -1,13 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { format, subDays, eachDayOfInterval } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Icon } from '../components/common/Icon';
+import { SpotlightCard, TiltGlassPanel, CountUp, RevealText } from '../components/common/MotionPrimitives';
 import { 
   SlidersHorizontal, FolderKanban, Flag, CheckCircle2, Zap, Flame, TrendingUp, ArrowRight, Activity, 
   Sparkles, Target, Dumbbell, Utensils, Droplets, Timer, CheckSquare, 
   ChevronRight, HelpCircle, Footprints, X
-} from 'lucide-react';
-import { useState } from 'react';
+} from '../components/common/icons';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import BioHacker from '../components/BioHacker';
 import NeuralScratchpad from '../components/NeuralScratchpad';
@@ -34,6 +35,26 @@ export default function Dashboard() {
   
   const [showEnergyTooltip, setShowEnergyTooltip] = useState(false);
 
+  // Close Dashboard modals on Escape
+  useEffect(() => {
+    if (!showEnergyTooltip && !showLayoutModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowEnergyTooltip(false);
+        setShowLayoutModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showEnergyTooltip, showLayoutModal]);
+
+  // Honor Customize Layout widget visibility toggles
+  const isWidgetVisible = (id) => {
+    if (!Array.isArray(dashboardWidgets) || dashboardWidgets.length === 0) return true;
+    const found = dashboardWidgets.find((w) => w.id === id);
+    return found ? found.visible !== false : true;
+  };
+
   // Chronological Daily Fitness Timeline Events
   const timelineEvents = useMemo(() => {
     const events = [];
@@ -46,7 +67,7 @@ export default function Dashboard() {
         meta: `~${e.calculatedNutrients?.calories || 0} kcal · ${e.calculatedNutrients?.protein || 0}g P`,
         type: 'diet',
         icon: Utensils,
-        color: '#6366f1'
+        color: 'var(--accent-primary)'
       });
     });
 
@@ -58,7 +79,7 @@ export default function Dashboard() {
         meta: `${snapshot.walking.distanceKm} km · ~${snapshot.walking.calories} kcal burned`,
         type: 'walking',
         icon: Footprints,
-        color: '#10b981'
+        color: 'var(--accent-health, #72A99A)'
       });
     }
 
@@ -70,7 +91,7 @@ export default function Dashboard() {
         meta: `${snapshot.workout.completedSets} sets · ${snapshot.workout.volumeKg.toLocaleString()} kg volume · ~${snapshot.workout.calories} kcal`,
         type: 'gym',
         icon: Dumbbell,
-        color: '#f59e0b'
+        color: 'var(--accent-secondary, #D6A45C)'
       });
     }
 
@@ -82,7 +103,7 @@ export default function Dashboard() {
         meta: `${snapshot.water.pct}% of daily hydration target`,
         type: 'water',
         icon: Droplets,
-        color: '#0ea5e9'
+        color: 'var(--accent-health)'
       });
     }
 
@@ -94,7 +115,7 @@ export default function Dashboard() {
         meta: `${snapshot.routines.rate}% consistency score`,
         type: 'routine',
         icon: CheckSquare,
-        color: '#38bdf8'
+        color: 'var(--accent-health, #72A99A)'
       });
     }
 
@@ -124,128 +145,138 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="dashboard-container" style={{ padding: '0 8px 40px 8px' }}>
+    <div className="dashboard-container ds-page" style={{ gap: 0, padding: '0 0 var(--space-16) 0' }}>
       
-      {/* --- WELCOME HERO BANNER --- */}
-      <motion.div 
-        className="card hero-card"
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        style={{ 
-          padding: '24px 28px', marginBottom: 24, 
-          background: 'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(16,185,129,0.1) 100%)',
-          border: '1px solid rgba(99,102,241,0.3)', display: 'flex', flexWrap: 'wrap',
-          alignItems: 'center', justifyContent: 'space-between', gap: 20 
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <span className="badge" style={{ background: 'var(--accent-primary)', color: 'white', fontWeight: 800, fontSize: 10 }}>
-              LEVEL {lvl.level} · {lvl.title?.toUpperCase() || 'OPERATIVE'}
-            </span>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Level {lvl.level}</span>
-          </div>
-          <h1 style={{ fontSize: 24, fontWeight: 900, color: 'var(--text-primary)', letterSpacing: -0.5, margin: 0 }}>
-            Welcome back, {user?.displayName || user?.username || user?.email?.split('@')[0] || 'User'}
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-            {format(new Date(), 'EEEE, MMMM d, yyyy')} · Daily Overview
-          </p>
-        </div>
-
-        {/* Customize Layout Button & Daily Score */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button 
-            className="btn btn-secondary btn-sm"
-            onClick={() => setShowLayoutModal(true)}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}
-          >
-            <SlidersHorizontal size={14} />
-            <span>Customize Layout</span>
-          </button>
-
-          {/* Daily Score & Grade Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, background: 'rgba(0,0,0,0.3)', padding: '12px 20px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>Daily Health Score</div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--accent-primary)', fontVariantNumeric: 'tabular-nums' }}>
-              {snapshot?.score ?? 0} <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>/ 100</span>
+      {/* --- IMMERSIVE FULL-BLEED COMMAND HERO --- */}
+      <section className="ds-full-bleed-hero" aria-label="Command overview">
+        <div className="ds-hero-inner">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+              <span className="badge" style={{ background: 'var(--accent-primary)', color: 'var(--text-inverse)', fontWeight: 800 }}>
+                LEVEL {lvl.level} · {lvl.title?.toUpperCase() || 'OPERATIVE'}
+              </span>
+              <span className="ds-overline" style={{ color: 'var(--text-muted)' }}>
+                {format(new Date(), 'EEEE, MMMM d, yyyy')}
+              </span>
+            </div>
+            <h1 className="ds-hero-title">
+              <RevealText>
+                Welcome back, {user?.displayName || user?.username || user?.email?.split('@')[0] || 'User'}
+              </RevealText>
+            </h1>
+            <p className="ds-hero-sub">
+              Your unified command center for daily execution, training volume, nutrition targets, and recovery.
+            </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleActionClick(nextAction.actionTab)}
+              >
+                <Zap size={15} />
+                <span>{nextAction.actionLabel}</span>
+                <ArrowRight size={15} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowLayoutModal(true)}
+              >
+                <SlidersHorizontal size={14} />
+                <span>Customize Layout</span>
+              </button>
             </div>
           </div>
-          <div style={{ 
-            width: 44, height: 44, borderRadius: '50%', 
-            background: snapshot?.grade === 'S' || snapshot?.grade === 'A' ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)',
-            border: snapshot?.grade === 'S' || snapshot?.grade === 'A' ? '2px solid #10b981' : '2px solid #f59e0b',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 20, fontWeight: 900, color: snapshot?.grade === 'S' || snapshot?.grade === 'A' ? '#10b981' : '#f59e0b'
-          }}>
-            {snapshot?.grade || '—'}
-          </div>
+
+          {/* Daily Health Score Subtle Frosted Panel */}
+          {isWidgetVisible('w_health_score') && (
+            <TiltGlassPanel className="ds-hero-score-panel" maxTilt={2.5}>
+              <div className="ds-depth-layer" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                <div style={{ textAlign: 'right' }}>
+                  <div className="ds-overline" style={{ color: 'var(--text-muted)', justifyContent: 'flex-end' }}>Daily Health Score</div>
+                  <div className="ds-display" style={{ fontSize: 'var(--type-display-lg)', fontWeight: 700, color: 'var(--accent-primary)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.05, marginTop: 4 }}>
+                    <CountUp value={snapshot?.score ?? 0} /> <span style={{ fontSize: 'var(--type-body-sm)', color: 'var(--text-muted)', fontWeight: 600 }}>/ 100</span>
+                  </div>
+                </div>
+                <div style={{
+                  width: 52, height: 52, borderRadius: 'var(--radius-full)',
+                  background: snapshot?.grade === 'S' || snapshot?.grade === 'A' ? 'rgba(114, 169, 154, 0.16)' : 'rgba(214, 164, 92, 0.16)',
+                  border: snapshot?.grade === 'S' || snapshot?.grade === 'A' ? '2px solid var(--accent-health)' : '2px solid var(--accent-secondary)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 22, fontWeight: 700, color: snapshot?.grade === 'S' || snapshot?.grade === 'A' ? 'var(--accent-health)' : 'var(--accent-secondary)',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16)'
+                }}>
+                  {snapshot?.grade || '—'}
+                </div>
+              </div>
+            </TiltGlassPanel>
+          )}
         </div>
-      </div>
-    </motion.div>
+      </section>
 
 
-      {/* --- TODAY'S OVERVIEW BAR (6 CORE METRICS) --- */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, marginBottom: 24 }}>
+      {/* --- TODAY'S OVERVIEW BAR (CORE METRICS) --- */}
+      {isWidgetVisible('w_metrics_bar') && (
+      <div className="ds-kpi-grid" style={{ marginBottom: 'var(--space-6)' }}>
         
         {/* Calories Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('diet')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('diet')} style={{ cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="stat-label">Energy (kcal)</span>
-            <Flame size={16} color="#ef4444" />
+            <Flame size={16} color="var(--status-danger)" />
           </div>
           <div className="stat-value" style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            {snapshot?.diet?.calories || 0} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {snapshot?.diet?.caloriesTarget || 2000}</span>
+            <CountUp value={snapshot?.diet?.calories || 0} /> <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {snapshot?.diet?.caloriesTarget || 2000}</span>
           </div>
-          <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.05)', overflow: 'hidden' }}>
-            <div style={{ width: `${Math.min(100, ((snapshot?.diet?.calories || 0) / Math.max(1, snapshot?.diet?.caloriesTarget || 2000)) * 100)}%`, height: '100%', background: '#ef4444' }} />
+          <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+            <div style={{ width: `${Math.min(100, ((snapshot?.diet?.calories || 0) / Math.max(1, snapshot?.diet?.caloriesTarget || 2000)) * 100)}%`, height: '100%', background: 'var(--status-danger)', transition: 'width 400ms ease' }} />
           </div>
-        </motion.div>
+        </SpotlightCard>
 
         {/* Protein Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('diet')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('diet')} style={{ cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="stat-label">Protein (g)</span>
-            <Utensils size={16} color="#6366f1" />
+            <Utensils size={16} color="var(--accent-primary)" />
           </div>
           <div className="stat-value" style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            {snapshot?.diet?.protein || 0}g <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {snapshot?.diet?.proteinTarget || 120}g</span>
+            <CountUp value={snapshot?.diet?.protein || 0} suffix="g" /> <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {snapshot?.diet?.proteinTarget || 120}g</span>
           </div>
-          <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.05)', overflow: 'hidden' }}>
-            <div style={{ width: `${Math.min(100, ((snapshot?.diet?.protein || 0) / Math.max(1, snapshot?.diet?.proteinTarget || 120)) * 100)}%`, height: '100%', background: '#6366f1' }} />
+          <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+            <div style={{ width: `${Math.min(100, ((snapshot?.diet?.protein || 0) / Math.max(1, snapshot?.diet?.proteinTarget || 120)) * 100)}%`, height: '100%', background: 'var(--accent-primary)', transition: 'width 400ms ease' }} />
           </div>
-        </motion.div>
+        </SpotlightCard>
 
         {/* Water Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('today')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('today')} style={{ cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="stat-label">Hydration</span>
-            <Droplets size={16} color="#0ea5e9" />
+            <Droplets size={16} color="var(--accent-health)" />
           </div>
           <div className="stat-value" style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            {snapshot?.water?.loggedMl || 0}ml <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {snapshot?.water?.targetMl || 3000}ml</span>
+            <CountUp value={snapshot?.water?.loggedMl || 0} suffix="ml" /> <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {snapshot?.water?.targetMl || 3000}ml</span>
           </div>
-          <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.05)', overflow: 'hidden' }}>
-            <div style={{ width: `${snapshot?.water?.pct || 0}%`, height: '100%', background: '#0ea5e9' }} />
+          <div style={{ marginTop: 8, height: 4, borderRadius: 2, background: 'var(--bg-elevated)', overflow: 'hidden' }}>
+            <div style={{ width: `${snapshot?.water?.pct || 0}%`, height: '100%', background: 'var(--accent-health)', transition: 'width 400ms ease' }} />
           </div>
-        </motion.div>
+        </SpotlightCard>
 
         {/* Workout Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('gym')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('gym')} style={{ cursor: 'pointer' }}>
           {(() => {
             const isRest = snapshot.workout.name?.toLowerCase().includes('rest');
             const isCompleted = snapshot.workout.completed;
             const inProgress = !isCompleted && snapshot.workout.completedSets > 0;
-            const color = isCompleted ? '#10b981' : (isRest ? '#8b5cf6' : (inProgress ? '#3b82f6' : '#f59e0b'));
-            const statusText = isCompleted ? 'Completed ⚡' : (isRest ? 'Rest Day 🧘' : (inProgress ? `In Progress (${snapshot.workout.completedSets}/${snapshot.workout.totalSets})` : 'Pending'));
+            const color = isCompleted ? 'var(--accent-health)' : (isRest ? 'var(--accent-tertiary)' : (inProgress ? 'var(--accent-primary)' : 'var(--accent-secondary)'));
+            const statusText = isCompleted ? 'Completed' : (isRest ? 'Rest Day' : (inProgress ? `In Progress (${snapshot.workout.completedSets}/${snapshot.workout.totalSets})` : 'Pending'));
             return (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="stat-label">Workout</span>
                   <Dumbbell size={16} color={color} />
                 </div>
-                <div className="stat-value" style={{ marginTop: 8, fontSize: 15, color }}>
+                <div className="stat-value" style={{ marginTop: 8, fontSize: 16, color }}>
                   {statusText}
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -254,51 +285,52 @@ export default function Dashboard() {
               </>
             );
           })()}
-        </motion.div>
+        </SpotlightCard>
 
         {/* Focus Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('focus')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('focus')} style={{ cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="stat-label">Deep Focus</span>
-            <Timer size={16} color="#8b5cf6" />
+            <Timer size={16} color="var(--accent-secondary)" />
           </div>
           <div className="stat-value" style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            {snapshot.focus.minutes} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>mins</span>
+            <CountUp value={snapshot.focus.minutes} /> <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>mins</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
             Concentrated effort
           </div>
-        </motion.div>
+        </SpotlightCard>
 
         {/* Routine Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('routines')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('routines')} style={{ cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="stat-label">Routines</span>
-            <CheckSquare size={16} color="#10b981" />
+            <CheckSquare size={16} color="var(--accent-health)" />
           </div>
           <div className="stat-value" style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            {snapshot.routines.rate}% <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>done</span>
+            <CountUp value={snapshot.routines.rate} suffix="%" /> <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>done</span>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
             {snapshot.routines.completed} of {snapshot.routines.total} tasks
           </div>
-        </motion.div>
+        </SpotlightCard>
 
         {/* Habits Card */}
-        <motion.div className="stat-card" whileHover={{ y: -4 }} onClick={() => handleActionClick('habits')} style={{ cursor: 'pointer' }}>
+        <SpotlightCard className="stat-card" onClick={() => handleActionClick('habits')} style={{ cursor: 'pointer' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="stat-label">Habits</span>
             <Target size={16} color="var(--accent-primary)" />
           </div>
           <div className="stat-value" style={{ marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
-            {snapshot.habits?.completed || 0}/{snapshot.habits?.total || 0}
+            <CountUp value={snapshot.habits?.completed || 0} />/{snapshot.habits?.total || 0}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
             {snapshot.habits?.rate || 0}% active done
           </div>
-        </motion.div>
+        </SpotlightCard>
 
       </div>
+      )}
 
 
       {/* ── ENERGY OVERVIEW CARD (AUDITED & SEPARATED) ── */}
@@ -313,7 +345,7 @@ export default function Dashboard() {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(212, 124, 105, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--status-danger, #D47C69)' }}>
               <Flame size={20} />
             </div>
             <div>
@@ -329,11 +361,11 @@ export default function Dashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
               onClick={() => setShowEnergyTooltip(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, background: 'rgba(99,102,241,0.1)', color: 'var(--accent-primary)', border: '1px solid rgba(99,102,241,0.25)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-default)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
             >
               <HelpCircle size={14} /> What does this mean?
             </button>
-            <span className="badge" style={{ background: 'rgba(239,68,68,0.12)', color: '#ef4444', fontSize: 10, fontWeight: 800 }}>
+            <span className="badge" style={{ background: 'rgba(214, 164, 92, 0.15)', color: 'var(--accent-secondary)', fontSize: 10, fontWeight: 800 }}>
               MET ENGINE
             </span>
           </div>
@@ -343,7 +375,7 @@ export default function Dashboard() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
           
           {/* 1. Food Intake */}
-          <div style={{ padding: '12px 14px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+          <div className="ds-glass-tile" style={{ padding: '14px 16px' }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
               Food Intake
             </div>
@@ -356,11 +388,11 @@ export default function Dashboard() {
           </div>
 
           {/* 2. Activity Burn */}
-          <div style={{ padding: '12px 14px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: '#10b981', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
+          <div className="ds-glass-tile" style={{ padding: '14px 16px' }}>
+            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-health, #72A99A)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
               Activity Burn
             </div>
-            <div style={{ fontSize: 20, fontWeight: 900, color: '#10b981' }}>
+            <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--accent-health, #72A99A)' }}>
               +{snapshot.activeExpenditure.totalActiveCalories} <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>kcal</span>
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
@@ -369,11 +401,11 @@ export default function Dashboard() {
           </div>
 
           {/* 3. Baseline BMR */}
-          <div style={{ padding: '12px 14px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
+          <div className="ds-glass-tile" style={{ padding: '14px 16px' }}>
+            <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-secondary, #D6A45C)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
               Baseline BMR
             </div>
-            <div style={{ fontSize: 20, fontWeight: 900, color: '#f59e0b' }}>
+            <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--accent-secondary, #D6A45C)' }}>
               {snapshot.energySummary?.bmr || 1674} <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>kcal</span>
             </div>
             <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
@@ -382,7 +414,7 @@ export default function Dashboard() {
           </div>
 
           {/* 4. Total Daily Expenditure */}
-          <div style={{ padding: '12px 14px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+          <div className="ds-glass-tile" style={{ padding: '14px 16px' }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
               Est. Total Expenditure
             </div>
@@ -398,7 +430,7 @@ export default function Dashboard() {
 
         {/* Energy Balance Banner */}
         <div style={{ 
-          padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'rgba(0,0,0,0.25)', 
+          padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)', 
           border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 
         }}>
           <div>
@@ -415,13 +447,13 @@ export default function Dashboard() {
           <div style={{
             padding: '8px 16px', borderRadius: 20, fontWeight: 900, fontSize: 13,
             background: snapshot.energySummary?.hasFoodLogged
-              ? (snapshot.energySummary.netCalories <= 0 ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)')
+              ? (snapshot.energySummary.netCalories <= 0 ? 'rgba(114, 169, 154, 0.15)' : 'rgba(214, 164, 92, 0.15)')
               : 'rgba(255,255,255,0.05)',
             color: snapshot.energySummary?.hasFoodLogged
-              ? (snapshot.energySummary.netCalories <= 0 ? '#10b981' : '#f59e0b')
+              ? (snapshot.energySummary.netCalories <= 0 ? 'var(--accent-health, #72A99A)' : 'var(--accent-secondary, #D6A45C)')
               : 'var(--text-muted)',
             border: `1px solid ${snapshot.energySummary?.hasFoodLogged
-              ? (snapshot.energySummary.netCalories <= 0 ? '#10b98140' : '#f59e0b40')
+              ? (snapshot.energySummary.netCalories <= 0 ? 'var(--accent-health, #72A99A)40' : 'var(--accent-secondary, #D6A45C)40')
               : 'var(--border-subtle)'}`
           }}>
             {snapshot.energySummary?.balanceLabel || 'Not available — no food intake logged'}
@@ -435,7 +467,7 @@ export default function Dashboard() {
         {showEnergyTooltip && (
           <motion.div
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(8, 10, 8, 0.8)', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
           >
             <motion.div
               initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
@@ -451,28 +483,40 @@ export default function Dashboard() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 13 }}>
                 <div style={{ padding: 12, background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>🔥 Baseline BMR (Resting Energy Need)</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: 'var(--accent-secondary, #D6A45C)', marginBottom: 4 }}>
+                    <Icon icon="flame" size={14} />
+                    <span>Baseline BMR (Resting Energy Need)</span>
+                  </div>
                   <div style={{ color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                     Estimated calories your body expends at complete rest to maintain vital life functions (heart rate, breathing, cell repair). Calculated via the Mifflin-St Jeor formula based on age, gender, height, and weight.
                   </div>
                 </div>
 
                 <div style={{ padding: 12, background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontWeight: 800, color: '#10b981', marginBottom: 4 }}>🏃 Activity Burn</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: 'var(--accent-health, #72A99A)', marginBottom: 4 }}>
+                    <Icon icon="activity" size={14} />
+                    <span>Activity Burn</span>
+                  </div>
                   <div style={{ color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                     Estimated energy burned through physical movement, including completed workouts and logged walking/steps. Uses Adult Compendium MET intensity multipliers.
                   </div>
                 </div>
 
                 <div style={{ padding: 12, background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>🥗 Food Intake</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>
+                    <Icon icon="utensils" size={14} />
+                    <span>Food Intake</span>
+                  </div>
                   <div style={{ color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                     Total caloric energy consumed from meals and snacks logged in Diet OS.
                   </div>
                 </div>
 
                 <div style={{ padding: 12, background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontWeight: 800, color: 'var(--accent-primary)', marginBottom: 4 }}>⚖️ Net Energy Balance</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: 'var(--accent-primary)', marginBottom: 4 }}>
+                    <Icon icon="scale" size={14} />
+                    <span>Net Energy Balance</span>
+                  </div>
                   <div style={{ color: 'var(--text-secondary)', lineHeight: 1.4 }}>
                     The difference between total food calories consumed and total expenditure (BMR + Activity). <strong>Only calculated when food intake has been logged</strong> to prevent misleading deficit readings.
                   </div>
@@ -493,40 +537,40 @@ export default function Dashboard() {
 
 
       {/* --- GRID: NEXT ACTION & TODAY'S PRIORITIES --- */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 24, marginBottom: 24 }}>
+      <div className={`dashboard-split-grid ${!isWidgetVisible('w_priorities') || !isWidgetVisible('w_next_action') ? 'single-col' : ''}`}>
         
         {/* LEFT: NEXT ACTION HIGHLIGHT & REAL-DATA AI INSIGHTS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           
           {/* Primary Next Action Card */}
-          <motion.div 
-            className="card"
-            initial={{ opacity: 0, x: -15 }}
-            animate={{ opacity: 1, x: 0 }}
-            style={{ 
-              padding: 24, background: 'var(--bg-card)', 
-              border: '1px solid var(--accent-primary)',
-              boxShadow: '0 0 25px rgba(99,102,241,0.15)'
-            }}
+          {isWidgetVisible('w_next_action') && (
+          <TiltGlassPanel
+            className="card ds-card-primary"
+            maxTilt={2}
+            style={{ padding: 24 }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10 }}>
-              <Zap size={14} />
-              <span>Recommended Next Action</span>
-            </div>
-            
-            <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-primary)', marginBottom: 12 }}>
-              {nextAction.title}
-            </h3>
+            <div className="ds-depth-layer">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 10 }}>
+                <Zap size={14} />
+                <span>Recommended Next Action</span>
+              </div>
+              
+              <h3 style={{ fontSize: 19, fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--text-primary)', marginBottom: 16 }}>
+                {nextAction.title}
+              </h3>
 
-            <button 
-              className="btn btn-primary"
-              onClick={() => handleActionClick(nextAction.actionTab)}
-              style={{ padding: '10px 20px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 8 }}
-            >
-              <span>{nextAction.actionLabel}</span>
-              <ArrowRight size={16} />
-            </button>
-          </motion.div>
+              <button 
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleActionClick(nextAction.actionTab)}
+                style={{ fontWeight: 700 }}
+              >
+                <span>{nextAction.actionLabel}</span>
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </TiltGlassPanel>
+          )}
 
           {/* Today's Habits Execution Bar */}
           {habits.filter(h => !h.archived).length > 0 && (
@@ -558,26 +602,25 @@ export default function Dashboard() {
                   return (
                     <div
                       key={h.id}
+                      className="ds-glass-tile"
                       onClick={() => logHabit(h.id, today)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         padding: '10px 14px',
-                        borderRadius: 'var(--radius-md, 10px)',
-                        background: isDone ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-elevated)',
-                        border: isDone ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid var(--border-subtle)',
+                        borderColor: isDone ? 'rgba(114, 169, 154, 0.45)' : undefined,
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease'
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                         <div style={{
                           width: 22, height: 22, borderRadius: '50%',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: isDone ? '#10b981' : 'rgba(255,255,255,0.06)',
-                          color: isDone ? 'white' : 'var(--text-muted)',
-                          fontSize: 12, flexShrink: 0
+                          background: isDone ? 'var(--accent-health)' : 'var(--bg-card)',
+                          border: isDone ? 'none' : '1px solid var(--border-default)',
+                          color: isDone ? 'var(--text-inverse)' : 'var(--text-muted)',
+                          fontSize: 12, fontWeight: 900, flexShrink: 0
                         }}>
                           {isDone ? '✓' : ''}
                         </div>
@@ -590,7 +633,7 @@ export default function Dashboard() {
                           </div>
                         </div>
                       </div>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: isDone ? '#10b981' : 'var(--text-muted)' }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: isDone ? 'var(--accent-health, #72A99A)' : 'var(--text-muted)' }}>
                         {isDone ? '+15 XP' : '○'}
                       </span>
                     </div>
@@ -601,7 +644,7 @@ export default function Dashboard() {
           )}
 
           {/* Active Projects Widget */}
-          {projects.filter(p => p.status !== 'completed').length > 0 && (
+          {isWidgetVisible('w_active_projects') && projects.filter(p => p.status !== 'completed').length > 0 && (
             <motion.div 
               className="card"
               initial={{ opacity: 0, y: 10 }}
@@ -647,7 +690,7 @@ export default function Dashboard() {
           )}
 
           {/* Strategic Goals Widget */}
-          {goals.length > 0 && (
+          {isWidgetVisible('w_active_goals') && goals.length > 0 && (
             <motion.div 
               className="card"
               initial={{ opacity: 0, y: 10 }}
@@ -656,7 +699,7 @@ export default function Dashboard() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Flag size={16} color="#10b981" />
+                  <Flag size={16} color="var(--accent-health, #72A99A)" />
                   <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                     Strategic Horizons & Goals
                   </span>
@@ -664,7 +707,7 @@ export default function Dashboard() {
                 <button 
                   className="btn btn-ghost btn-xs"
                   onClick={() => setPage('goals')}
-                  style={{ fontSize: 11, color: '#10b981', fontWeight: 700 }}
+                  style={{ fontSize: 11, color: 'var(--accent-health, #72A99A)', fontWeight: 700 }}
                 >
                   All Goals →
                 </button>
@@ -675,7 +718,7 @@ export default function Dashboard() {
                   <div key={g.id} onClick={() => setPage('goals')} style={{ padding: '10px 12px', background: 'var(--bg-elevated)', borderRadius: 8, cursor: 'pointer' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>{g.title}</span>
-                      <span style={{ fontSize: 10, fontWeight: 800, color: '#10b981', textTransform: 'uppercase' }}>{g.timeHorizon?.replace('_', ' ')}</span>
+                      <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-health, #72A99A)', textTransform: 'uppercase' }}>{g.timeHorizon?.replace('_', ' ')}</span>
                     </div>
                   </div>
                 ))}
@@ -716,20 +759,21 @@ export default function Dashboard() {
         </div>
 
         {/* RIGHT: TODAY'S DYNAMIC PRIORITIES LIST */}
+        {isWidgetVisible('w_priorities') && (
         <div className="card" style={{ padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
               <Target size={18} color="var(--accent-primary)" />
               <span>Today's Priorities</span>
             </h3>
-            <span className="badge" style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
+            <span className="badge" style={{ background: 'rgba(183, 201, 107, 0.12)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
               DYNAMIC QUEUE
             </span>
           </div>
 
           {priorities.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px 10px', color: 'var(--text-muted)', fontSize: 13 }}>
-              <CheckCircle2 size={36} color="#10b981" style={{ marginBottom: 10 }} />
+              <CheckCircle2 size={36} color="var(--accent-health, #72A99A)" style={{ marginBottom: 10 }} />
               <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>All Priorities Completed!</div>
               <div>Great job maintaining high discipline today.</div>
             </div>
@@ -738,15 +782,15 @@ export default function Dashboard() {
               {priorities.map((item, idx) => (
                 <div 
                   key={item.id}
+                  className="ds-glass-tile"
                   onClick={() => handleActionClick(item.actionTab)}
                   style={{ 
-                    padding: 14, borderRadius: 'var(--radius-md)', background: 'var(--bg-elevated)',
-                    border: '1px solid var(--border-subtle)', cursor: 'pointer', transition: 'all 0.15s ease',
+                    padding: 14, cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between'
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-                    <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(99,102,241,0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(183, 201, 107, 0.15)', color: 'var(--accent-primary)', fontSize: 11, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       {idx + 1}
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -763,52 +807,63 @@ export default function Dashboard() {
           <div style={{ marginTop: 'auto', paddingTop: 20, borderTop: '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, textAlign: 'center' }}>
             <div>
               <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Workout Streak</div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#f59e0b' }}>🔥 {streaks.workoutStreak}d</div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--accent-secondary, #D6A45C)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                <Icon icon="flame" size={15} />
+                <span>{streaks.workoutStreak}d</span>
+              </div>
             </div>
             <div>
               <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Diet Streak</div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#10b981' }}>🥗 {streaks.dietStreak}d</div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--accent-health, #72A99A)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                <Icon icon="utensils" size={15} />
+                <span>{streaks.dietStreak}d</span>
+              </div>
             </div>
             <div>
               <div style={{ fontSize: 9, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Routine Streak</div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: '#38bdf8' }}>⚡ {streaks.routineStreak}d</div>
+              <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--accent-health, #72A99A)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                <Icon icon="zap" size={15} />
+                <span>{streaks.routineStreak}d</span>
+              </div>
             </div>
           </div>
 
         </div>
+        )}
 
       </div>
 
 
       {/* ── DAILY FITNESS & ACTIVITY TIMELINE ── */}
+      {isWidgetVisible('w_daily_timeline') && (
       <div className="card" style={{ padding: 24, marginBottom: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h3 style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Activity size={18} color="var(--accent-primary)" />
-            <span>Today's Fitness Timeline</span>
+            <span>Today&apos;s Fitness Timeline</span>
           </h3>
-          <span className="badge" style={{ background: 'rgba(99,102,241,0.1)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
+          <span className="badge" style={{ background: 'rgba(var(--accent-primary-rgb), 0.12)', color: 'var(--accent-primary)', fontSize: 10, fontWeight: 800 }}>
             CHRONOLOGICAL LOG
           </span>
         </div>
 
         {timelineEvents.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '30px 10px', color: 'var(--text-muted)', fontSize: 13, fontStyle: 'italic' }}>
-            No activities recorded yet for today. Use the "+ Quick Log" button at bottom right to record food, walks, workouts, or water!
+            No activities recorded yet for today. Use the &ldquo;+&rdquo; Quick Log button at bottom right to record food, walks, workouts, or water.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', paddingLeft: 10 }}>
             {timelineEvents.map((evt, idx) => {
-              const Icon = evt.icon;
+              const EventIcon = evt.icon;
               return (
                 <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, position: 'relative' }}>
-                  <div style={{ width: 32, height: 32, borderRadius: 10, background: `${evt.color}15`, border: `1px solid ${evt.color}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Icon size={16} color={evt.color} />
+                  <div style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--bg-elevated)', border: `1px solid ${evt.color}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <EventIcon size={16} color={evt.color} />
                   </div>
                   <div style={{ flex: 1, padding: '10px 14px', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>{evt.title}</div>
-                      <span className="badge" style={{ fontSize: 9, background: `${evt.color}15`, color: evt.color, border: `1px solid ${evt.color}30` }}>
+                      <span className="badge" style={{ fontSize: 9, background: 'var(--bg-card)', color: evt.color, border: '1px solid var(--border-subtle)' }}>
                         {evt.time}
                       </span>
                     </div>
@@ -822,6 +877,7 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+      )}
 
       {/* --- LIFESTYLE BIOMETRICS & NEURAL SCRATCHPAD --- */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, marginBottom: 24 }}>
@@ -830,35 +886,37 @@ export default function Dashboard() {
       </div>
 
       {/* --- 7-DAY UNIFIED HEALTH TREND CHART --- */}
+      {isWidgetVisible('w_weekly_trend') && (
       <div className="card" style={{ padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
         <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
           <TrendingUp size={18} color="var(--accent-primary)" />
           <span>7-Day Unified Performance & Health Trend</span>
         </h3>
         <div style={{ width: '100%', height: 220 }}>
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" debounce={80}>
             <AreaChart data={weekData}>
               <defs>
                 <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.4}/>
+                  <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.35}/>
                   <stop offset="95%" stopColor="var(--accent-primary)" stopOpacity={0}/>
                 </linearGradient>
               </defs>
               <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={11} />
               <YAxis stroke="var(--text-muted)" fontSize={11} domain={[0, 100]} />
-              <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'white', borderRadius: 8 }} />
-              <Area type="monotone" dataKey="score" name="Health Score (%)" stroke="var(--accent-primary)" strokeWidth={2.5} fillOpacity={1} fill="url(#scoreGrad)" />
+              <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', color: 'var(--text-primary)', borderRadius: 8 }} />
+              <Area type="monotone" dataKey="score" name="Health Score (%)" stroke="var(--accent-primary)" strokeWidth={2.5} fillOpacity={1} fill="url(#scoreGrad)" animationDuration={260} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
+      )}
 
     
       {/* Custom Dashboard Builder Modal */}
       {showLayoutModal && (
         <div style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
           zIndex: 99999, padding: 16
         }}>
           <div className="card" style={{ maxWidth: 480, width: '100%', padding: 24, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: 16 }}>
@@ -890,7 +948,7 @@ export default function Dashboard() {
                   </span>
                   <span style={{
                     fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
-                    background: w.visible ? 'rgba(99,102,241,0.2)' : 'var(--bg-card)',
+                    background: w.visible ? 'rgba(183, 201, 107, 0.15)' : 'var(--bg-card)',
                     color: w.visible ? 'var(--accent-primary)' : 'var(--text-muted)'
                   }}>
                     {w.visible ? 'Visible' : 'Hidden'}

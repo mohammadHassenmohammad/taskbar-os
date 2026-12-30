@@ -1,27 +1,29 @@
+import { Icon } from '../components/common/Icon';
 import { useState, useMemo } from 'react';
 import { useStore } from '../store/useStore';
+import { useShallow } from 'zustand/react/shallow';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Plus, Trash2, Edit2, X, Save, Check, Archive, 
   RotateCcw, Sparkles, Filter, Calendar, Activity, 
   TrendingUp, Award, Clock
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format, subDays, eachDayOfInterval, getDay } from 'date-fns';
 import toast from 'react-hot-toast';
 
-const COLORS = ['#6e6aff', '#a78bfa', '#10d98e', '#38bdf8', '#f5a623', '#ff5e72', '#f472b6', '#34d399'];
+const COLORS = ['#b7c96b', '#72a99a', '#d6a45c', '#8fa9a0', '#d47c69', '#9ab17d', '#c4b183', '#5e7a71'];
 const ICONS = ['⭐', '💧', '🏃', '📖', '🧘', '🎯', '💪', '🍎', '😴', '✍️', '🎵', '🧹', '💊', '🌿', '🔥', '🏊', '💻', '☀️'];
 const CATEGORIES = ['All', 'Health', 'Fitness', 'Productivity', 'Learning', 'Mindset', 'Personal'];
 const LABEL_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 function HabitModal({ habit, onClose }) {
-  const { addHabit, updateHabit } = useStore();
+  const { addHabit, updateHabit } = useStore(useShallow((s) => ({ addHabit: s.addHabit, updateHabit: s.updateHabit })));
   const isEdit = Boolean(habit);
   
   const [form, setForm] = useState({
     name: habit?.name || '',
     icon: habit?.icon || '⭐',
-    color: habit?.color || '#6e6aff',
+    color: habit?.color || '#b7c96b',
     category: habit?.category || 'Health',
     target: habit?.target || 1,
     unit: habit?.unit || 'times',
@@ -62,7 +64,7 @@ function HabitModal({ habit, onClose }) {
       toast.success('Habit updated!');
     } else {
       addHabit(form);
-      toast.success('Habit initialized! Track consistency daily 🎯');
+      toast.success('Habit initialized! Track consistency daily');
     }
     onClose();
   };
@@ -102,7 +104,7 @@ function HabitModal({ habit, onClose }) {
                       width: 36, height: 36, borderRadius: 8, 
                       border: `2px solid ${form.icon === ic ? form.color : 'var(--border-default)'}`, 
                       background: form.icon === ic ? `${form.color}20` : 'transparent', 
-                      fontSize: 18, cursor: 'pointer', transition: 'all 0.15s' 
+                      fontSize: 18, cursor: 'pointer', transition: 'transform 0.15s, opacity 0.15s, background-color 0.15s, border-color 0.15s, color 0.15s' 
                     }}>
                     {ic}
                   </button>
@@ -116,7 +118,7 @@ function HabitModal({ habit, onClose }) {
               <div className="color-dots" style={{ display: 'flex', gap: 8 }}>
                 {COLORS.map(c => (
                   <div key={c} className={`color-dot ${form.color === c ? 'selected' : ''}`}
-                    style={{ background: c, width: 24, height: 24, borderRadius: '50%', cursor: 'pointer', border: form.color === c ? '2px solid white' : 'none' }} 
+                    style={{ background: c, width: 24, height: 24, borderRadius: '50%', cursor: 'pointer', border: form.color === c ? '2px solid var(--text-primary)' : 'none' }} 
                     onClick={() => setForm({ ...form, color: c })} />
                 ))}
               </div>
@@ -196,7 +198,15 @@ function HabitModal({ habit, onClose }) {
 }
 
 export default function Habits() {
-  const { habits = [], habitLogs = {}, logHabit, deleteHabit, toggleArchiveHabit } = useStore();
+  const { habits, habitLogs, logHabit, deleteHabit, toggleArchiveHabit } = useStore(
+    useShallow((s) => ({
+      habits: s.habits || [],
+      habitLogs: s.habitLogs || {},
+      logHabit: s.logHabit,
+      deleteHabit: s.deleteHabit,
+      toggleArchiveHabit: s.toggleArchiveHabit,
+    }))
+  );
   const [showModal, setShowModal] = useState(false);
   const [editHabit, setEditHabit] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -264,7 +274,7 @@ export default function Habits() {
     const current = Boolean(habitLogs[today]?.[habitId]);
     logHabit(habitId, today, !current);
     if (!current) {
-      toast.success('Habit completed! +15 XP 🎯', { icon: '⚡' });
+      toast.success('Habit completed! +15 XP');
     } else {
       toast('Habit reopened', { icon: '↩️' });
     }
@@ -363,7 +373,7 @@ export default function Habits() {
               fontSize: 12,
               fontWeight: 700,
               border: selectedCategory === cat ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-              background: selectedCategory === cat ? 'rgba(99,102,241,0.15)' : 'var(--bg-card)',
+              background: selectedCategory === cat ? 'rgba(183, 201, 107, 0.15)' : 'var(--bg-card)',
               color: selectedCategory === cat ? 'var(--accent-primary)' : 'var(--text-muted)'
             }}
           >
@@ -375,7 +385,7 @@ export default function Habits() {
       {/* Habits List */}
       {activeHabits.length === 0 ? (
         <div className="empty-state" style={{ padding: '48px 20px', textAlign: 'center', background: 'var(--bg-card)', borderRadius: 16, border: '1px solid var(--border-subtle)' }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>🎯</div>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}><Icon icon="repeat" size={44} className="text-muted opacity-60" /></div>
           <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
             {showArchived ? 'No archived habits' : 'No habits found in this category'}
           </div>
@@ -433,7 +443,7 @@ export default function Habits() {
                       <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{habit.name}</span>
                       {streak >= 3 && (
                         <span style={{ fontSize: 10, fontWeight: 800, color: '#f59e0b', background: 'rgba(245,158,11,0.12)', padding: '2px 8px', borderRadius: 12 }}>
-                          🔥 {streak}d Streak
+                          <Icon icon="flame" size={13} /> {streak}d Streak
                         </span>
                       )}
                       <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', background: 'var(--bg-elevated)', padding: '2px 8px', borderRadius: 8 }}>
@@ -492,7 +502,7 @@ export default function Habits() {
                         border: `2px solid ${doneToday ? habit.color : 'var(--border-default)'}`,
                         background: doneToday ? `${habit.color}25` : 'var(--bg-elevated)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        cursor: 'pointer', transition: 'all 0.2s ease',
+                        cursor: 'pointer', transition: 'transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease',
                         boxShadow: doneToday ? `0 0 15px ${habit.color}35` : 'none'
                       }}
                     >

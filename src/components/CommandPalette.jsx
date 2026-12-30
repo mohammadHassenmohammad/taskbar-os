@@ -1,39 +1,57 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore, today } from '../store/useStore';
+import { Icon } from './common/Icon';
+import { BrandLogo } from './common/BrandLogo';
 import { 
-  Search, X, CheckSquare, ArrowRight, Zap, Target, 
+  Search, X, CheckSquare, Zap, Target, 
   Dumbbell, Utensils, Clock, Calendar, BarChart2, 
   Settings, Shield, Plus, Droplets, Sun, Moon, Sparkles,
-  Command, ChevronRight, Hash, Brain, Bot
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+  ChevronRight, Hash, Bot, BookOpen, FolderKanban,
+  Database, Archive, FileText, HelpCircle
+} from './common/icons';
+import { motion } from 'framer-motion';
 
 export default function CommandPalette({ onClose, onOpenCreateTask }) {
   const { 
-    tasks, habits = [], routines = [], workouts = {}, dietEntries = {},
+    tasks, habits = [], routines = [], workouts = {}, user, waterLogs = {},
     setActiveDate, setPage, theme, toggleTheme, logWater, startPomodoro 
   } = useStore();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
+  const itemRefs = useRef([]);
 
-  // Navigation pages list
-  const pages = useMemo(() => [
-    { id: 'dashboard', label: 'Dashboard', icon: Zap, category: 'Navigation', shortcut: 'G D' },
-    { id: 'jarvis', label: 'JARVIS Control Centre', icon: Bot, category: 'Navigation', shortcut: 'G J' },
-    { id: 'today', label: 'Today Tasks', icon: CheckSquare, category: 'Navigation', shortcut: 'G T' },
-    { id: 'habits', label: 'Habit Tracker', icon: Target, category: 'Navigation', shortcut: 'G H' },
-    { id: 'gym', label: 'Fitness OS', icon: Dumbbell, category: 'Navigation', shortcut: 'G W' },
-    { id: 'diet', label: 'Diet OS', icon: Utensils, category: 'Navigation', shortcut: 'G N' },
-    { id: 'focus', label: 'Focus Mode', icon: Clock, category: 'Navigation', shortcut: 'G F' },
-    { id: 'calendar', label: 'Calendar', icon: Calendar, category: 'Navigation', shortcut: 'G C' },
-    { id: 'analytics', label: 'Analytics', icon: BarChart2, category: 'Navigation', shortcut: 'G A' },
-    { id: 'routines', label: 'Routines', icon: Sparkles, category: 'Navigation', shortcut: 'G R' },
-    { id: 'ai', label: 'AI Insights & Reports', icon: Brain, category: 'Navigation', shortcut: 'G I' },
-    { id: 'settings', label: 'Settings', icon: Settings, category: 'Navigation', shortcut: 'G S' },
-    { id: 'integrations', label: 'Integrations & Tools Hub', icon: Shield, category: 'Navigation', shortcut: 'G P' },
-    { id: 'admin', label: 'Admin Console', icon: Shield, category: 'Navigation', shortcut: 'G X' },
-  ], []);
+  const isAdmin = user?.role === 'admin' || user?.customClaims?.admin === true || user?.customClaims?.role === 'ADMIN';
+
+  // Navigation pages list (complete route coverage + admin gating)
+  const pages = useMemo(() => {
+    const base = [
+      { id: 'dashboard', label: 'Dashboard', icon: Zap, category: 'Navigation', shortcut: 'G D' },
+      { id: 'jarvis', label: 'JARVIS Control Centre', icon: Bot, category: 'Navigation', shortcut: 'G J' },
+      { id: 'today', label: 'Today Tasks', icon: CheckSquare, category: 'Navigation', shortcut: 'G T' },
+      { id: 'diary', label: 'Diary OS', icon: BookOpen, category: 'Navigation', shortcut: 'G Y' },
+      { id: 'calendar', label: 'Calendar & Planner', icon: Calendar, category: 'Navigation', shortcut: 'G C' },
+      { id: 'projects', label: 'Projects Hub', icon: FolderKanban, category: 'Navigation' },
+      { id: 'goals', label: 'Goals & Vision', icon: Target, category: 'Navigation' },
+      { id: 'habits', label: 'Habit Tracker', icon: Target, category: 'Navigation', shortcut: 'G H' },
+      { id: 'routines', label: 'Daily Routines', icon: Sparkles, category: 'Navigation', shortcut: 'G R' },
+      { id: 'ai', label: 'AI Insights & Reports', icon: Sparkles, category: 'Navigation', shortcut: 'G I' },
+      { id: 'gym', label: 'Fitness OS', icon: Dumbbell, category: 'Navigation', shortcut: 'G W' },
+      { id: 'diet', label: 'Diet OS', icon: Utensils, category: 'Navigation', shortcut: 'G N' },
+      { id: 'focus', label: 'Focus Mode', icon: Clock, category: 'Navigation', shortcut: 'G F' },
+      { id: 'analytics', label: 'Analytics', icon: BarChart2, category: 'Navigation', shortcut: 'G A' },
+      { id: 'report', label: 'Monthly Report', icon: FileText, category: 'Navigation' },
+      { id: 'integrations', label: 'Integrations & Tools Hub', icon: Shield, category: 'Navigation', shortcut: 'G P' },
+      { id: 'backup', label: 'Backup & Restore', icon: Database, category: 'Navigation' },
+      { id: 'archive', label: 'Archive', icon: Archive, category: 'Navigation' },
+      { id: 'settings', label: 'Settings', icon: Settings, category: 'Navigation', shortcut: 'G S' },
+      { id: 'guide', label: 'User Manual', icon: HelpCircle, category: 'Navigation' },
+    ];
+    if (isAdmin) {
+      base.push({ id: 'admin', label: 'Admin Console', icon: Shield, category: 'Navigation', shortcut: 'G X' });
+    }
+    return base;
+  }, [isAdmin]);
 
   // Quick actions list
   const quickActions = useMemo(() => [
@@ -52,7 +70,7 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
       id: 'action-consult-ai',
       label: 'Consult AI Daily Planner',
       subtitle: 'Synthesize optimal daily schedules',
-      icon: Brain,
+      icon: Sparkles,
       category: 'Actions',
       action: () => {
         setPage('ai');
@@ -90,8 +108,8 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
       category: 'Actions',
       action: () => {
         const t = today();
-        const nowTime = new Date().toTimeString().slice(0, 5);
-        logWater(t, nowTime);
+        const current = Number(waterLogs?.[t]);
+        logWater(t, (Number.isFinite(current) ? current : 0) + 1);
         onClose();
       }
     },
@@ -158,7 +176,7 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
       if (name.toLowerCase().includes(q) || (h.category && h.category.toLowerCase().includes(q))) {
         list.push({
           id: `habit-${h.id}`,
-          label: `${h.icon || '🌟'} ${name}`,
+          label: name,
           subtitle: `Streak: ${h.streak || 0} days · ${h.category || 'Habit'}`,
           category: 'Habits',
           icon: Target,
@@ -273,11 +291,17 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [filteredItems, selectedIndex, onClose]);
 
-  const PRIORITY_COLOR = { High: 'var(--priority-high)', Medium: 'var(--priority-medium)', Low: 'var(--priority-low)' };
+  // Keep selected item visible when navigating with keyboard
+  useEffect(() => {
+    itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex]);
 
   return (
     <motion.div 
       className="search-overlay" 
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
       initial={{ opacity: 0 }} 
       animate={{ opacity: 1 }} 
       exit={{ opacity: 0 }}
@@ -285,9 +309,8 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0, 0, 0, 0.75)',
-        backdropFilter: 'blur(8px)',
-        zIndex: 99999,
+        background: 'rgba(0, 0, 0, 0.72)',
+        zIndex: 'var(--z-palette)',
         display: 'flex',
         alignItems: 'flex-start',
         justifyContent: 'center',
@@ -303,10 +326,6 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
         style={{
           width: '100%',
           maxWidth: 620,
-          background: 'var(--bg-card)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: 'var(--radius-lg, 16px)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -384,11 +403,12 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
             </div>
           ) : (
             filteredItems.map((item, index) => {
-              const Icon = item.icon || Hash;
+              const ItemIcon = item.icon || Hash;
               const isSelected = index === selectedIndex;
               return (
                 <div
                   key={item.id}
+                  ref={(el) => { itemRefs.current[index] = el; }}
                   onClick={() => item.action()}
                   onMouseEnter={() => setSelectedIndex(index)}
                   style={{
@@ -400,7 +420,7 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
                     cursor: 'pointer',
                     background: isSelected ? 'var(--bg-elevated)' : 'transparent',
                     border: isSelected ? '1px solid var(--accent-primary)' : '1px solid transparent',
-                    transition: 'all 0.1s ease',
+                    transition: 'background 0.1s ease, border-color 0.1s ease',
                   }}
                 >
                   <div style={{
@@ -410,11 +430,11 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: isSelected ? 'rgba(99, 102, 241, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                    background: isSelected ? 'rgba(var(--accent-primary-rgb), 0.15)' : 'var(--bg-elevated)',
                     color: isSelected ? 'var(--accent-primary)' : 'var(--text-secondary)',
                     flexShrink: 0
                   }}>
-                    <Icon size={16} />
+                    <ItemIcon size={16} />
                   </div>
 
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -514,9 +534,7 @@ export default function CommandPalette({ onClose, onOpenCreateTask }) {
             <span><kbd style={{ padding: '1px 4px', borderRadius: 3, background: 'rgba(255,255,255,0.08)' }}>↵</kbd> Select</span>
             <span><kbd style={{ padding: '1px 4px', borderRadius: 3, background: 'rgba(255,255,255,0.08)' }}>ESC</kbd> Close</span>
           </div>
-          <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--accent-primary)', letterSpacing: 0.5 }}>
-            TASKBAR COMMAND OS
-          </span>
+          <BrandLogo variant="compact" size={16} />
         </div>
       </motion.div>
     </motion.div>

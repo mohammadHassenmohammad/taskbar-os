@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Trash2, Edit2, Check, Sparkles, MessageSquare } from 'lucide-react';
+import { Plus, Trash2, Edit2, Check, Sparkles, MessageSquare } from './common/icons';
 import { format } from 'date-fns';
 
 export default function NeuralScratchpad() {
@@ -97,7 +97,9 @@ export default function NeuralScratchpad() {
                       value={editValue}
                       onChange={(e) => setEditValue(e.target.value)}
                       onBlur={() => {
-                        updateQuickNote(today, note.id, editValue);
+                        if (editValue.trim()) {
+                          updateQuickNote(today, note.id, editValue.trim());
+                        }
                         setEditingId(null);
                       }}
                     />

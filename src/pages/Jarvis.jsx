@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Icon } from '../components/common/Icon';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Bot, Sparkles, CheckSquare, Dumbbell, Utensils, Timer, Droplets, Calendar, 
@@ -6,7 +7,7 @@ import {
   Activity, Cpu, Zap, BarChart2, MessageSquare, ArrowRight, Compass,
   ShieldCheck, Terminal, Flame, TrendingUp, RefreshCw, Layers, Send, CheckCircle2,
   X
-} from 'lucide-react';
+} from '../components/common/icons';
 import { format, subDays } from 'date-fns';
 import { 
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, 
@@ -28,7 +29,7 @@ export default function Jarvis() {
   const [voiceState, setVoiceState] = useState(() => voiceManager.getSnapshot());
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
   const [hudInputText, setHudInputText] = useState('');
-  const [visualizerHeights, setVisualizerHeights] = useState(() => Array(32).fill(15));
+  const visualizerBarRefs = useRef([]);
   const sendMessageRef = useRef(ai.sendMessage);
 
   useEffect(() => {
@@ -74,52 +75,93 @@ export default function Jarvis() {
     }
   }, [ai.loading, ai.isStreaming]);
 
-  // Dynamic Audio Visualizer Animation Loop
+  // Zero-re-render GPU Audio Visualizer (pure transform: scaleY via refs)
+  // Pauses cleanly when tab is hidden, viewMode !== 'hud', or reduced-motion is preferred.
   useEffect(() => {
-    let animId;
-    const updateVisualizer = () => {
+    if (viewMode !== 'hud') return;
+    const prefersReduced = typeof window !== 'undefined'
+      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      visualizerBarRefs.current.forEach((el) => {
+        if (el) el.style.transform = 'scaleY(0.18)';
+      });
+      return;
+    }
+
+    let animId = null;
+    let isRunning = true;
+
+    const updateVisualizer = (now) => {
+      if (!isRunning || document.hidden) {
+        animId = null;
+        return;
+      }
       const isSpeaking = voiceState.isSpeaking;
       const isListening = voiceState.isListening;
       const isThinking = ai.loading || ai.isStreaming;
+      const bars = visualizerBarRefs.current;
 
-      setVisualizerHeights(prev => prev.map((_, i) => {
+      for (let i = 0; i < bars.length; i++) {
+        const el = bars[i];
+        if (!el) continue;
+        let ratio;
         if (isSpeaking) {
-          const base = Math.sin(Date.now() / 150 + i * 0.4) * 35 + 55;
-          return Math.max(15, Math.min(100, base + (Math.random() * 20 - 10)));
+          ratio = Math.max(0.15, Math.min(1, (Math.sin(now / 150 + i * 0.4) * 0.35 + 0.55) + (Math.random() * 0.16 - 0.08)));
         } else if (isListening) {
-          const base = Math.cos(Date.now() / 120 + i * 0.5) * 28 + 45;
-          return Math.max(12, Math.min(90, base + (Math.random() * 15)));
+          ratio = Math.max(0.12, Math.min(0.9, (Math.cos(now / 120 + i * 0.5) * 0.28 + 0.45) + Math.random() * 0.12));
         } else if (isThinking) {
-          const wave = Math.sin(Date.now() / 180 + i * 0.3) * 20 + 35;
-          return Math.max(10, Math.min(75, wave));
+          ratio = Math.max(0.1, Math.min(0.75, Math.sin(now / 180 + i * 0.3) * 0.2 + 0.35));
         } else {
-          const idle = Math.sin(Date.now() / 600 + i * 0.2) * 8 + 18;
-          return Math.max(8, idle);
+          ratio = Math.max(0.08, Math.sin(now / 600 + i * 0.2) * 0.08 + 0.18);
         }
-      }));
+        el.style.transform = `scaleY(${ratio.toFixed(3)})`;
+      }
 
       animId = requestAnimationFrame(updateVisualizer);
     };
 
-    animId = requestAnimationFrame(updateVisualizer);
-    return () => cancelAnimationFrame(animId);
-  }, [voiceState.isSpeaking, voiceState.isListening, ai.loading, ai.isStreaming]);
+    const handleVisibility = () => {
+      if (!document.hidden && animId === null && isRunning) {
+        animId = requestAnimationFrame(updateVisualizer);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!document.hidden) {
+      animId = requestAnimationFrame(updateVisualizer);
+    }
+
+    return () => {
+      isRunning = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (animId !== null) cancelAnimationFrame(animId);
+    };
+  }, [viewMode, voiceState.isSpeaking, voiceState.isListening, ai.loading, ai.isStreaming]);
 
   // Telemetry computations from Store
   const todayKey = format(new Date(), 'yyyy-MM-dd');
-  const todayTasks = (store.tasks && store.tasks[todayKey]) || [];
-  const completedTasks = todayTasks.filter(t => t.completed);
+  const todayTasks = useMemo(() => {
+    if (typeof store.getTasksForDate === 'function') {
+      return store.getTasksForDate(todayKey) || [];
+    }
+    const t = store.tasks?.[todayKey];
+    return Array.isArray(t) ? t : [];
+  }, [store, todayKey]);
+  const completedTasks = todayTasks.filter(t => t && t.completed);
   const taskCompletionRate = todayTasks.length > 0 
     ? Math.round((completedTasks.length / todayTasks.length) * 100) 
     : 0;
 
-  // Focus minutes today
+  // Focus minutes today (from completed pomodoro history)
   const todayFocusMinutes = useMemo(() => {
-    const sessions = store.focusSessions || [];
-    return sessions
-      .filter(s => s.date === todayKey)
-      .reduce((acc, s) => acc + Math.round((s.duration || 0) / 60), 0);
-  }, [store.focusSessions, todayKey]);
+    const history = Array.isArray(store.pomodoro?.history) ? store.pomodoro.history : [];
+    return history
+      .filter(s => {
+        const d = s?.date || (s?.completedAt ? String(s.completedAt).slice(0, 10) : '');
+        return d === todayKey && s?.mode !== 'short-break' && s?.mode !== 'long-break';
+      })
+      .reduce((acc, s) => acc + (Number(s.duration) || 0), 0);
+  }, [store.pomodoro?.history, todayKey]);
 
   // Water glasses today
   const waterGlassesToday = useMemo(() => {
@@ -134,12 +176,16 @@ export default function Jarvis() {
       const d = subDays(new Date(), i);
       const k = format(d, 'yyyy-MM-dd');
       const label = format(d, 'EEE');
-      const dayTasks = (store.tasks && store.tasks[k]) || [];
+      const dayTasks = typeof store.getTasksForDate === 'function' ? (store.getTasksForDate(k) || []) : (Array.isArray(store.tasks?.[k]) ? store.tasks[k] : []);
       const done = dayTasks.filter(t => t.completed).length;
       const total = dayTasks.length;
-      const focus = (store.focusSessions || [])
-        .filter(s => s.date === k)
-        .reduce((sum, s) => sum + Math.round((s.duration || 0) / 60), 0);
+      const history = Array.isArray(store.pomodoro?.history) ? store.pomodoro.history : [];
+      const focus = history
+        .filter(s => {
+          const dStr = s?.date || (s?.completedAt ? String(s.completedAt).slice(0, 10) : '');
+          return dStr === k && s?.mode !== 'short-break' && s?.mode !== 'long-break';
+        })
+        .reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
 
       days.push({
         date: label,
@@ -150,7 +196,7 @@ export default function Jarvis() {
       });
     }
     return days;
-  }, [store.tasks, store.focusSessions]);
+  }, [store.tasks, store.pomodoro?.history]);
 
   const handleToggleTalkback = () => {
     voiceManager.toggleTalkback();
@@ -231,7 +277,7 @@ export default function Jarvis() {
           align-items: center;
           gap: 6px;
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform var(--transition-fast), opacity var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
         }
         .jarvis-hud-pill:hover {
           background: var(--bg-hover);
@@ -256,7 +302,7 @@ export default function Jarvis() {
           gap: 6px;
           white-space: nowrap;
           cursor: pointer;
-          transition: all var(--transition-fast);
+          transition: transform var(--transition-fast), opacity var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
         }
         .jarvis-chip:hover {
           background: var(--bg-hover);
@@ -276,7 +322,7 @@ export default function Jarvis() {
           display: flex;
           align-items: center;
           gap: 6px;
-          transition: all var(--transition-fast);
+          transition: transform var(--transition-fast), opacity var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
         }
         .jarvis-badge:hover {
           border-color: var(--border-default);
@@ -310,13 +356,13 @@ export default function Jarvis() {
               width: 34,
               height: 34,
               borderRadius: '50%',
-              background: 'radial-gradient(circle, #00f0ff 0%, #0369a1 70%, #021428 100%)',
+              background: 'radial-gradient(circle, var(--accent-primary) 0%, #30362B 70%, #11130F 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: voiceState.isSpeaking 
-                ? '0 0 18px #00f0ff' 
-                : '0 0 10px rgba(0, 240, 255, 0.45)',
+                ? '0 0 14px var(--accent-primary)' 
+                : '0 0 8px rgba(var(--accent-primary-rgb), 0.35)',
               cursor: 'pointer',
               border: '1.5px solid rgba(255, 255, 255, 0.6)'
             }}
@@ -503,20 +549,23 @@ export default function Jarvis() {
             padding: '2px 8px',
             zIndex: 1
           }}>
-            {visualizerHeights.map((h, idx) => (
+            {Array.from({ length: 32 }).map((_, idx) => (
               <div
                 key={idx}
+                ref={(el) => { visualizerBarRefs.current[idx] = el; }}
                 style={{
                   flex: 1,
-                  height: `${h}%`,
+                  height: '100%',
+                  transform: 'scaleY(0.18)',
+                  transformOrigin: 'bottom center',
+                  willChange: 'transform',
                   background: voiceState.isSpeaking
                     ? 'linear-gradient(to top, var(--accent-primary), var(--accent-secondary))'
                     : voiceState.isListening
                       ? 'linear-gradient(to top, var(--accent-primary), var(--color-info))'
                       : 'linear-gradient(to top, rgba(var(--accent-primary-rgb), 0.35), var(--color-info))',
                   borderRadius: 2,
-                  boxShadow: (voiceState.isSpeaking || voiceState.isListening) ? '0 0 8px var(--accent-primary)' : 'none',
-                  transition: 'height 0.08s ease'
+                  boxShadow: (voiceState.isSpeaking || voiceState.isListening) ? '0 0 6px var(--accent-primary)' : 'none',
                 }}
               />
             ))}
@@ -544,7 +593,7 @@ export default function Jarvis() {
               { label: 'Workout Plan', icon: Dumbbell, prompt: 'Show my workout schedule and recent sessions' },
               { label: 'Nutrition', icon: Utensils, prompt: 'Review my calories and protein intake for today' }
             ].map((cmd, idx) => {
-              const Icon = cmd.icon;
+              const CmdIcon = cmd.icon;
               return (
                 <button
                   key={idx}
@@ -553,7 +602,7 @@ export default function Jarvis() {
                   onClick={() => ai.sendMessage(cmd.prompt)}
                   disabled={ai.loading || ai.isStreaming}
                 >
-                  <Icon size={13} color="var(--accent-primary)" />
+                  <CmdIcon size={13} color="var(--accent-primary)" />
                   <span>{cmd.label}</span>
                 </button>
               );
@@ -593,7 +642,7 @@ export default function Jarvis() {
                   boxShadow: voiceState.isListening 
                     ? '0 0 16px rgba(var(--accent-primary-rgb), 0.35)' 
                     : 'inset 0 2px 4px rgba(0,0,0,0.2)',
-                  transition: 'all var(--transition-fast)'
+                  transition: 'transform var(--transition-fast), opacity var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast)'
                 }}
               />
 
@@ -749,7 +798,7 @@ export default function Jarvis() {
                 <span>7-Day Task Completion Velocity</span>
               </div>
               <div style={{ flex: 1, minHeight: 200 }}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" debounce={80}>
                   <AreaChart data={weeklyAnalyticsData}>
                     <defs>
                       <linearGradient id="jarvisTaskGlow" x1="0" y1="0" x2="0" y2="1">
@@ -767,19 +816,19 @@ export default function Jarvis() {
               </div>
             </div>
 
-            <div style={{ background: 'rgba(6, 8, 16, 0.8)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column' }}>
-              <div style={{ fontSize: 13, fontWeight: 900, color: '#a855f7', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column' }}>
+              <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--accent-secondary)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Timer size={14} />
                 <span>7-Day Deep Focus Time (Minutes)</span>
               </div>
               <div style={{ flex: 1, minHeight: 200 }}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" debounce={80}>
                   <BarChart data={weeklyAnalyticsData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                    <XAxis dataKey="date" stroke="rgba(255,255,255,0.5)" fontSize={11} />
-                    <YAxis stroke="rgba(255,255,255,0.5)" fontSize={11} />
-                    <Tooltip contentStyle={{ background: '#0a0d18', borderColor: '#a855f7', borderRadius: 8, color: '#fff' }} />
-                    <Bar dataKey="focusMinutes" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                    <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={11} />
+                    <YAxis stroke="var(--text-muted)" fontSize={11} />
+                    <Tooltip contentStyle={{ background: 'var(--bg-card)', borderColor: 'var(--border-default)', borderRadius: 8, color: '#fff' }} />
+                    <Bar dataKey="focusMinutes" fill="var(--accent-secondary)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

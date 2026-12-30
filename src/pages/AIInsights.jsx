@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { format, subDays, eachDayOfInterval } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,7 +7,7 @@ import {
   Brain, TrendingUp, AlertTriangle, Zap, Target, Calendar, 
   Activity, Lightbulb, MessageSquare, FileText, CheckCircle2,
   RefreshCw, Dumbbell, Utensils, Clock, Sparkles, Bot
-} from 'lucide-react';
+} from '../components/common/icons';
 import { 
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer, 
   LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid 
@@ -55,7 +56,7 @@ function InsightCard({ icon: Icon, title, body, evidence, color, delay = 0, acti
           <button 
             className="btn btn-ghost btn-sm"
             onClick={() => onAction(actionTab)}
-            style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', flexShrink: 0, padding: '4px 10px', background: 'rgba(99,102,241,0.1)', borderRadius: 8 }}
+            style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', flexShrink: 0, padding: '4px 10px', background: 'rgba(var(--accent-primary-rgb), 0.12)', borderRadius: 8 }}
           >
             {actionLabel} →
           </button>
@@ -239,18 +240,19 @@ export default function AIInsights() {
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
-            width: 44, height: 44, borderRadius: 12,
-            background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))',
+            width: 44, height: 44, borderRadius: 'var(--radius-md)',
+            background: 'var(--accent-primary)',
+            color: 'var(--text-inverse)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: 'var(--shadow-glow)', fontSize: 20,
+            boxShadow: 'var(--shadow-surface)',
           }}>
-            📊
+            <Icon icon="sparkles" size={20} />
           </div>
           <div>
-            <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--text-primary)' }}>
+            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--type-h2)', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: 'var(--tracking-heading)' }}>
               AI Insights & Intelligence
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            </h1>
+            <div style={{ fontSize: 'var(--type-caption)', color: 'var(--text-muted)', marginTop: 2 }}>
               Data-backed analytics, habit consistency & strategic reports
             </div>
           </div>
@@ -453,7 +455,7 @@ export default function AIInsights() {
             <motion.div className="card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
               <div className="section-title" style={{ marginBottom: 16 }}>30-Day Productivity Trend</div>
               <div style={{ width: '100%', height: 190, minWidth: 0 }}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" debounce={80}>
                   <LineChart data={trend30} margin={{ top: 5, right: 10, left: -25, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
                     <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 9 }} axisLine={false} tickLine={false} interval={6} />
@@ -472,7 +474,7 @@ export default function AIInsights() {
             <motion.div className="card" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
               <div className="section-title" style={{ marginBottom: 16 }}>Category Competency Radar</div>
               <div style={{ width: '100%', height: 190, minWidth: 0 }}>
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" debounce={80}>
                   <RadarChart data={radarData}>
                     <PolarGrid stroke="var(--border-default)" />
                     <PolarAngleAxis dataKey="subject" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />

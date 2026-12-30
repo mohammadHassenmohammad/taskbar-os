@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { Icon } from '../components/common/Icon';
+import { useState, useEffect } from 'react';
 import { useStore } from '../store/useStore';
 import { playNotificationSound } from '../lib/audio';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Play, Pause, RotateCcw, Brain, Minimize2, Maximize2, 
   SkipForward, CheckCircle2, Clock, CheckSquare, Sparkles, Volume2, VolumeX, List
-} from 'lucide-react';
+} from '../components/common/icons';
 import toast from 'react-hot-toast';
 import Confetti from 'react-confetti';
 
@@ -33,7 +34,16 @@ export default function FocusMode() {
   const [displayTime, setDisplayTime] = useState(pomodoro.timeLeft || 25 * 60);
   const [showHistory, setShowHistory] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
-  const audioContextRef = useRef(null);
+
+  // Escape exits Ambient Canvas fullscreen focus mode
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') toggleFocusMode();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode, toggleFocusMode]);
 
   // Synchronize display time with absolute persisted timestamp
   useEffect(() => {
@@ -51,9 +61,9 @@ export default function FocusMode() {
           if (pomodoro.mode === 'focus') {
             setShowConfetti(true);
             setTimeout(() => setShowConfetti(false), 5000);
-            toast.success('Focus mission accomplished! +25 XP awarded ⚡', { duration: 5000, icon: '🏆' });
+            toast.success('Focus mission accomplished! +25 XP awarded ⚡');
           } else {
-            toast.success('Break finished. Ready for deep work!', { icon: '☕' });
+            toast.success('Break finished. Ready for deep work!');
           }
         }
       } else {
@@ -97,9 +107,9 @@ export default function FocusMode() {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 28,
-      minHeight: focusMode ? '100vh' : '65vh',
-      padding: '24px 16px',
+      gap: 18,
+      minHeight: focusMode ? '100dvh' : 'calc(100dvh - var(--topbar-height, 64px) - (var(--page-pad-y) * 2))',
+      padding: '8px 16px',
       maxWidth: 600,
       margin: '0 auto',
       position: 'relative'
@@ -140,12 +150,12 @@ export default function FocusMode() {
                 padding: '8px 18px',
                 borderRadius: 'var(--radius-md)',
                 background: isActive ? m.color : 'transparent',
-                color: isActive ? 'white' : 'var(--text-secondary)',
+                color: isActive ? 'var(--text-inverse)' : 'var(--text-secondary)',
                 fontSize: 13,
                 fontWeight: 700,
                 cursor: 'pointer',
                 border: 'none',
-                transition: 'all 0.2s ease',
+                transition: 'transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6
@@ -162,10 +172,10 @@ export default function FocusMode() {
       {linkedTask && (
         <div style={{
           display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px',
-          background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)',
+          background: 'rgba(183, 201, 107, 0.12)', border: '1px solid var(--border-active)',
           borderRadius: 20, fontSize: 12, fontWeight: 700, color: 'var(--text-primary)'
         }}>
-          <span>🎯 Active Mission:</span>
+          <span>Active Mission:</span>
           <span style={{ color: 'var(--accent-primary)' }}>{linkedTask.title}</span>
           <button 
             className="btn btn-ghost btn-icon btn-xs" 
@@ -178,8 +188,9 @@ export default function FocusMode() {
         </div>
       )}
 
-      {/* Timer Circular Canvas */}
-      <div style={{ position: 'relative', width: 280, height: 280 }}>
+      {/* Timer Circular Glass Pedestal */}
+      <div className="ds-focus-pedestal">
+        <div style={{ position: 'relative', width: 280, height: 280 }}>
         <svg width="280" height="280" style={{ position: 'absolute', top: 0, left: 0 }}>
           <circle cx="140" cy="140" r="110" fill="none" stroke="var(--bg-elevated)" strokeWidth="12" />
           <motion.circle 
@@ -211,6 +222,7 @@ export default function FocusMode() {
             Completed Sessions: {pomodoro.sessions || 0}
           </div>
         </div>
+        </div>
       </div>
 
       {/* Core Controls: Reset, Start/Pause, Skip */}
@@ -232,7 +244,9 @@ export default function FocusMode() {
             fontWeight: 800,
             borderRadius: 'var(--radius-full)',
             background: currentMode.color,
-            boxShadow: `0 8px 24px ${currentMode.color}40`,
+            color: 'var(--text-inverse)',
+            borderColor: 'rgba(0,0,0,0.18)',
+            boxShadow: 'var(--shadow-md)',
             display: 'flex',
             alignItems: 'center',
             gap: 8,
@@ -332,11 +346,11 @@ export default function FocusMode() {
                   style={{
                     display: 'flex', alignItems: 'center', gap: 12,
                     padding: '10px 14px',
-                    background: isSelected ? 'rgba(99,102,241,0.12)' : 'var(--bg-elevated)',
+                    background: isSelected ? 'rgba(183, 201, 107, 0.12)' : 'var(--bg-elevated)',
                     border: `1.5px solid ${isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
                     borderRadius: 'var(--radius-md)',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'transform 0.15s ease, opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
                   }}
                 >
                   <div style={{

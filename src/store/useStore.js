@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { v4 as uuidv4 } from 'uuid';
-import { format, differenceInDays, parseISO } from 'date-fns';
+import { format, differenceInDays, parseISO, subDays } from 'date-fns';
 import { toast } from 'react-hot-toast';
 import { 
   signInWithEmailAndPassword, 
@@ -1002,19 +1002,26 @@ export const useStore = create(
         const s = get();
         let totalCreated = 0;
         let totalCompleted = 0;
-        Object.values(s.tasks).forEach(dayTasks => {
+        Object.values(s.tasks || {}).forEach(dayTasks => {
+          if (!Array.isArray(dayTasks)) return;
           dayTasks.forEach(t => {
-            if (t.isRoutine) {
+            if (t?.isRoutine) {
               totalCreated++;
               if (t.completed) totalCompleted++;
             }
           });
         });
-        return { totalCreated, totalCompleted, activeProtocols: s.routines.filter(r => r.enabled).length };
+        return { totalCreated, totalCompleted, activeProtocols: (s.routines || []).filter(r => r.enabled).length };
       },
 
       // --- HYDRATION ---
-      logWater: (date, glasses) => set((s) => { s.waterLogs[date] = Math.max(0, Math.min(20, glasses)); }),
+      logWater: (date, glasses) => set((s) => {
+        const current = Number(s.waterLogs?.[date]);
+        const safeCurrent = Number.isFinite(current) ? current : 0;
+        const parsed = glasses === undefined || glasses === null ? safeCurrent + 1 : Number(glasses);
+        const next = Number.isFinite(parsed) ? parsed : safeCurrent + 1;
+        s.waterLogs[date] = Math.max(0, Math.min(20, next));
+      }),
       setWaterGoal: (goal) => set((s) => { s.waterGoal = goal; }),
       getHydrationStats: (date) => {
         const s = get();
@@ -2476,18 +2483,31 @@ export const useStore = create(
           dates.push(format(subDays(new Date(), i), 'yyyy-MM-dd'));
         }
 
-        // Planned time from tasks
-        const relevantTasks = (state.tasks || []).filter(t => dates.includes(t.date));
-        const plannedMinutes = relevantTasks.reduce((acc, t) => acc + (Number(t.estimatedMinutes) || 30), 0);
+        // Planned time from tasks (state.tasks is keyed by 'YYYY-MM-DD')
+        const rawTasks = state.tasks || {};
+        const relevantTasks = Array.isArray(rawTasks)
+          ? rawTasks.filter(t => t && dates.includes(t.date))
+          : dates.flatMap(d => Array.isArray(rawTasks[d]) ? rawTasks[d] : []);
+
+        const plannedMinutes = relevantTasks.reduce(
+          (acc, t) => acc + (Number(t.estimatedTime) || Number(t.estimatedMinutes) || 30),
+          0
+        );
         
-        // Actual focus minutes from pomodoro completed sessions
-        const pomodoroMinutes = (state.pomodoro?.sessions || [])
-          .filter(sess => dates.includes(sess.date))
-          .reduce((acc, sess) => acc + (Number(sess.duration) || 25), 0);
+        // Actual focus minutes from completed pomodoro history (sessions is a numeric count)
+        const pomodoroHistory = Array.isArray(state.pomodoro?.history)
+          ? state.pomodoro.history
+          : [];
+        const pomodoroMinutes = pomodoroHistory
+          .filter(sess => {
+            const sessDate = sess?.date || (sess?.completedAt ? String(sess.completedAt).slice(0, 10) : '');
+            return dates.includes(sessDate) && sess?.mode !== 'short-break' && sess?.mode !== 'long-break';
+          })
+          .reduce((acc, sess) => acc + (Number(sess.duration) || Number(state.settings?.pomodoroFocus) || 25), 0);
         
         // Study minutes
-        const studyMinutes = (state.studySessions || [])
-          .filter(sess => dates.includes(sess.date))
+        const studyMinutes = (Array.isArray(state.studySessions) ? state.studySessions : [])
+          .filter(sess => sess && dates.includes(sess.date))
           .reduce((acc, sess) => acc + (Number(sess.durationMinutes) || 0), 0);
 
         const actualMinutes = pomodoroMinutes + studyMinutes;
@@ -2496,7 +2516,7 @@ export const useStore = create(
         const categoryMap = {};
         relevantTasks.forEach(t => {
           const cat = t.category || 'Other';
-          const mins = Number(t.estimatedMinutes) || 30;
+          const mins = Number(t.estimatedTime) || Number(t.estimatedMinutes) || 30;
           categoryMap[cat] = (categoryMap[cat] || 0) + mins;
         });
 
@@ -2506,7 +2526,7 @@ export const useStore = create(
           percentage: plannedMinutes > 0 ? Math.round((minutes / plannedMinutes) * 100) : 0
         }));
 
-        const efficiency = plannedMinutes > 0 ? Math.round((actualMinutes / plannedMinutes) * 100) : 100;
+        const efficiency = plannedMinutes > 0 ? Math.round((actualMinutes / plannedMinutes) * 100) : (actualMinutes > 0 ? 100 : 0);
 
         return {
           plannedMinutes,
@@ -2678,26 +2698,26 @@ export const useStore = create(
           }
           const { data } = backupJson;
           set((s) => {
-            if (Array.isArray(data.tasks)) s.tasks = data.tasks;
+            if (data.tasks && typeof data.tasks === 'object' && !Array.isArray(data.tasks)) s.tasks = data.tasks;
             if (Array.isArray(data.projects)) s.projects = data.projects;
             if (Array.isArray(data.goals)) s.goals = data.goals;
             if (Array.isArray(data.habits)) s.habits = data.habits;
-            if (data.habitLogs) s.habitLogs = data.habitLogs;
+            if (data.habitLogs && typeof data.habitLogs === 'object') s.habitLogs = data.habitLogs;
             if (Array.isArray(data.routines)) s.routines = data.routines;
             if (Array.isArray(data.secondBrain)) s.secondBrain = data.secondBrain;
             if (Array.isArray(data.courses)) s.courses = data.courses;
             if (Array.isArray(data.studySessions)) s.studySessions = data.studySessions;
-            if (Array.isArray(data.workouts)) s.workouts = data.workouts;
+            if (data.workouts && typeof data.workouts === 'object' && !Array.isArray(data.workouts)) s.workouts = data.workouts;
             if (Array.isArray(data.exerciseLibrary)) s.exerciseLibrary = data.exerciseLibrary;
-            if (data.dietEntries) s.dietEntries = data.dietEntries;
-            if (data.customFoods) s.customFoods = data.customFoods;
-            if (data.waterLogs) s.waterLogs = data.waterLogs;
-            if (data.moodLogs) s.moodLogs = data.moodLogs;
-            if (Array.isArray(data.quickNotes)) s.quickNotes = data.quickNotes;
-            if (data.missionNotes) s.missionNotes = data.missionNotes;
-            if (data.pomodoro) s.pomodoro = data.pomodoro;
+            if (data.dietEntries && typeof data.dietEntries === 'object') s.dietEntries = data.dietEntries;
+            if (Array.isArray(data.customFoods)) s.customFoods = data.customFoods;
+            if (data.waterLogs && typeof data.waterLogs === 'object') s.waterLogs = data.waterLogs;
+            if (data.moodLogs && typeof data.moodLogs === 'object') s.moodLogs = data.moodLogs;
+            if (data.quickNotes && typeof data.quickNotes === 'object' && !Array.isArray(data.quickNotes)) s.quickNotes = data.quickNotes;
+            if (data.missionNotes && typeof data.missionNotes === 'object') s.missionNotes = data.missionNotes;
+            if (data.pomodoro && typeof data.pomodoro === 'object') s.pomodoro = data.pomodoro;
             if (Array.isArray(data.automations)) s.automations = data.automations;
-            if (data.settings) s.settings = { ...s.settings, ...data.settings };
+            if (data.settings && typeof data.settings === 'object') s.settings = { ...s.settings, ...data.settings };
             if (Array.isArray(data.dashboardWidgets)) s.dashboardWidgets = data.dashboardWidgets;
 
             s.backupHistory = [
@@ -2706,7 +2726,7 @@ export const useStore = create(
             ].slice(0, 20);
           });
 
-          get().syncFirestore();
+          if (typeof get().syncFirestore === 'function') get().syncFirestore();
           toast.success('Backup archive restored and synchronized', { icon: '✅' });
           return { success: true };
         } catch (err) {

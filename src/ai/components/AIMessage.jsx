@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Bot, User, Copy, Check, Trash2, CheckCircle2, X, Sparkles, AlertTriangle, AlertCircle, FileText, CheckSquare, Repeat, Clock, Calendar } from 'lucide-react';
+import { Icon } from '../../components/common/Icon';
+import { Bot, User, Copy, Check, Trash2, CheckCircle2, X, Sparkles, AlertTriangle, AlertCircle, FileText, CheckSquare, Repeat, Clock, Calendar } from '../../components/common/icons';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 
@@ -463,7 +464,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
             borderRadius: 8,
             background: 'rgba(16, 185, 129, 0.12)',
             border: '1px solid rgba(16, 185, 129, 0.3)',
-            color: '#10b981',
+            color: 'var(--accent-health, #72A99A)',
             fontSize: 12,
             fontWeight: 700,
             display: 'flex',
@@ -481,8 +482,8 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
             marginTop: 12,
             padding: '14px 16px',
             borderRadius: 12,
-            background: actionProposal.risk === 'consequential' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(99, 102, 241, 0.08)',
-            border: actionProposal.risk === 'consequential' ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(99, 102, 241, 0.25)',
+            background: actionProposal.risk === 'consequential' ? 'rgba(239, 68, 68, 0.08)' : 'rgba(183, 201, 107, 0.08)',
+            border: actionProposal.risk === 'consequential' ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid rgba(183, 201, 107, 0.15)',
             display: 'flex',
             flexDirection: 'column',
             gap: 12
@@ -490,7 +491,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 {actionProposal.risk === 'consequential' ? (
-                  <AlertTriangle size={18} color="var(--color-danger, #ef4444)" />
+                  <AlertTriangle size={18} color="var(--color-danger, var(--status-danger, #D47C69))" />
                 ) : (
                   <Sparkles size={16} color="var(--accent-primary)" />
                 )}
@@ -498,7 +499,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                   <div style={{
                     fontSize: 11,
                     fontWeight: 800,
-                    color: actionProposal.risk === 'consequential' ? 'var(--color-danger, #ef4444)' : 'var(--text-primary)',
+                    color: actionProposal.risk === 'consequential' ? 'var(--color-danger, var(--status-danger, #D47C69))' : 'var(--text-primary)',
                     textTransform: 'uppercase',
                     letterSpacing: 0.5
                   }}>
@@ -525,7 +526,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                       `${actionProposal.type.replace('_', ' ')}: "${actionProposal.title}"`}
                   </div>
                   {actionProposal.warning && (
-                    <div style={{ fontSize: 11, color: 'var(--color-danger, #ef4444)', marginTop: 2 }}>
+                    <div style={{ fontSize: 11, color: 'var(--color-danger, var(--status-danger, #D47C69))', marginTop: 2 }}>
                       ⚠️ {actionProposal.warning}
                     </div>
                   )}
@@ -593,7 +594,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                         fontWeight: 700,
                         cursor: 'pointer',
                         border: selectedCategory === cat ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                        background: selectedCategory === cat ? 'rgba(99, 102, 241, 0.25)' : 'transparent',
+                        background: selectedCategory === cat ? 'rgba(183, 201, 107, 0.15)' : 'transparent',
                         color: selectedCategory === cat ? 'var(--accent-primary)' : 'var(--text-secondary)'
                       }}
                     >
@@ -617,7 +618,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                         fontWeight: 700,
                         cursor: 'pointer',
                         border: selectedPriority === pri ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                        background: selectedPriority === pri ? 'rgba(99, 102, 241, 0.25)' : 'transparent',
+                        background: selectedPriority === pri ? 'rgba(183, 201, 107, 0.15)' : 'transparent',
                         color: selectedPriority === pri ? 'var(--accent-primary)' : 'var(--text-secondary)'
                       }}
                     >
@@ -645,7 +646,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                         fontWeight: 700,
                         cursor: 'pointer',
                         border: selectedFrequency === f.val ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                        background: selectedFrequency === f.val ? 'rgba(99, 102, 241, 0.25)' : 'transparent',
+                        background: selectedFrequency === f.val ? 'rgba(183, 201, 107, 0.15)' : 'transparent',
                         color: selectedFrequency === f.val ? 'var(--accent-primary)' : 'var(--text-secondary)'
                       }}
                     >
@@ -669,7 +670,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                         fontWeight: 700,
                         cursor: 'pointer',
                         border: selectedTime === tm ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                        background: selectedTime === tm ? 'rgba(99, 102, 241, 0.25)' : 'transparent',
+                        background: selectedTime === tm ? 'rgba(183, 201, 107, 0.15)' : 'transparent',
                         color: selectedTime === tm ? 'var(--accent-primary)' : 'var(--text-secondary)'
                       }}
                     >
@@ -696,7 +697,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: selectedPriority === pri ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                      background: selectedPriority === pri ? 'rgba(99, 102, 241, 0.25)' : 'transparent',
+                      background: selectedPriority === pri ? 'rgba(183, 201, 107, 0.15)' : 'transparent',
                       color: selectedPriority === pri ? 'var(--accent-primary)' : 'var(--text-secondary)'
                     }}
                   >
@@ -716,7 +717,7 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
                       fontWeight: 700,
                       cursor: 'pointer',
                       border: selectedCategory === cat ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
-                      background: selectedCategory === cat ? 'rgba(99, 102, 241, 0.25)' : 'transparent',
+                      background: selectedCategory === cat ? 'rgba(183, 201, 107, 0.15)' : 'transparent',
                       color: selectedCategory === cat ? 'var(--accent-primary)' : 'var(--text-secondary)'
                     }}
                   >
