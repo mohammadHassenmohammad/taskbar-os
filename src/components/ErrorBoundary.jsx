@@ -1,31 +1,49 @@
 import React from 'react';
 import { Icon } from './common/Icon';
 
+function isChunkLoadError(error) {
+  const msg = String(error?.message || error || '');
+  return /Failed to fetch dynamically imported module|ChunkLoadError|Loading chunk|Importing a module script failed/i.test(msg);
+}
+
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, isChunkError: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return { hasError: true, error, isChunkError: isChunkLoadError(error) };
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('[Fitness OS Error Boundary Caught]:', error, errorInfo);
+    console.error('[TaskBar OS Error Boundary Caught]:', error, errorInfo);
+    if (isChunkLoadError(error)) {
+      const key = 'taskbar_chunk_reload_ts';
+      const last = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - last > 15000) {
+        sessionStorage.setItem(key, String(Date.now()));
+        window.location.reload();
+      }
+    }
   }
 
   handleReset = () => {
-    this.setState({ hasError: false, error: null });
+    if (this.state.isChunkError) {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, error: null, isChunkError: false });
   };
 
   render() {
     if (this.state.hasError) {
+      const chunkErr = this.state.isChunkError;
       return (
         <div style={{
-          padding: '40px 24px',
+          padding: '32px 20px',
           margin: '20px auto',
-          maxWidth: 480,
+          maxWidth: 460,
           background: 'var(--bg-card)',
           borderRadius: 'var(--radius-xl)',
           border: '1px solid var(--border-default)',
@@ -34,20 +52,22 @@ export class ErrorBoundary extends React.Component {
           color: 'var(--text-primary)'
         }}>
           <div style={{
-            width: 56, height: 56, borderRadius: '50%',
-            background: 'rgba(212, 124, 105, 0.14)',
+            width: 52, height: 52, borderRadius: '50%',
+            background: chunkErr ? 'rgba(var(--accent-primary-rgb), 0.14)' : 'rgba(212, 124, 105, 0.14)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 16px', color: 'var(--status-danger)'
+            margin: '0 auto 14px', color: chunkErr ? 'var(--accent-primary)' : 'var(--status-danger)'
           }}>
-            <Icon icon="triangle-alert" size={28} />
+            <Icon icon={chunkErr ? 'refresh-cw' : 'triangle-alert'} size={24} />
           </div>
-          <h3 style={{ fontSize: 20, fontWeight: 900, marginBottom: 8, letterSpacing: '-0.5px' }}>
-            Something went wrong
+          <h3 style={{ fontSize: 19, fontWeight: 800, marginBottom: 8, letterSpacing: '-0.4px' }}>
+            {chunkErr ? 'Update Ready' : 'Something went wrong'}
           </h3>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: this.state.error ? 12 : 24, lineHeight: 1.5 }}>
-            We couldn&apos;t load this section. An isolated runtime exception occurred.
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20, lineHeight: 1.5 }}>
+            {chunkErr
+              ? 'A newer version of TaskBar OS was just deployed. Reload to load the latest screen.'
+              : 'We couldn\u2019t load this section. An isolated runtime exception occurred.'}
           </p>
-          {this.state.error && (
+          {!chunkErr && this.state.error && (
             <div style={{
               fontSize: 11,
               color: 'var(--status-danger)',
@@ -69,12 +89,12 @@ export class ErrorBoundary extends React.Component {
               onClick={this.handleReset}
               className="btn btn-primary"
               style={{
-                display: 'flex', alignItems: 'center', gap: 8,
+                display: 'inline-flex', alignItems: 'center', gap: 8,
                 padding: '10px 20px', borderRadius: 'var(--radius-md)',
-                fontWeight: 800, fontSize: 13, cursor: 'pointer'
+                fontWeight: 700, fontSize: 13, cursor: 'pointer'
               }}
             >
-              <Icon icon="refresh-cw" size={14} /> Retry Section
+              <Icon icon="refresh-cw" size={14} /> {chunkErr ? 'Reload App' : 'Retry Section'}
             </button>
           </div>
         </div>

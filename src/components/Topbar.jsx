@@ -29,7 +29,8 @@ export default function Topbar({ onMobileMenuClick, onSearchOpen }) {
       syncLocked: s.syncLocked,
     }))
   );
-  const today = format(new Date(), 'EEEE, MMMM d');
+  const todayFull = format(new Date(), 'EEEE, MMMM d');
+  const todayShort = format(new Date(), 'EEE, MMM d');
 
   const syncStatusLabel = isGuest
     ? 'Local Mode'
@@ -43,37 +44,42 @@ export default function Topbar({ onMobileMenuClick, onSearchOpen }) {
       <button className="mobile-menu-btn haptic-touch" onClick={onMobileMenuClick} title="Open Menu" aria-label="Open navigation menu">
         <Icon icon="menu" size={18} />
       </button>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div className="topbar-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <div className="topbar-title-group">
+        <div className="topbar-title">
           {PAGE_TITLES[currentPage] || 'Dashboard'}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>{today}</div>
+        <div className="topbar-date">
+          <span className="topbar-date-full">{todayFull}</span>
+          <span className="topbar-date-short">{todayShort}</span>
+        </div>
       </div>
       <div className="topbar-actions">
         <div
+          className="topbar-sync-pill"
           title={syncStatusLabel}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', fontSize: 11, fontWeight: 700, color: syncStatusColor }}
+          aria-label={syncStatusLabel}
+          style={{ color: syncStatusColor }}
         >
-          <div style={{ width: 6, height: 6, borderRadius: '50%', background: syncStatusColor, flexShrink: 0 }} />
+          <span className="topbar-sync-dot" style={{ background: syncStatusColor }} />
           <span className="topbar-sync-label">{syncStatusLabel}</span>
         </div>
         <InstallAppButton compact />
-        <button className="btn btn-ghost btn-icon haptic-touch" onClick={onSearchOpen} title="Search & Commands (Ctrl+K)" aria-label="Open command palette">
+        <button className="btn btn-ghost btn-icon haptic-touch topbar-action-btn" onClick={onSearchOpen} title="Search & Commands (Ctrl+K)" aria-label="Open command palette">
           <Icon icon="search" size={16} />
         </button>
-        <button className="btn btn-ghost btn-icon haptic-touch" onClick={() => setPage('focus')} title="Focus Mode" aria-label="Open Focus Mode">
+        <button className="btn btn-ghost btn-icon haptic-touch topbar-action-btn" onClick={() => setPage('focus')} title="Focus Mode" aria-label="Open Focus Mode">
           <Icon icon="timer" size={16} />
         </button>
         {streak > 0 && (
           <div
+            className="topbar-streak-pill"
             title={`${streak}-day active streak`}
-            style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'rgba(var(--accent-secondary-rgb), 0.14)', border: '1px solid rgba(var(--accent-secondary-rgb), 0.28)', borderRadius: 'var(--radius-full)', padding: '4px 10px', fontSize: 12, fontWeight: 700, color: 'var(--accent-secondary)' }}
           >
-            <Icon icon="flame" size={14} style={{ color: 'var(--accent-secondary)' }} />
+            <Icon icon="flame" size={13} style={{ color: 'var(--accent-secondary)' }} />
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{streak}</span>
           </div>
         )}
-        <button className="btn btn-ghost btn-icon haptic-touch" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle color theme">
+        <button className="btn btn-ghost btn-icon haptic-touch topbar-action-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} aria-label="Toggle color theme">
           <Icon icon={theme === 'dark' ? 'sun' : 'moon'} size={16} />
         </button>
       </div>

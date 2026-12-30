@@ -72,7 +72,7 @@ export function InstallAppButton({ compact = true }) {
   return (
     <button
       type="button"
-      className={compact ? 'btn btn-ghost btn-sm haptic-touch' : 'btn btn-primary btn-sm'}
+      className={compact ? 'btn btn-ghost btn-sm haptic-touch topbar-action-btn' : 'btn btn-primary btn-sm'}
       onClick={handleInstall}
       title="Install TaskBar OS app on Windows or Mobile"
       aria-label="Install TaskBar OS app"
