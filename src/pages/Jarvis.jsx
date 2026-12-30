@@ -576,12 +576,11 @@ export default function Jarvis() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexWrap: 'wrap',
             gap: 8,
-            overflowX: 'auto',
             width: '100%',
-            maxWidth: 820,
-            padding: '4px 0',
-            scrollbarWidth: 'none',
+            maxWidth: 860,
+            padding: '4px 8px',
             zIndex: 1
           }}>
             {[

@@ -15,20 +15,40 @@ import {
 class AIService {
   constructor() {
     this.baseUrl = '/api/ai';
+    this._localProvider = null;
     this.getReport = this.getReport.bind(this);
     this.getWeeklyReport = this.getWeeklyReport.bind(this);
+  }
+
+  async _getLocalProvider() {
+    if (!this._localProvider) {
+      const { LocalDeterministicProvider } = await import('../../../server/ai/providers/localProvider.js');
+      this._localProvider = new LocalDeterministicProvider();
+    }
+    return this._localProvider;
+  }
+
+  _isStaticHostUnavailable(res) {
+    return res.status === 404 || res.status === 405 || res.status === 501;
+  }
+
+  _isJsonResponse(res) {
+    return (res.headers.get('content-type') || '').includes('application/json');
   }
 
   async getStatus() {
     try {
       const res = await fetch(`${this.baseUrl}/status`);
-      if (!res.ok) throw new Error('Status check failed');
+      if (!res.ok || !this._isJsonResponse(res)) {
+        throw new Error('Status check unavailable');
+      }
       return await res.json();
     } catch (err) {
       return {
         activeProvider: 'local_deterministic',
         isCloudConfigured: false,
         offline: true,
+        localMode: true,
         error: err.message
       };
     }
@@ -80,6 +100,22 @@ class AIService {
   async streamChatMessage({ messages, mode = 'normal', context = {}, preferences = {}, onChunk, onDone, onError, abortSignal }) {
     const payload = { messages, mode, context, preferences };
 
+    const runLocalFallback = async () => {
+      const local = await this._getLocalProvider();
+      let accumulatedText = '';
+      await local.generateStreamResponse(
+        messages,
+        { mode, context, preferences },
+        (chunk) => {
+          if (abortSignal?.aborted) return;
+          accumulatedText += chunk;
+          if (onChunk) onChunk(chunk, accumulatedText);
+        }
+      );
+      if (onDone) onDone(accumulatedText);
+      return { text: accumulatedText, provider: 'local_deterministic', isLocalFallback: true };
+    };
+
     try {
       const res = await fetch(`${this.baseUrl}/chat/stream`, {
         method: 'POST',
@@ -87,6 +123,10 @@ class AIService {
         body: JSON.stringify(payload),
         signal: abortSignal
       });
+
+      if (this._isStaticHostUnavailable(res) || (res.ok && (res.headers.get('content-type') || '').includes('text/html'))) {
+        return await runLocalFallback();
+      }
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
@@ -138,6 +178,15 @@ class AIService {
         if (onDone) onDone('');
         return { aborted: true };
       }
+      // Graceful fallback when backend API is offline / unreachable
+      if (err instanceof TypeError || /failed to fetch|network/i.test(err.message)) {
+        try {
+          return await runLocalFallback();
+        } catch (fallbackErr) {
+          if (onError) onError(fallbackErr);
+          throw fallbackErr;
+        }
+      }
       if (onError) onError(err);
       throw err;
     }
@@ -145,34 +194,71 @@ class AIService {
 
   async sendChatMessage(messages, context = {}, mode = 'normal', preferences = {}) {
     const payload = { messages, context, mode, preferences };
-    const res = await fetch(`${this.baseUrl}/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    try {
+      const res = await fetch(`${this.baseUrl}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `AI Chat error (${res.status})`);
+      if (this._isStaticHostUnavailable(res) || (res.ok && !this._isJsonResponse(res))) {
+        const local = await this._getLocalProvider();
+        const result = await local.generateResponse(messages, { mode, context, preferences });
+        return { text: result.text || result, provider: 'local_deterministic', isLocalFallback: true };
+      }
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `AI Chat error (${res.status})`);
+      }
+
+      return await res.json();
+    } catch (err) {
+      if (err instanceof TypeError || /failed to fetch|network/i.test(err.message)) {
+        const local = await this._getLocalProvider();
+        const result = await local.generateResponse(messages, { mode, context, preferences });
+        return { text: result.text || result, provider: 'local_deterministic', isLocalFallback: true };
+      }
+      throw err;
     }
-
-    return await res.json();
   }
 
   async analyze(type, data = {}) {
-    const res = await fetch(`${this.baseUrl}/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, data })
-    });
+    let raw;
+    try {
+      const res = await fetch(`${this.baseUrl}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, data })
+      });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `Analysis error (${res.status})`);
+      if (this._isStaticHostUnavailable(res) || (res.ok && !this._isJsonResponse(res))) {
+        const local = await this._getLocalProvider();
+        if (type === 'productivity') raw = await local.analyzeProductivity(data);
+        else if (type === 'habits') raw = await local.analyzeHabits(data);
+        else if (type === 'workouts') raw = await local.analyzeWorkouts(data);
+        else if (type === 'nutrition') raw = await local.analyzeNutrition(data);
+        else raw = { summary: 'Analysis completed locally.', isLocalFallback: true };
+      } else {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `Analysis error (${res.status})`);
+        }
+        const json = await res.json();
+        raw = json.analysis;
+      }
+    } catch (err) {
+      if (err instanceof TypeError || /failed to fetch|network/i.test(err.message)) {
+        const local = await this._getLocalProvider();
+        if (type === 'productivity') raw = await local.analyzeProductivity(data);
+        else if (type === 'habits') raw = await local.analyzeHabits(data);
+        else if (type === 'workouts') raw = await local.analyzeWorkouts(data);
+        else if (type === 'nutrition') raw = await local.analyzeNutrition(data);
+        else raw = { summary: 'Analysis completed locally.', isLocalFallback: true };
+      } else {
+        throw err;
+      }
     }
-
-    const json = await res.json();
-    const raw = json.analysis;
 
     switch (type) {
       case 'productivity':
@@ -246,19 +332,35 @@ class AIService {
       }
     }
 
-    const res = await fetch(`${this.baseUrl}/report`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ period, data })
-    });
+    let rawReport;
+    try {
+      const res = await fetch(`${this.baseUrl}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ period, data })
+      });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `Report generation error (${res.status})`);
+      if (this._isStaticHostUnavailable(res) || (res.ok && !this._isJsonResponse(res))) {
+        const local = await this._getLocalProvider();
+        rawReport = await local.generateWeeklyReport({ ...data, period });
+      } else {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `Report generation error (${res.status})`);
+        }
+        const json = await res.json();
+        rawReport = json.report;
+      }
+    } catch (err) {
+      if (err instanceof TypeError || /failed to fetch|network/i.test(err.message)) {
+        const local = await this._getLocalProvider();
+        rawReport = await local.generateWeeklyReport({ ...data, period });
+      } else {
+        throw err;
+      }
     }
 
-    const json = await res.json();
-    const validated = validateWeeklyReport(json.report);
+    const validated = validateWeeklyReport(rawReport);
     try {
       sessionStorage.setItem(cacheKey, JSON.stringify({ data: validated, timestamp: Date.now() }));
     } catch {
@@ -278,20 +380,35 @@ class AIService {
    * Retrieves proactive recommendations
    */
   async getSuggestions(data = {}) {
-    const res = await fetch(`${this.baseUrl}/suggestions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data })
-    });
+    try {
+      const res = await fetch(`${this.baseUrl}/suggestions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data })
+      });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `Suggestions fetch error (${res.status})`);
+      if (this._isStaticHostUnavailable(res) || (res.ok && !this._isJsonResponse(res))) {
+        const local = await this._getLocalProvider();
+        const list = await local.generateSuggestions(data);
+        return (Array.isArray(list) ? list : []).map(validateSuggestion);
+      }
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Suggestions fetch error (${res.status})`);
+      }
+
+      const json = await res.json();
+      const list = Array.isArray(json.suggestions) ? json.suggestions : [];
+      return list.map(validateSuggestion);
+    } catch (err) {
+      if (err instanceof TypeError || /failed to fetch|network/i.test(err.message)) {
+        const local = await this._getLocalProvider();
+        const list = await local.generateSuggestions(data);
+        return (Array.isArray(list) ? list : []).map(validateSuggestion);
+      }
+      throw err;
     }
-
-    const json = await res.json();
-    const list = Array.isArray(json.suggestions) ? json.suggestions : [];
-    return list.map(validateSuggestion);
   }
 }
 
