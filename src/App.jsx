@@ -208,7 +208,11 @@ export default function App() {
     const handleUrlRoute = () => {
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
-      if (path === '/admin' || hash === '#admin') {
+      const params = new URLSearchParams(window.location.search);
+      const queryPage = (params.get('page') || '').toLowerCase();
+      if (queryPage && PAGES[queryPage]) {
+        setPage(queryPage);
+      } else if (path === '/admin' || hash === '#admin') {
         setPage('admin');
       } else if (path === '/diary' || hash === '#diary') {
         setPage('diary');
@@ -459,6 +463,7 @@ export default function App() {
         {mobileOpen && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.38, ease: [0.32, 0.72, 0, 1] }}
             className="sidebar-overlay" 
             onClick={() => setMobileOpen(false)} 
             style={{ zIndex: 'var(--z-overlay)' }}

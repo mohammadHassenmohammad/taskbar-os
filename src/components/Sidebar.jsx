@@ -3,7 +3,6 @@ import { Icon } from './common/Icon';
 import { BrandLogo } from './common/BrandLogo';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
-import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 
 const NAV_ITEMS = [
@@ -84,33 +83,31 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
   })).filter(section => section.items.length > 0);
 
   const sidebarContent = (
-    <motion.div
-      className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
-      initial={isMobile ? { x: -280, opacity: 1 } : false}
-      animate={
-        isMobile 
-          ? { x: mobileOpen ? 0 : -280, opacity: 1 } 
-          : { width: collapsed ? 68 : 240, x: 0, opacity: 1 }
-      }
-      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-      style={{ 
-        zIndex: isMobile ? 'var(--z-modal)' : 'var(--z-sidebar)', 
-        opacity: 1,
-        position: isMobile ? 'fixed' : 'relative',
-        top: 0,
-        left: 0,
-        bottom: 0,
-        height: isMobile ? undefined : '100vh',
+    <aside
+      aria-label="Primary navigation"
+      className={`sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''} ${isMobile ? 'is-mobile-drawer' : ''}`}
+      style={{
+        zIndex: isMobile ? 'var(--z-modal)' : 'var(--z-sidebar)',
         paddingBottom: isMobile ? 'env(safe-area-inset-bottom)' : 0,
-        boxSizing: 'border-box'
+        boxSizing: 'border-box',
       }}
     >
-      <div className="sidebar-header" style={{ padding: collapsed ? '16px 0' : '16px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div
+        className="sidebar-header"
+        style={{
+          padding: collapsed ? '16px 0' : '16px 18px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: collapsed ? 'center' : 'space-between',
+          transition: 'padding 420ms cubic-bezier(0.32, 0.72, 0, 1)',
+        }}
+      >
         {!collapsed && (
           <button
             type="button"
             onClick={() => handleNav('dashboard')}
             aria-label="Go to Dashboard"
+            className="sidebar-brand-btn"
             style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
           >
             <BrandLogo variant="horizontal" size={30} />
@@ -129,33 +126,29 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
           </button>
         )}
         {!isMobile && !collapsed && (
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={toggleSidebar} title="Collapse Sidebar">
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon btn-sm"
+            onClick={toggleSidebar}
+            title="Collapse Sidebar"
+            aria-label="Collapse sidebar"
+          >
             <Icon icon="chevron-left" size={16} />
           </button>
         )}
         {isMobile && mobileOpen && (
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={onMobileClose}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon btn-sm"
+            onClick={onMobileClose}
+            aria-label="Close navigation menu"
+          >
             <Icon icon="x" size={18} />
           </button>
         )}
       </div>
 
-      <div 
-        style={{ 
-          flex: 1, 
-          minHeight: 0,
-          overflowY: 'auto', 
-          overflowX: 'hidden',
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none',
-          WebkitOverflowScrolling: 'touch',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-        className="sidebar-scroll-container"
-      >
-        <style>{`.sidebar-scroll-container::-webkit-scrollbar { display: none; }`}</style>
-        
+      <div className="sidebar-scroll-container">
         {/* Navigation */}
         <nav className="sidebar-nav" style={{ padding: collapsed ? '12px 0' : '8px 10px', flexShrink: 0 }}>
           {filteredNavItems.map((section, sectionIdx) => (
@@ -170,9 +163,10 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
                 alignItems: collapsed ? 'center' : 'stretch',
                 width: collapsed ? 36 : '100%',
                 gap: 1,
+                transition: 'margin 380ms cubic-bezier(0.32, 0.72, 0, 1), padding 380ms cubic-bezier(0.32, 0.72, 0, 1)',
               }}
             >
-              {!collapsed && <div className="nav-section-label" style={{ color: 'var(--text-muted)', fontSize: 9.5, fontWeight: 700, marginBottom: 2 }}>{section.section}</div>}
+              {!collapsed && <div className="nav-section-label sidebar-fade-item" style={{ color: 'var(--text-muted)', fontSize: 9.5, fontWeight: 700, marginBottom: 2 }}>{section.section}</div>}
               {section.items.map((item) => {
                 const isActive = currentPage === item.id;
                 return (
@@ -243,12 +237,11 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         {/* XP bar — compact & cleanly separated below scroll area */}
       </div>
 
-      {/* Fixed Footer: Compact XP Status + User Profile / Expand Control */}
+      {/* Fixed Footer: Compact XP Status (smooth grid-row collapse) + User Profile / Expand Control */}
       <div style={{ flexShrink: 0, borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-sidebar)' }}>
-        <AnimatePresence>
-          {!collapsed && (
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}
-              style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)' }}>
+        <div className={`sidebar-xp-collapse ${collapsed ? 'is-collapsed' : ''}`}>
+          <div style={{ overflow: 'hidden' }}>
+            <div style={{ padding: '10px 12px 8px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-card)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7 }}>
                 <div
                   style={{ 
@@ -276,11 +269,21 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
                 </div>
               </div>
               <div className="level-bar" style={{ height: 4, background: 'var(--bg-elevated)', borderRadius: 10, overflow: 'hidden' }}>
-                <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, lvl.progress)}%` }} transition={{ duration: 0.8 }} style={{ height: '100%', background: 'var(--accent-primary)', borderRadius: 10 }} />
+                <div
+                  style={{
+                    height: '100%',
+                    width: '100%',
+                    background: 'var(--accent-primary)',
+                    borderRadius: 10,
+                    transformOrigin: '0% 50%',
+                    transform: `scaleX(${Math.max(0, Math.min(1, (lvl.progress || 0) / 100))})`,
+                    transition: 'transform 520ms var(--ease-expressive)',
+                  }}
+                />
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </div>
+        </div>
 
         <div style={{ padding: collapsed ? '10px 0' : '8px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
         {collapsed ? (
@@ -319,7 +322,7 @@ export default function Sidebar({ mobileOpen, onMobileClose }) {
         )}
         </div>
       </div>
-    </motion.div>
+    </aside>
   );
 
   if (isMobile) {

@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import { handleAIRequest } from './server/ai/handler.js';
 import { handleCalendarRequest } from './server/calendar/handler.js';
 import { handleTTSRequest } from './server/tts/handler.js';
@@ -67,7 +68,123 @@ export default defineConfig(({ mode, command }) => {
   Object.assign(process.env, env);
 
   return {
-    plugins: [react(), aiDevServerPlugin()],
+    plugins: [
+      react(),
+      aiDevServerPlugin(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: [
+          'favicon.svg',
+          'brand/*.svg',
+          'icons/icon-192.png',
+          'icons/icon-512.png',
+          'icons/icon-maskable-512.png',
+          'icons/apple-touch-icon.png',
+        ],
+        manifest: {
+          id: '/',
+          name: 'TaskBar OS',
+          short_name: 'TaskBar OS',
+          description: 'Industrial Graphite personal operating system for daily execution, training, nutrition, and focus.',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
+          orientation: 'any',
+          theme_color: '#11130F',
+          background_color: '#11130F',
+          categories: ['productivity', 'health', 'lifestyle'],
+          icons: [
+            {
+              src: '/icons/icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/icons/icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/icons/icon-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
+              src: '/brand/logo-app-icon.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'any',
+            },
+          ],
+          shortcuts: [
+            {
+              name: 'Today Tasks',
+              short_name: 'Tasks',
+              description: 'Open daily tasks and hydration schedule',
+              url: '/?page=today',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+            },
+            {
+              name: 'Fitness OS',
+              short_name: 'Fitness',
+              description: 'Open workouts and training log',
+              url: '/?page=gym',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+            },
+            {
+              name: 'Diet OS',
+              short_name: 'Diet',
+              description: 'Log meals and track macros',
+              url: '/?page=diet',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+            },
+            {
+              name: 'Focus Mode',
+              short_name: 'Focus',
+              description: 'Start a Pomodoro focus session',
+              url: '/?page=focus',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+            },
+            {
+              name: 'Diary',
+              short_name: 'Diary',
+              description: 'Write a daily reflection entry',
+              url: '/?page=diary',
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'google-fonts-cache',
+                expiration: {
+                  maxEntries: 16,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ],
     server: {
       port: 5173,
       watch: {

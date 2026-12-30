@@ -268,7 +268,7 @@ body {
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  transition: width var(--transition-base), min-width var(--transition-base);
+  transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1), min-width 420ms cubic-bezier(0.32, 0.72, 0, 1);
   overflow: hidden;
   z-index: var(--z-sidebar);
   position: relative;
@@ -2235,26 +2235,30 @@ body {
     z-index: 99998 !important;
   }
 
-  /* Sidebar Drawer System */
+  /* Sidebar Drawer System — single GPU translate3d slide (zero competing left transition) */
   .sidebar {
     position: fixed !important;
     top: 0 !important;
-    left: -280px !important;
+    left: 0 !important;
     bottom: 0 !important;
     width: 280px !important;
     min-width: 280px !important;
+    height: 100dvh !important;
     z-index: var(--z-modal) !important;
     display: flex !important;
     flex-direction: column !important;
     background: var(--bg-sidebar) !important;
     border-right: 1px solid var(--border-default) !important;
     box-shadow: none !important;
-    transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transform: translate3d(-100%, 0, 0);
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1), box-shadow 420ms ease !important;
+    pointer-events: none;
   }
 
   .sidebar.mobile-open {
-    left: 0 !important;
-    box-shadow: 10px 0 28px rgba(0, 0, 0, 0.4) !important;
+    transform: translate3d(0, 0, 0);
+    box-shadow: 10px 0 28px rgba(0, 0, 0, 0.42) !important;
+    pointer-events: auto;
   }
 
   .sidebar-overlay {

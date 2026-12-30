@@ -1,4 +1,5 @@
 import { Icon } from './common/Icon';
+import { InstallAppButton } from './common/InstallAppButton';
 import { useStore } from '../store/useStore';
 import { useShallow } from 'zustand/react/shallow';
 import { format } from 'date-fns';
@@ -56,6 +57,7 @@ export default function Topbar({ onMobileMenuClick, onSearchOpen }) {
           <div style={{ width: 6, height: 6, borderRadius: '50%', background: syncStatusColor, flexShrink: 0 }} />
           <span className="topbar-sync-label">{syncStatusLabel}</span>
         </div>
+        <InstallAppButton compact />
         <button className="btn btn-ghost btn-icon haptic-touch" onClick={onSearchOpen} title="Search & Commands (Ctrl+K)" aria-label="Open command palette">
           <Icon icon="search" size={16} />
         </button>
