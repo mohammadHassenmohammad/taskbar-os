@@ -3,12 +3,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleCalendarProvider } from './providers/googleCalendarProvider.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, '../data');
-const AUTH_FILE = path.join(DATA_DIR, 'calendar_auth.json');
-const CONFIG_FILE = path.join(DATA_DIR, 'calendar_config.json');
-const CACHE_FILE = path.join(DATA_DIR, 'calendar_events_cache.json');
+const __filename = import.meta?.url ? fileURLToPath(import.meta.url) : '';
+const __dirname = __filename ? path.dirname(__filename) : '';
+const DATA_DIR = __dirname ? path.resolve(__dirname, '../data') : '';
+const AUTH_FILE = DATA_DIR ? path.join(DATA_DIR, 'calendar_auth.json') : '';
+const CONFIG_FILE = DATA_DIR ? path.join(DATA_DIR, 'calendar_config.json') : '';
+const CACHE_FILE = DATA_DIR ? path.join(DATA_DIR, 'calendar_events_cache.json') : '';
 
 /**
  * TaskBar OS — Authoritative Calendar Service
@@ -27,18 +27,19 @@ export class CalendarService {
   }
 
   ensureDataDir() {
-    if (!fs.existsSync(DATA_DIR)) {
-      try {
+    if (!DATA_DIR) return;
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
-      } catch (e) {
-        console.warn('[CalendarService] Could not create data dir:', e.message);
       }
+    } catch (e) {
+      console.warn('[CalendarService] Could not create data dir:', e.message);
     }
   }
 
   loadConfig() {
     try {
-      if (fs.existsSync(CONFIG_FILE)) {
+      if (CONFIG_FILE && fs.existsSync(CONFIG_FILE)) {
         return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
       }
     } catch (e) {
@@ -59,6 +60,7 @@ export class CalendarService {
       this.googleProvider.setConfig(this.config.google);
     }
     try {
+      if (!CONFIG_FILE) return this.config;
       this.ensureDataDir();
       fs.writeFileSync(CONFIG_FILE, JSON.stringify(this.config, null, 2), 'utf8');
     } catch (e) {
@@ -69,7 +71,7 @@ export class CalendarService {
 
   loadTokens() {
     try {
-      if (fs.existsSync(AUTH_FILE)) {
+      if (AUTH_FILE && fs.existsSync(AUTH_FILE)) {
         return JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8'));
       }
     } catch (e) {
@@ -81,6 +83,7 @@ export class CalendarService {
   saveTokens(tokens) {
     this.tokens = tokens;
     try {
+      if (!AUTH_FILE) return;
       this.ensureDataDir();
       if (tokens) {
         fs.writeFileSync(AUTH_FILE, JSON.stringify(tokens, null, 2), 'utf8');
@@ -94,7 +97,7 @@ export class CalendarService {
 
   loadEventsCache() {
     try {
-      if (fs.existsSync(CACHE_FILE)) {
+      if (CACHE_FILE && fs.existsSync(CACHE_FILE)) {
         return JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
       }
     } catch (e) {
@@ -106,6 +109,7 @@ export class CalendarService {
   saveEventsCache(events = []) {
     this.eventsCache = events;
     try {
+      if (!CACHE_FILE) return;
       this.ensureDataDir();
       fs.writeFileSync(CACHE_FILE, JSON.stringify(events, null, 2), 'utf8');
     } catch (e) {
