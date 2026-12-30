@@ -148,7 +148,7 @@ export default function Goals() {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 350px), 1fr))', gap: 16 }}>
           {filteredGoals.map(goal => {
             const milestones = goal.milestones || [];
             const completedCount = milestones.filter(m => m.completed).length;
@@ -362,7 +362,7 @@ export default function Goals() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="r-grid-2">
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Time Horizon</label>
                   <select className="input" value={timeHorizon} onChange={(e) => setTimeHorizon(e.target.value)}>

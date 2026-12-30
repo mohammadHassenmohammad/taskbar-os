@@ -2,16 +2,16 @@ import React, { useState, useMemo } from 'react';
 import { Icon } from '../components/common/Icon';
 import { useStore } from '../store/useStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  FolderKanban, Plus, CheckCircle2, Circle, Trash2, Calendar, 
-  Tag, Clock, AlertCircle, Edit3, ArrowRight, CheckSquare, Sparkles 
+import {
+  FolderKanban, Plus, CheckCircle2, Circle, Trash2, Calendar,
+  Tag, Clock, AlertCircle, Edit3, ArrowRight, CheckSquare, Sparkles
 } from '../components/common/icons';
 import { format, differenceInDays } from 'date-fns';
 import toast from 'react-hot-toast';
 
 export default function Projects() {
-  const { 
-    projects = [], addProject, updateProject, deleteProject, 
+  const {
+    projects = [], addProject, updateProject, deleteProject,
     addProjectMilestone, toggleProjectMilestone, deleteProjectMilestone,
     tasks = [], setPage
   } = useStore();
@@ -36,10 +36,10 @@ export default function Projects() {
 
   const filteredProjects = useMemo(() => {
     return projects.filter(p => {
-      const matchesTab = activeTab === 'all' 
-        ? true 
-        : activeTab === 'completed' 
-          ? p.status === 'completed' 
+      const matchesTab = activeTab === 'all'
+        ? true
+        : activeTab === 'completed'
+          ? p.status === 'completed'
           : p.status !== 'completed';
       const matchesCat = selectedCategory === 'all' || p.category === selectedCategory;
       return matchesTab && matchesCat;
@@ -117,7 +117,7 @@ export default function Projects() {
           </div>
         </div>
 
-        <button 
+        <button
           className="btn btn-primary"
           onClick={() => setShowNewModal(true)}
           style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}
@@ -171,7 +171,7 @@ export default function Projects() {
           <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0, maxWidth: 360, marginInline: 'auto' }}>
             {activeTab === 'completed' ? 'No completed projects yet.' : 'Initiate your first high-impact project roadmap.'}
           </p>
-          <button 
+          <button
             className="btn btn-primary btn-sm"
             onClick={() => setShowNewModal(true)}
             style={{ marginTop: 16 }}
@@ -285,7 +285,7 @@ export default function Projects() {
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                     Milestones ({completedCount}/{milestones.length})
                   </div>
-                  
+
                   {milestones.map(m => (
                     <div
                       key={m.id}
@@ -409,7 +409,7 @@ export default function Projects() {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="r-grid-2">
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Category</label>
                   <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>

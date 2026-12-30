@@ -400,7 +400,7 @@ export default function App() {
       )}
       <div 
         className="main-content" 
-        style={isJarvisPage ? { height: '100vh', maxHeight: '100vh', overflow: 'hidden', boxSizing: 'border-box' } : undefined}
+        style={isJarvisPage ? { height: '100dvh', maxHeight: '100dvh', overflow: 'hidden', boxSizing: 'border-box' } : undefined}
       >
         {!focusMode && !isJarvisPage && (
           <>

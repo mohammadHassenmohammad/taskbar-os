@@ -1160,7 +1160,7 @@ export default function Admin() {
           <div className="card" style={{ padding: 22, borderRadius: 'var(--radius-lg)' }}>
             <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 14 }}>Platform Architecture Settings</h3>
             
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, fontSize: 13 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14, fontSize: 13 }}>
               <div style={{ padding: 14, borderRadius: 10, background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ color: 'var(--text-muted)', fontSize: 11, fontWeight: 700 }}>PLATFORM NAME</span>
                 <div style={{ fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>TaskBar OS</div>

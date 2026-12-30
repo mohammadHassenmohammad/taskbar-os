@@ -880,7 +880,7 @@ export default function Dashboard() {
       )}
 
       {/* --- LIFESTYLE BIOMETRICS & NEURAL SCRATCHPAD --- */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 24, marginBottom: 24 }}>
         <BioHacker />
         <NeuralScratchpad />
       </div>

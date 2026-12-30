@@ -97,6 +97,7 @@ export default defineConfig(({ mode, command }) => {
     },
     base: '/',
     build: {
+      emptyOutDir: true,
       rollupOptions: {
         output: {
           manualChunks: {

@@ -390,7 +390,7 @@ export default function Auth() {
               )}
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="r-grid-2">
                   <div className="auth-input-group" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>Full Name</label>
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -558,7 +558,7 @@ export default function Auth() {
                       <input type="text" name="fullName" className="form-input" placeholder="Alex Hunter" value={formData.fullName} onChange={handleInputChange} />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <div className="r-grid-2">
                       <div className="auth-input-group" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>Age</label>
                         <input type="number" name="age" className="form-input" placeholder="26" value={formData.age} onChange={handleInputChange} />
@@ -582,7 +582,7 @@ export default function Auth() {
                       <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Used to calculate BMR and workout targets</p>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <div className="r-grid-2">
                       <div className="auth-input-group" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>Weight (kg)</label>
                         <input type="number" name="weight" className="form-input" placeholder="72" value={formData.weight} onChange={handleInputChange} />
@@ -613,7 +613,7 @@ export default function Auth() {
                       <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Tailor the task & hydration engine to your style</p>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    <div className="r-grid-2">
                       <div className="auth-input-group" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}>Work Style</label>
                         <select name="productivityStyle" className="form-select" value={formData.productivityStyle} onChange={handleInputChange}>

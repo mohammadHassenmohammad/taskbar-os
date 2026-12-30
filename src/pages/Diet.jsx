@@ -846,7 +846,7 @@ export default function Diet() {
 
 
           {/* ── CENTRAL ENERGY EXPENDITURE & WALKING INTEGRATION ROW ── */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
             
             {/* Daily Energy Balance Card */}
             <div className="card" style={{ padding: 20, background: 'linear-gradient(135deg, rgba(239,68,68,0.08) 0%, rgba(245,158,11,0.05) 100%)', border: '1px solid rgba(239,68,68,0.25)' }}>
@@ -1169,7 +1169,7 @@ export default function Diet() {
                 No meal templates saved yet. Head to your Daily Timeline and click "Save Template" on any meal category!
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
                 {savedMeals.map(template => {
                   const totalCalories = (template.items || []).reduce((sum, it) => {
                     const cal = it.food?.calories || 0;
@@ -1271,7 +1271,7 @@ export default function Diet() {
                 No custom recipes created yet. You can create recipes via JARVIS ("Create recipe: ...") or define custom meals above.
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
                 {recipes.map(recipe => (
                   <div key={recipe.id} style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
@@ -1550,7 +1550,7 @@ export default function Diet() {
       {activeTab === 'productivity' && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
+          <div className="r-grid-2" style={{ gap: 20 }}>
             
             {/* Custom Foods Panel */}
             <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
@@ -1649,7 +1649,7 @@ export default function Diet() {
                 No meal templates saved yet. Head to your Daily Timeline and click "Save Template" on any meal category!
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
                 {savedMeals.map(template => {
                   const totalCalories = (template.items || []).reduce((sum, it) => {
                     const cal = it.food?.calories || 0;
@@ -1751,7 +1751,7 @@ export default function Diet() {
                 No custom recipes created yet. You can create recipes via JARVIS ("Create recipe: ...") or define custom meals above.
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
                 {recipes.map(recipe => (
                   <div key={recipe.id} style={{ padding: 14, background: 'var(--bg-elevated)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
@@ -1910,7 +1910,7 @@ export default function Diet() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               
               {/* Row 1: Age, Gender, Weight, Height */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12 }}>
+              <div className="r-grid-4">
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
                     Age (yrs)

@@ -304,7 +304,7 @@ export default function Analytics() {
 
       {/* Cross-Module Intelligence & Empirical Correlation Analysis */}
       <Section title="Cross-Module Correlation Analysis" sub={`Empirical insights discovered across 14 days of logged data`} delay={0.09}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 16 }}>
           <div style={{ padding: 16, background: 'var(--bg-elevated)', borderRadius: 16, border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', marginBottom: 6 }}>
               Protein Adherence vs Training

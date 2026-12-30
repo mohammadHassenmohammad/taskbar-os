@@ -58,18 +58,18 @@ const RestTimer = ({ restTimer, stopRestTimer }) => {
     <AnimatePresence>
       <motion.div 
         key="rest-timer-overlay"
+        className="gym-rest-timer"
         initial={{ y: 100, opacity: 0, scale: 0.9 }} 
         animate={{ y: 0, opacity: 1, scale: 1 }} 
         exit={{ y: 100, opacity: 0, scale: 0.9 }}
         transition={{ type: 'spring', damping: 20, stiffness: 150 }}
         style={{
-          position: 'fixed', bottom: 28, right: 28, zIndex: 'var(--z-modal)',
           background: 'var(--bg-card)',
           color: 'var(--text-primary)',
           padding: '16px 20px', borderRadius: 'var(--radius-xl)',
           display: 'flex', alignItems: 'center', gap: 16,
           boxShadow: 'var(--shadow-floating)',
-          border: '1px solid var(--glass-border-active)', minWidth: 312,
+          border: '1px solid var(--glass-border-active)',
         }}
       >
         <div style={{ position: 'relative', width: 60, height: 60, flexShrink: 0 }}>
@@ -385,16 +385,16 @@ export default function Gym() {
 
                 {/* Live Session Stats Row */}
                 {currentWorkout && liveCompletedSets > 0 && (
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:10, marginTop:14, padding:'12px 0 0' }}>
+                  <div className="r-grid-4" style={{ marginTop:14, padding:'12px 0 0' }}>
                     {[
-                      { icon: '🏋️', label: 'Sets', value: `${liveCompletedSets}/${totalSets}` },
-                      { icon: '📦', label: 'Volume', value: `${liveVolumeKg.toLocaleString()}kg` },
+                      { icon: 'dumbbell', label: 'Sets', value: `${liveCompletedSets}/${totalSets}` },
+                      { icon: 'layers', label: 'Volume', value: `${liveVolumeKg.toLocaleString()}kg` },
                       { icon: 'flame', label: 'Est. Kcal', value: `~${estCalResult.estimatedCalories}` },
-                      { icon: '⚡', label: 'XP So Far', value: `+${liveXP}` },
+                      { icon: 'zap', label: 'XP So Far', value: `+${liveXP}` },
                     ].map(stat => (
                       <div key={stat.label} style={{ textAlign:'center', padding:'8px 4px', borderRadius:'var(--radius-md)', background:'rgba(255,255,255,0.03)', border:'1px solid var(--border-subtle)' }}>
-                        <div style={{ fontSize:14 }}>{stat.icon}</div>
-                        <div style={{ fontSize:13, fontWeight:900, color:'var(--text-primary)' }}>{stat.value}</div>
+                        <div style={{ display:'flex', justifyContent:'center', marginBottom:2, color:'var(--accent-primary)' }}><Icon icon={stat.icon} size={15} /></div>
+                        <div style={{ fontSize:13, fontWeight:800, color:'var(--text-primary)' }}>{stat.value}</div>
                         <div style={{ fontSize:9, color:'var(--text-muted)', fontWeight:700, textTransform:'uppercase', letterSpacing:0.5 }}>{stat.label}</div>
                       </div>
                     ))}

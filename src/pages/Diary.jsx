@@ -448,7 +448,7 @@ export default function Diary() {
       </motion.div>
 
       {/* ── 2. STATS BANNER (4 CORE METRICS) ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+      <div className="r-grid-4">
         {/* Streak */}
         <motion.div
           className="stat-card"
@@ -641,7 +641,7 @@ export default function Diary() {
                 <Pin size={16} color="var(--accent-primary)" />
                 <span>Pinned Memories & Milestones</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 14 }}>
                 {pinnedEntries.map(entry => (
                   <DiaryCard
                     key={entry.id}
@@ -696,7 +696,7 @@ export default function Diary() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
                 {diaryEntries.filter(e => !e.isDraft).slice(0, 6).map(entry => (
                   <DiaryCard
                     key={entry.id}
@@ -809,7 +809,7 @@ export default function Diary() {
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Try clearing search terms or selecting another category filter.</div>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
               {filteredEntries.map(entry => (
                 <DiaryCard
                   key={entry.id}
@@ -857,7 +857,8 @@ export default function Diary() {
           </div>
 
           {/* Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 }}>
+          <div className="diary-calendar-scroll">
+          <div className="diary-calendar-grid">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
               <div key={d} style={{ textAlign: 'center', fontSize: 11, fontWeight: 800, color: 'var(--text-muted)', padding: '6px 0' }}>
                 {d}
@@ -921,6 +922,7 @@ export default function Diary() {
               });
             })()}
           </div>
+          </div>
         </div>
       )}
 
@@ -979,7 +981,7 @@ export default function Diary() {
 
       {/* TAB 5: STATS & INSIGHTS */}
       {activeTab === 'stats' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20 }}>
           <div className="card" style={{ padding: 24, background: 'var(--bg-card)' }}>
             <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 16px 0' }}>
               <Smile size={18} color="#f59e0b" />
@@ -1035,7 +1037,7 @@ export default function Diary() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 840, margin: '0 auto', width: '100%' }}>
           <div className="card" style={{ padding: 24, background: 'var(--bg-card)' }}>
             <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 16px 0' }}>Create Custom Category</h3>
-            <form onSubmit={handleCreateCategory} style={{ display: 'grid', gridTemplateColumns: '1fr 120px auto', gap: 12, alignItems: 'end' }}>
+            <form onSubmit={handleCreateCategory} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 12, alignItems: 'end' }}>
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>Category Name</label>
                 <input
@@ -1068,7 +1070,7 @@ export default function Diary() {
             </form>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
             {diaryCategories.map(c => (
               <div key={c.id} className="card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-card)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -1111,7 +1113,7 @@ export default function Diary() {
               style={{
                 width: '100%',
                 maxWidth: distractionFree ? '100%' : 920,
-                height: distractionFree ? '100%' : '90vh',
+                height: distractionFree ? '100dvh' : 'min(90dvh, 920px)',
                 background: 'var(--bg-elevated)',
                 border: distractionFree ? 'none' : '1px solid var(--border-strong)',
                 borderRadius: distractionFree ? 0 : 'var(--radius-lg)',

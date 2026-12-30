@@ -791,7 +791,7 @@ export default function Jarvis() {
           </div>
 
           {/* Visual Charts: 7-Day Velocity AreaChart & Focus Minutes */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, flex: 1, minHeight: 300 }}>
+          <div className="r-grid-2" style={{ gap: 14, flex: 1, minHeight: 300 }}>
             <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column' }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <TrendingUp size={14} color="var(--accent-primary)" />

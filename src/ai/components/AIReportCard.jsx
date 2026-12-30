@@ -142,7 +142,7 @@ export default function AIReportCard({ period = 'weekly' }) {
           </div>
 
           {/* Highlights & Lowlights */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
             <div className="card" style={{ padding: 20, background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
               <h4 style={{ fontSize: 13, fontWeight: 800, color: '#10b981', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8, textTransform: 'uppercase' }}>
                 <CheckCircle size={16} /> Key Accomplishments

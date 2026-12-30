@@ -1254,4 +1254,254 @@ h3 {
   padding-bottom: var(--space-4);
 }
 
+/* --------------------------------------------------------------------------
+   15. MOBILE-FIRST RESPONSIVE SYSTEM (320px -> 1441px+)
+       Guarantees zero horizontal overflow, notch safe-area compliance,
+       2-col compact mobile KPI grids, touch-friendly controls & dock layouts.
+   -------------------------------------------------------------------------- */
+html,
+body,
+.app-layout,
+.main-content {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+/* Reusable Responsive Grid Utilities */
+.r-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.r-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.r-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Floating Gym Rest Timer responsive docking */
+.gym-rest-timer {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: var(--z-modal);
+  min-width: 312px;
+  max-width: calc(100vw - 32px);
+}
+
+/* Diary 7-col Calendar horizontal scroll safety on narrow phones */
+.diary-calendar-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.diary-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 520px;
+}
+
+/* Tablet (<= 1024px) */
+@media (max-width: 1024px) {
+  .r-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phones & Compact Tablets (<= 768px) */
+@media (max-width: 768px) {
+  .page-content {
+    padding: 12px 12px calc(88px + env(safe-area-inset-bottom)) 12px !important;
+  }
+
+  .ds-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ds-hero-title {
+    font-size: clamp(1.375rem, 6vw, 1.75rem);
+  }
+
+  .ds-hero-sub {
+    font-size: 0.84rem;
+  }
+
+  .ds-hero-inner {
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  .ds-focus-pedestal {
+    width: min(288px, calc(100vw - 40px));
+    height: min(288px, calc(100vw - 40px));
+  }
+
+  .gym-rest-timer {
+    left: 12px;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    min-width: 0;
+    max-width: none;
+    padding: 12px 14px !important;
+    gap: 12px !important;
+  }
+
+  /* Ensure mobile drawer positions purely via Framer Motion transform (no double -280px offset) */
+  .sidebar {
+    left: 0 !important;
+    height: 100dvh !important;
+  }
+
+  .sidebar.mobile-open {
+    left: 0 !important;
+  }
+
+  /* Modals act like roomy mobile sheets */
+  .modal {
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+    width: calc(100% - 16px) !important;
+    max-width: 560px !important;
+    padding: 18px !important;
+    border-radius: var(--radius-xl) !important;
+  }
+
+  .tab-bar {
+    width: 100% !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tab-bar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Standard & Small Phones (<= 600px) */
+@media (max-width: 600px) {
+  .r-grid-2,
+  .r-grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .r-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid-2,
+  .form-grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .auth-card {
+    padding: 24px 18px !important;
+    border-radius: var(--radius-xl) !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form focus */
+  .form-input,
+  .form-select,
+  .search-input,
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Compact Phones (<= 480px) */
+@media (max-width: 480px) {
+  .topbar {
+    height: 54px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .topbar-title {
+    font-size: 1rem;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .topbar-actions .btn-icon {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .card {
+    padding: 14px;
+    border-radius: var(--radius-lg);
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 1.25rem;
+  }
+
+  .ds-full-bleed-hero {
+    padding: 16px 14px;
+    border-radius: var(--radius-lg);
+  }
+
+  .ds-hero-score-panel {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .bottom-nav-label {
+    font-size: 10px;
+  }
+}
+
+/* Small Phones (320px - 360px) */
+@media (max-width: 360px) {
+  .page-content {
+    padding: 10px 10px calc(86px + env(safe-area-inset-bottom)) 10px !important;
+  }
+
+  .ds-kpi-grid {
+    gap: 8px;
+  }
+
+  .stat-value {
+    font-size: 1.1rem;
+  }
+
+  .stat-label {
+    font-size: 10px;
+  }
+}
+
+/* Safe touch target floor on mobile controls */
+@media (hover: none) and (pointer: coarse) {
+  .btn,
+  .nav-item,
+  .bottom-nav-item,
+  .tab-btn {
+    min-height: 44px;
+  }
+}
+
 
