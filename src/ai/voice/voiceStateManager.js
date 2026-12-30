@@ -386,11 +386,11 @@ export class VoiceStateManager {
       userPrompt,
       language,
       voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
-      style: voiceConfig.emotion || voiceConfig.style || 'conversational',
+      style: voiceConfig.emotion || voiceConfig.style || 'auto',
       volume: voiceConfig.volume ?? 1.0,
-      speed: voiceConfig.speed ?? 1.02,
-      pitch: voiceConfig.pitch ?? 0.98,
-      expressiveness: voiceConfig.expressiveness ?? 1.0
+      speed: voiceConfig.speed ?? 1.08,
+      pitch: voiceConfig.pitch ?? 1.0,
+      expressiveness: voiceConfig.expressiveness ?? 1.15
     });
   }
 
@@ -433,11 +433,11 @@ export class VoiceStateManager {
       userPrompt,
       language,
       voice: voiceConfig.selectedVoice || 'cinematic_jarvis',
-      style: voiceConfig.emotion || voiceConfig.style || 'conversational',
+      style: voiceConfig.emotion || voiceConfig.style || 'auto',
       volume: voiceConfig.volume ?? 1.0,
-      speed: voiceConfig.speed ?? 1.02,
-      pitch: voiceConfig.pitch ?? 0.98,
-      expressiveness: voiceConfig.expressiveness ?? 1.0
+      speed: voiceConfig.speed ?? 1.08,
+      pitch: voiceConfig.pitch ?? 1.0,
+      expressiveness: voiceConfig.expressiveness ?? 1.15
     });
   }
 

@@ -1,5 +1,212 @@
 import { handleAIRequest } from '../server/ai/handler.js';
 
+const TTS_VOICE_MAP = {
+  cinematic_jarvis: 'Charon',
+  sarcastic_british: 'Fenrir',
+  empathetic_male: 'Puck',
+  hindi_conversational: 'Orus',
+  telugu_resonant: 'Charon',
+  rohit: 'Orus',
+  aman: 'Charon',
+  divya: 'Aoede',
+  priya: 'Kore',
+  default: 'Puck',
+};
+
+const TTS_STYLE_DIRECTIONS = {
+  excited: 'Speak with genuine excitement, crisp fast energy, bright smile, and lively natural inflection.',
+  happy: 'Speak warmly, cheerfully, and energetically like a happy friend sharing good news.',
+  motivational: 'Speak with punchy, inspiring confidence, crisp brisk pace, and real human conviction.',
+  inspirational: 'Speak with uplifting warmth, engaging rhythm, and dynamic emotional rise.',
+  sarcastic: 'Speak with quick, dry, witty British charm, playful timing, and subtle smirk.',
+  dry_humour: 'Speak with deadpan witty timing, brisk articulation, and charming subtle inflection.',
+  funny: 'Speak playfully and energetically with lively comedic timing.',
+  playful: 'Speak with lighthearted sparkle, nimble brisk rhythm, and warm humor.',
+  empathetic: 'Speak gently, warmly, and sincerely with comforting natural pacing.',
+  reassuring: 'Speak steadily, warmly, and reassuringly like a trusted close friend.',
+  sad: 'Speak softly and thoughtfully with genuine compassion and gentle cadence.',
+  serious: 'Speak with focused, direct, crisp clarity and calm authority.',
+  authoritative: 'Speak decisively, briskly, and clearly like a sharp mission commander.',
+  tactical: 'Speak briskly, crisply, and sharply like an energizing real-time briefing.',
+  curious: 'Speak with bright curiosity, natural rising inflection, and engaging energy.',
+  surprised: 'Speak with genuine delighted surprise, brisk lively tempo, and animated tone.',
+  storytelling: 'Speak vividly like an engaging storyteller with dynamic pace and rich expression.',
+  dramatic: 'Speak with bold cinematic flair, crisp articulation, and engaging rhythm.',
+  calm: 'Speak smoothly, warmly, and naturally at a comfortable steady pace.',
+  conversational: 'Speak briskly, naturally, and expressively like a smart, engaging real human chatting with a friend. Never sound robotic, flat, or slow.',
+  witty: 'Speak briskly with sharp witty charm, crisp phrasing, and lively inflection.',
+  cinematic: 'Speak smoothly and expressively with poised charisma and brisk engaging pace.',
+};
+
+function pcm16ToWav(pcmBytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  const byteRate = sampleRate * channels * (bitsPerSample / 8);
+  const blockAlign = channels * (bitsPerSample / 8);
+  const dataSize = pcmBytes.byteLength;
+  const buffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, channels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  new Uint8Array(buffer, 44).set(pcmBytes);
+  return new Uint8Array(buffer);
+}
+
+function base64ToBytes(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function handleGeminiTTS(request, env) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+      },
+    });
+  }
+
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Use POST' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return new Response(JSON.stringify({ error: 'GEMINI_API_KEY not configured' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const text = String(body.text || '').trim().slice(0, 1200);
+  if (!text) {
+    return new Response(JSON.stringify({ error: 'Missing text' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const styleKey = String(body.style || body.emotion || 'conversational').toLowerCase();
+  const direction = TTS_STYLE_DIRECTIONS[styleKey] || TTS_STYLE_DIRECTIONS.conversational;
+  const voiceName = TTS_VOICE_MAP[body.voice] || TTS_VOICE_MAP.default;
+
+  const models = [
+    env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts',
+    'gemini-3.1-flash-tts-preview',
+  ];
+
+  let lastErr = 'TTS synthesis unavailable';
+  for (const model of models) {
+    try {
+      const apiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `${direction}\n\nSay this verbatim:\n${text}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName,
+                  },
+                },
+              },
+            },
+          }),
+        }
+      );
+
+      if (!apiRes.ok) {
+        lastErr = `Gemini TTS HTTP ${apiRes.status}`;
+        continue;
+      }
+
+      const json = await apiRes.json();
+      const inlineData = json?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (!inlineData?.data) {
+        lastErr = 'Gemini TTS returned no audio data';
+        continue;
+      }
+
+      const mime = inlineData.mimeType || 'audio/L16;rate=24000';
+      const rawBytes = base64ToBytes(inlineData.data);
+      const rateMatch = mime.match(/rate=(\d+)/i);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+
+      const outputBytes = mime.includes('wav') || mime.includes('mpeg') || mime.includes('ogg')
+        ? rawBytes
+        : pcm16ToWav(rawBytes, sampleRate, 1, 16);
+      const contentType = mime.includes('wav') || mime.includes('mpeg') || mime.includes('ogg')
+        ? mime
+        : 'audio/wav';
+
+      return new Response(outputBytes, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*',
+          'X-TTS-Model': model,
+          'X-TTS-Voice': voiceName,
+        },
+      });
+    } catch (err) {
+      lastErr = err.message || lastErr;
+    }
+  }
+
+  return new Response(JSON.stringify({ error: lastErr }), {
+    status: 503,
+    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+  });
+}
+
 const ENV_KEYS = [
   'GEMINI_API_KEY',
   'GEMINI_MODEL',
@@ -164,6 +371,10 @@ async function adaptAIRequest(request, urlPath, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/ai/tts' || url.pathname === '/api/tts/gemini') {
+      return handleGeminiTTS(request, env);
+    }
 
     if (url.pathname.startsWith('/api/ai')) {
       syncWorkerEnvToProcess(env);
