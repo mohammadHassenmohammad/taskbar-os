@@ -70,7 +70,57 @@ export const CATEGORIES = ['Work', 'Personal', 'Health', 'Learning', 'Creative',
 export const PRIORITY_XP = { Low: 10, Medium: 25, High: 50 };
 export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Cardio', 'Full Body'];
 export const NOTIFICATION_SOUNDS = ['Default Pulse', 'Neural Ping', 'Digital Alert', 'Success Chime', 'Ambient Bell'];
-export const GYM_PROGRAM_VERSION = 'thor_vol2_v1';
+export const GYM_PROGRAM_VERSION = 'thor_vol2_v2';
+
+const OLD_SCHEDULE_NAMES = new Set([
+  'Chest + Abs (Strength)',
+  'Legs + Abs (Power)',
+  'Back + Core (Pull-Up Day 1)',
+  'Shoulders + Abs (Volume)',
+  'Arms + Core (Detail)',
+  'Full Body + Pull-Up Volume (Day 2)',
+  'Active Rest / Recovery',
+]);
+
+function workoutHasCompletedSets(w) {
+  return Boolean(w && Array.isArray(w.exercises) && w.exercises.some(ex => Array.isArray(ex.sets) && ex.sets.some(st => st.completed)));
+}
+
+function buildWorkoutFromSchedule(date, sched) {
+  return {
+    id: uuidv4(),
+    date,
+    name: sched.name,
+    tag: sched.tag || '',
+    completed: false,
+    exercises: sched.exercises.map(ex => ({
+      ...ex,
+      id: uuidv4(),
+      sets: Array.from({ length: parseInt(ex.targetSets) || 3 }).map(() => ({
+        id: uuidv4(),
+        weight: '',
+        reps: ex.targetReps,
+        completed: false,
+      })),
+    })),
+  };
+}
+
+function upgradeStaleWorkoutsInState(workoutsObj, schedule) {
+  if (!workoutsObj || typeof workoutsObj !== 'object') return;
+  const activeToday = today();
+  for (const [dateKey, w] of Object.entries(workoutsObj)) {
+    if (!w || w.completed || workoutHasCompletedSets(w)) continue;
+    // Upgrade any unstarted workout from the old 30-day plan (today, past unstarted, or future)
+    if (OLD_SCHEDULE_NAMES.has(w.name) || (dateKey >= activeToday && w.name !== schedule[new Date(dateKey + 'T12:00:00').getDay()]?.name && OLD_SCHEDULE_NAMES.has(w.name))) {
+      const dow = new Date(dateKey + 'T12:00:00').getDay();
+      const sched = schedule[dow];
+      if (sched && sched.exercises?.length > 0) {
+        workoutsObj[dateKey] = buildWorkoutFromSchedule(dateKey, sched);
+      }
+    }
+  }
+}
 
 export const EXERCISE_LIBRARY_DEFAULT = [
   // ── Monday · Upper A (Push Power) ──
@@ -1688,20 +1738,45 @@ export const useStore = create(
       setGymScheduleDay: (dayOfWeek, scheduleData) => set((s) => {
         s.gymSchedule[dayOfWeek] = JSON.parse(JSON.stringify(scheduleData));
       }),
-      resetGymSchedule: () => set((s) => { s.gymSchedule = DEFAULT_SCHEDULE; }),
+      resetGymSchedule: () => set((s) => {
+        const customExercises = Array.isArray(s.exerciseLibrary)
+          ? s.exerciseLibrary.filter((ex) => ex && ex.custom)
+          : [];
+        s.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
+        s.gymSchedule = DEFAULT_SCHEDULE;
+        s.gymProgramVersion = GYM_PROGRAM_VERSION;
 
-      applyGymScheduleForDate: (date) => set((s) => {
-        if (s.workouts[date]) return;
+        // Immediately refresh uncompleted, unstarted workouts (including today & active day)
+        const datesToRefresh = new Set([today(), s.gymActiveDate].filter(Boolean));
+        datesToRefresh.forEach((d) => {
+          const existing = s.workouts[d];
+          if (!existing || (!existing.completed && !workoutHasCompletedSets(existing))) {
+            const dow = new Date(d + 'T12:00:00').getDay();
+            const sched = s.gymSchedule[dow];
+            if (sched && sched.exercises?.length > 0) {
+              s.workouts[d] = buildWorkoutFromSchedule(d, sched);
+            }
+          }
+        });
+        upgradeStaleWorkoutsInState(s.workouts, s.gymSchedule);
+      }),
+
+      applyGymScheduleForDate: (date, force = false) => set((s) => {
         const dow = new Date(date + 'T12:00:00').getDay();
         const sched = s.gymSchedule[dow];
-        if (sched && sched.exercises?.length > 0) {
-          s.workouts[date] = {
-            id: uuidv4(), date, name: sched.name, completed: false,
-            exercises: sched.exercises.map(ex => ({
-              ...ex, id: uuidv4(), 
-              sets: Array.from({ length: parseInt(ex.targetSets) || 3 }).map(() => ({ id: uuidv4(), weight: '', reps: ex.targetReps, completed: false }))
-            }))
-          };
+        if (!sched || !sched.exercises?.length) return;
+
+        const existing = s.workouts[date];
+        const isStaleOldPlan = Boolean(
+          existing &&
+          !existing.completed &&
+          !workoutHasCompletedSets(existing) &&
+          OLD_SCHEDULE_NAMES.has(existing.name)
+        );
+        const canForceReplace = Boolean(force && (!existing || !existing.completed));
+
+        if (!existing || isStaleOldPlan || canForceReplace) {
+          s.workouts[date] = buildWorkoutFromSchedule(date, sched);
         }
       }),
 
@@ -3125,7 +3200,7 @@ export const useStore = create(
                 }
               }
 
-              // THOR VOL. 2 PROGRAM MIGRATION: Upgrade old persisted schedule & default library once, preserving custom exercises & logged history
+              // THOR VOL. 2 PROGRAM MIGRATION: Upgrade old persisted schedule, default library & unstarted daily workouts
               if (mergedState.gymProgramVersion !== GYM_PROGRAM_VERSION) {
                 const customExercises = Array.isArray(mergedState.exerciseLibrary)
                   ? mergedState.exerciseLibrary.filter((ex) => ex && ex.custom)
@@ -3133,6 +3208,11 @@ export const useStore = create(
                 mergedState.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
                 mergedState.gymSchedule = DEFAULT_SCHEDULE;
                 mergedState.gymProgramVersion = GYM_PROGRAM_VERSION;
+              }
+              if (mergedState.workouts && typeof mergedState.workouts === 'object') {
+                const nextWorkouts = { ...mergedState.workouts };
+                upgradeStaleWorkoutsInState(nextWorkouts, mergedState.gymSchedule || DEFAULT_SCHEDULE);
+                mergedState.workouts = nextWorkouts;
               }
 
               Object.assign(s, mergedState); 
@@ -3261,17 +3341,26 @@ export const useStore = create(
         lastSyncTimestamp: state.lastSyncTimestamp
       }),
       onRehydrateStorage: () => (state) => {
-        if (state && state.gymProgramVersion !== GYM_PROGRAM_VERSION) {
+        if (!state) return;
+        const applyMigration = () => {
           useStore.setState((s) => {
-            const customExercises = Array.isArray(s.exerciseLibrary)
-              ? s.exerciseLibrary.filter((ex) => ex && ex.custom)
-              : [];
-            s.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
-            s.gymSchedule = DEFAULT_SCHEDULE;
-            s.gymProgramVersion = GYM_PROGRAM_VERSION;
+            if (s.gymProgramVersion !== GYM_PROGRAM_VERSION) {
+              const customExercises = Array.isArray(s.exerciseLibrary)
+                ? s.exerciseLibrary.filter((ex) => ex && ex.custom)
+                : [];
+              s.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
+              s.gymSchedule = DEFAULT_SCHEDULE;
+              s.gymProgramVersion = GYM_PROGRAM_VERSION;
+            }
+            upgradeStaleWorkoutsInState(s.workouts, s.gymSchedule || DEFAULT_SCHEDULE);
           });
+          useStore.getState().setHasHydrated(true);
+        };
+        if (typeof queueMicrotask === 'function') {
+          queueMicrotask(applyMigration);
+        } else {
+          setTimeout(applyMigration, 0);
         }
-        state.setHasHydrated(true);
       },
     }
   )

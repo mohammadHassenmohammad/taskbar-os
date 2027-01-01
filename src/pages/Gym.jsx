@@ -173,7 +173,7 @@ export default function Gym() {
 
   useEffect(() => {
     applyGymScheduleForDate(gymActiveDate);
-  }, [gymActiveDate, applyGymScheduleForDate, workouts]);
+  }, [gymActiveDate, applyGymScheduleForDate]);
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
   const isToday  = gymActiveDate === todayStr;
@@ -742,7 +742,7 @@ export default function Gym() {
             <div className="section-sub">THOR Vol. 2 · Lean & Muscular Accelerated Program — tap any day to edit</div>
           </div>
           <button className="btn btn-primary btn-sm" onClick={() => {
-            if(confirm('Restore the THOR Vol. 2 Lean & Muscular Plan? This overwrites current schedule.')) { resetGymSchedule(); toast.success('THOR Vol. 2 schedule restored! 💪'); }
+            if(confirm('Restore the THOR Vol. 2 Lean & Muscular Plan? This updates your weekly split and refreshes today\'s uncompleted workout.')) { resetGymSchedule(); toast.success('THOR Vol. 2 daily exercises updated! 💪'); }
           }}>↺ Reset to THOR Vol. 2</button>
         </div>
 

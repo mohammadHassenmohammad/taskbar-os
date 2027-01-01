@@ -89,7 +89,7 @@ function SidePanel({ date, tasks, pct, isSubmitted }) {
             style={{ padding: '10px 12px', background: 'var(--bg-elevated)', borderRadius: 12, border: '1px solid var(--border-subtle)', cursor: 'pointer' }}
           >
             {(() => {
-              const isRest = dayWorkout?.name?.toLowerCase().includes('rest');
+              const isRest = /rest|recovery/i.test(dayWorkout?.name || '');
               const isCompleted = dayWorkout?.completed;
               const hasCompletedSet = dayWorkout?.exercises?.some(ex => ex.sets?.some(s => s.completed));
               const color = isCompleted ? 'var(--accent-primary)' : (isRest ? 'var(--accent-tertiary)' : (hasCompletedSet ? 'var(--accent-health)' : 'var(--accent-secondary)'));

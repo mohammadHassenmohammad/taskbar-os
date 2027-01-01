@@ -265,7 +265,7 @@ export default function Dashboard() {
         {/* Workout Card */}
         <SpotlightCard className="stat-card" onClick={() => handleActionClick('gym')} style={{ cursor: 'pointer' }}>
           {(() => {
-            const isRest = snapshot.workout.name?.toLowerCase().includes('rest');
+            const isRest = /rest|recovery/i.test(snapshot.workout.name || '');
             const isCompleted = snapshot.workout.completed;
             const inProgress = !isCompleted && snapshot.workout.completedSets > 0;
             const color = isCompleted ? 'var(--accent-health)' : (isRest ? 'var(--accent-tertiary)' : (inProgress ? 'var(--accent-primary)' : 'var(--accent-secondary)'));
