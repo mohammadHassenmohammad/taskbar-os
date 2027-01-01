@@ -167,6 +167,10 @@ const resetUserDataToFresh = (s) => {
     dailyFocus: {},
     missionNotes: {},
     workouts: {},
+    exerciseLibrary: EXERCISE_LIBRARY_DEFAULT.map((ex) => ({ ...ex })),
+    gymSchedule: JSON.parse(JSON.stringify(DEFAULT_SCHEDULE)),
+    gymScheduleEnabled: true,
+    gymProgramVersion: GYM_PROGRAM_VERSION,
     personalRecords: [],
     bodyMetrics: {},
     achievements: [],
@@ -232,6 +236,13 @@ const OLD_SCHEDULE_NAMES = new Set([
   'Full Body + Pull-Up Volume (Day 2)',
   'Active Rest / Recovery',
 ]);
+
+function hasLegacySchedule(scheduleObj) {
+  if (!scheduleObj || typeof scheduleObj !== 'object') return true;
+  const days = Object.values(scheduleObj);
+  if (days.length === 0) return true;
+  return days.some((d) => !d || OLD_SCHEDULE_NAMES.has(d.name));
+}
 
 function workoutHasCompletedSets(w) {
   return Boolean(w && Array.isArray(w.exercises) && w.exercises.some(ex => Array.isArray(ex.sets) && ex.sets.some(st => st.completed)));
@@ -557,7 +568,7 @@ const defaultState = {
   dailyFocus: {},
   achievements: [],
   workouts: {},
-  exerciseLibrary: [],
+  exerciseLibrary: EXERCISE_LIBRARY_DEFAULT.map((ex) => ({ ...ex })),
   gymActiveDate: today(),
   gymSchedule: DEFAULT_SCHEDULE,
   gymScheduleEnabled: true,
@@ -3629,12 +3640,15 @@ export const useStore = create(
               }
 
               // THOR VOL. 2 PROGRAM MIGRATION: Upgrade old persisted schedule, default library & unstarted daily workouts
-              if (mergedState.gymProgramVersion !== GYM_PROGRAM_VERSION) {
+              const needsGymUpgrade = mergedState.gymProgramVersion !== GYM_PROGRAM_VERSION || hasLegacySchedule(mergedState.gymSchedule);
+              if (needsGymUpgrade || !Array.isArray(mergedState.exerciseLibrary) || mergedState.exerciseLibrary.length === 0) {
                 const customExercises = Array.isArray(mergedState.exerciseLibrary)
                   ? mergedState.exerciseLibrary.filter((ex) => ex && ex.custom)
                   : [];
-                mergedState.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
-                mergedState.gymSchedule = DEFAULT_SCHEDULE;
+                mergedState.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT.map((ex) => ({ ...ex })), ...customExercises];
+                if (needsGymUpgrade) {
+                  mergedState.gymSchedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+                }
                 mergedState.gymProgramVersion = GYM_PROGRAM_VERSION;
               }
               if (mergedState.workouts && typeof mergedState.workouts === 'object') {
@@ -3655,8 +3669,15 @@ export const useStore = create(
             });
           } else {
             // First time user or fresh account: NEVER leak previous user's localStorage data!
+            // Always seed the default THOR Vol. 2 workout plan & 42-exercise library.
             set((s) => {
               resetUserDataToFresh(s);
+              const todayStr = today();
+              const dow = new Date(todayStr + 'T12:00:00').getDay();
+              const todaySched = DEFAULT_SCHEDULE[dow];
+              if (todaySched && todaySched.exercises?.length > 0) {
+                s.workouts[todayStr] = buildWorkoutFromSchedule(todayStr, todaySched);
+              }
               s.ownerUid = uid;
               s.user = { ...s.user, ...profile, uid };
               s.syncLocked = false;
@@ -3796,12 +3817,15 @@ export const useStore = create(
         if (!state) return;
         const applyMigration = () => {
           useStore.setState((s) => {
-            if (s.gymProgramVersion !== GYM_PROGRAM_VERSION) {
+            const needsGymUpgrade = s.gymProgramVersion !== GYM_PROGRAM_VERSION || hasLegacySchedule(s.gymSchedule);
+            if (needsGymUpgrade || !Array.isArray(s.exerciseLibrary) || s.exerciseLibrary.length === 0) {
               const customExercises = Array.isArray(s.exerciseLibrary)
                 ? s.exerciseLibrary.filter((ex) => ex && ex.custom)
                 : [];
-              s.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
-              s.gymSchedule = DEFAULT_SCHEDULE;
+              s.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT.map((ex) => ({ ...ex })), ...customExercises];
+              if (needsGymUpgrade) {
+                s.gymSchedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+              }
               s.gymProgramVersion = GYM_PROGRAM_VERSION;
             }
             upgradeStaleWorkoutsInState(s.workouts, s.gymSchedule || DEFAULT_SCHEDULE);
