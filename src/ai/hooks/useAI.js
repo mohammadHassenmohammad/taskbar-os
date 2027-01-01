@@ -175,17 +175,42 @@ export function useAI() {
     abortControllerRef.current = controller;
 
     try {
-      // 1. Direct Autonomous Action Execution (if user commanded a supported action)
+      const trimmedText = userText.trim();
+      const lowerText = trimmedText.toLowerCase();
+
+      // Fast check: only run pre-execution command matcher when message actually looks like a command
+      const looksLikeCommand = /\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save|drink|ate|had|consumed|stop|reset|note)\b/i.test(lowerText);
+
+      // 1. Direct Autonomous Action Execution (only when relevant — avoids unnecessary latency on normal chat)
       let directExecution = null;
-      try {
-        directExecution = await ActionExecutionService.detectAndExecuteDirectCommand(userText.trim());
-      } catch (execErr) {
-        console.warn('[useAI] Pre-execution error:', execErr);
+      if (looksLikeCommand) {
+        try {
+          directExecution = await ActionExecutionService.detectAndExecuteDirectCommand(trimmedText);
+        } catch (execErr) {
+          console.warn('[useAI] Pre-execution error:', execErr);
+        }
       }
 
-      // Refresh store context so AI has the latest committed data (including just-logged food, tasks, etc.)
+      // Fast check: skip serializing full OS context (diary/workouts/tasks/calendar) on quick greetings & casual chat
+      const isQuickSocial = /^(hi|hello|hey|yo|sup|howdy|greetings|good\s+(morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|nice|great|bye)[\s!?.]*$/i.test(trimmedText);
       const currentFreshStore = useStore.getState();
-      const context = prepareFullContext(currentFreshStore);
+      let context = {};
+      if (isQuickSocial) {
+        context = { today: new Date().toISOString().slice(0, 10) };
+      } else {
+        context = prepareFullContext(currentFreshStore);
+        // Only ship full diary entry bodies when prompt asks about diary/journal/memories/writing
+        const wantsDiary = /\b(diary|journal|memor|reflect|wrote|written|entry|entries|october|november|december|january)\b/i.test(lowerText);
+        if (!wantsDiary && Array.isArray(context.diaryEntries) && context.diaryEntries.length > 0) {
+          context.diaryEntries = context.diaryEntries.slice(0, 3).map(e => ({
+            id: e.id,
+            title: e.title,
+            date: e.date,
+            category: e.category,
+            mood: e.mood
+          }));
+        }
+      }
       const preferences = aiMemoryService.getPreferences();
 
       // Check if voice output is active
@@ -194,14 +219,17 @@ export function useAI() {
 
       // Start streaming speech session immediately
       if (isVoiceActive) {
-        voiceManager.startStreamingSpeech(userText.trim(), vSettings);
+        voiceManager.startStreamingSpeech(trimmedText, vSettings);
       }
 
       let streamAccumulator = '';
       let streamCompleted = false;
 
+      // Only send last 10 turns so long conversations stay sub-second
+      const recentMessages = newHistory.slice(-10);
+
       await aiService.streamChatMessage({
-        messages: newHistory,
+        messages: recentMessages,
         mode: currentMode,
         context,
         preferences,

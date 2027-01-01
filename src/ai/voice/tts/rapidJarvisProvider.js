@@ -518,6 +518,7 @@ export class RapidJarvisTTSProvider {
     this.isStreamingSessionActive = true;
     this.isStreamFinished = false;
     this.streamBuffer = '';
+    this.didQueueFirstSentence = false;
     this.spokenKeys.clear();
 
     const now = performance.now();
@@ -556,8 +557,20 @@ export class RapidJarvisTTSProvider {
 
     this.streamBuffer += tokenChunk;
 
-    // Only split mid-stream for very long responses (> MAX_CHUNK_CHARS) so normal replies
-    // synthesize in ONE single cohesive expressive Gemini neural audio clip!
+    // Fast Time-To-First-Audio: immediately start synthesizing the FIRST complete sentence
+    // while the rest of the reply streams in parallel, then group the remainder into one cohesive call!
+    if (!this.didQueueFirstSentence && this.streamBuffer.length >= 24) {
+      const firstMatch = this.streamBuffer.match(/^([\s\S]*?[.!?।]+)(\s+[\s\S]*)$/);
+      if (firstMatch && firstMatch[1].trim().length >= 12) {
+        const firstSentence = firstMatch[1];
+        this.streamBuffer = firstMatch[2].trimStart();
+        this.didQueueFirstSentence = true;
+        this._enqueueChunk(firstSentence, this.currentSessionId);
+        return;
+      }
+    }
+
+    // Only split subsequent mid-stream text for very long responses (> MAX_CHUNK_CHARS)
     if (this.streamBuffer.length >= MAX_CHUNK_CHARS) {
       const boundaryIdx = Math.max(
         this.streamBuffer.lastIndexOf('. '),
@@ -670,6 +683,7 @@ export class RapidJarvisTTSProvider {
     this.isStreamingSessionActive = false;
     this.isStreamFinished = true;
     this.streamBuffer = '';
+    this.didQueueFirstSentence = false;
 
     if (dispatchInterrupted && this.onPlaybackInterrupted) {
       this.onPlaybackInterrupted();

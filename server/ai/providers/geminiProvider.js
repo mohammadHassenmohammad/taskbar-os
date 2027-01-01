@@ -316,10 +316,15 @@ export class GeminiProvider extends BaseAIProvider {
       const resolvedModelName = await this.getResolvedModel();
       const url = `${this.endpoint}/${resolvedModelName}:streamGenerateContent?key=${this.apiKey}&alt=sse`;
 
-      const contents = (messages || []).map(m => ({
+      // Cap conversation history to last 8 turns for sub-second TTFT
+      const trimmedMessages = (messages || []).slice(-8);
+      const contents = trimmedMessages.map(m => ({
         role: m.role === 'assistant' || m.role === 'model' ? 'model' : 'user',
         parts: [{ text: m.content }]
       }));
+
+      const quickIntent = orchestration.intent === 'GREETING' || orchestration.intent === 'CASUAL';
+      const defaultMaxTokens = quickIntent ? 140 : 320;
 
       const payload = {
         contents,
@@ -328,7 +333,7 @@ export class GeminiProvider extends BaseAIProvider {
         },
         generationConfig: {
           temperature: options.temperature ?? 0.6,
-          maxOutputTokens: options.maxTokens ?? 400,
+          maxOutputTokens: options.maxTokens ?? defaultMaxTokens,
         }
       };
 

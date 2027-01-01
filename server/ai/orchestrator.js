@@ -630,8 +630,8 @@ The application engine renders an interactive action card allowing the user to a
 CRITICAL DIRECTIVE: A NOTE is NOT a TASK. When a user asks to add or save a note (e.g. "add note 'fayaz'"), NEVER create a task for it. Always output \`Add note: "<Content>"\`.
 
 ${responseStyleGuidance ? `STYLE & INTENT GUIDANCE:\n${responseStyleGuidance}\n` : ''}
-${retrievedData ? `RETRIEVED APPLICATION DATA (Real Stored Records):\n${JSON.stringify(retrievedData, null, 2)}\n` : ''}
-${preferences && Object.keys(preferences).length > 0 ? `USER PREFERENCES:\n${JSON.stringify(preferences, null, 2)}\n` : ''}`;
+${retrievedData ? `RETRIEVED APPLICATION DATA (Real Stored Records):\n${JSON.stringify(retrievedData)}\n` : ''}
+${preferences && Object.keys(preferences).length > 0 ? `USER PREFERENCES:\n${JSON.stringify(preferences)}\n` : ''}`;
   }
 
   return {

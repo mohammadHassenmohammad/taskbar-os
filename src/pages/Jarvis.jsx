@@ -563,6 +563,39 @@ export default function Jarvis() {
             ))}
           </div>
 
+          {/* LIVE HUD RESPONSE PREVIEW (Instant sub-second visible reply while on HUD) */}
+          {(ai.isStreaming || ai.loading || (ai.messages.length > 0 && ai.messages[ai.messages.length - 1]?.role === 'assistant')) && (
+            <div
+              onClick={() => setViewMode('chat')}
+              title="Open full chat stream"
+              style={{
+                width: '100%',
+                maxWidth: 640,
+                padding: '10px 14px',
+                borderRadius: 'var(--radius-md)',
+                background: 'var(--bg-surface)',
+                border: '1px solid rgba(var(--accent-primary-rgb), 0.25)',
+                color: 'var(--text-primary)',
+                fontSize: 12.5,
+                lineHeight: 1.45,
+                maxHeight: 84,
+                overflowY: 'auto',
+                cursor: 'pointer',
+                zIndex: 1,
+                display: 'flex',
+                gap: 8,
+                alignItems: 'flex-start'
+              }}
+            >
+              <span style={{ color: 'var(--accent-primary)', fontWeight: 800, fontSize: 10.5, letterSpacing: 0.6, flexShrink: 0, marginTop: 2 }}>
+                JARVIS
+              </span>
+              <span style={{ flex: 1, minWidth: 0, color: ai.streamingContent || !ai.loading ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                {ai.streamingContent || (ai.loading ? 'Thinking…' : ai.messages[ai.messages.length - 1]?.content)}
+              </span>
+            </div>
+          )}
+
           {/* FLOATING ONE-TOUCH COMMAND CHIPS */}
           <div style={{
             display: 'flex',
