@@ -88,8 +88,14 @@ export function classifyIntent(userText = '', recentHistory = []) {
     return INTENT_TYPES.DIARY_QUERY;
   }
 
-  // 6. Action Execution Commands (create, complete, delete, start focus, log water, notes, food logging, diary)
-  if (text.match(/\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save)\s+(task|habit|routine|note|notes|thought|food|meal|workout|focus|water|sleep|steps|session|diary|journal)\b/i) ||
+  // 6. Action Execution Commands (create, complete, delete, undo, replace, start focus, log water/food/sleep/steps, notes, diary)
+  const lastMsgsText = recentHistory.slice(-4).map(m => m?.content || '').join(' ').toLowerCase();
+  const isFollowUpCorrection = (
+    text.match(/\b(delete|remove|undo|replace|switch|change)\b/i) &&
+    (text.match(/\b(previous|last|earlier|that|it|one|entry|food|meal|rice|task|note|habit|routine|diary)\b/i) || lastMsgsText.includes('log meal') || lastMsgsText.includes('diet'))
+  );
+  if (isFollowUpCorrection ||
+      text.match(/\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save)\s+(task|habit|routine|note|notes|thought|food|meal|workout|focus|water|sleep|steps|session|diary|journal)\b/i) ||
       text.match(/\b(log\s+it|log\s+this|track\s+it|record\s+it|add\s+it|save\s+it|note\s+it|track\s+this)\b/i) ||
       text.match(/\b(add this to my diary|write a diary entry|create a diary entry|add to my diary|save to diary|create a draft about|save draft)\b/i) ||
       text.match(/\b(note\s+down|take\s+note|take\s+a\s+note|add\s+note|add\s+notes|write\s+note|save\s+note|quick\s+note)\b/i) ||
@@ -286,8 +292,10 @@ export function orchestrateConversation({ messages = [], context = {}, preferenc
 
       retrievedData = {
         pendingTasks: tools.getPendingTasks({ date: tools.today }),
+        todayMeals: tools.getVerifiedNutrition({ date: tools.today }).meals || [],
         habits: tools.getHabits(),
         routines: tools.getRoutines(),
+        ...(tools.context.recentActionResult ? { alreadyExecutedAction: tools.context.recentActionResult } : {}),
         ...(mealPreview?.success ? { parsedMeal: mealPreview } : {})
       };
 
@@ -626,7 +634,18 @@ CRITICAL DIRECTIVES:
 - To create a diary entry: include \`Create diary entry: "<Title>"\` on its own line.
 - To update a diary entry: include \`Update diary entry: "<Title>"\` on its own line.
 - To delete a diary entry: include \`Delete diary entry: "<ID>"\` on its own line.
-The application engine renders an interactive action card allowing the user to approve and execute it with one click.
+- To log a meal: include \`Log meal: "<food description>"\` on its own line.
+- To log a single food: include \`Log food: "<food name>"\` on its own line.
+- To delete a food entry: include \`Delete food: "<exact name, id, or previous>"\` on its own line.
+- To log sleep: include \`Log sleep: <hours> hrs\` on its own line.
+- To log walking steps: include \`Log walking: <steps> steps\` on its own line.
+- To complete today's workout: include \`Complete workout\` on its own line.
+CRITICAL ACTION TRUTHFULNESS:
+- TaskBar OS executes actions ONLY when you emit the exact directive line above (OR when \`alreadyExecutedAction\` confirms it already ran).
+- NEVER say "I have deleted/logged/added/updated..." in prose unless you ALSO emit the exact action line OR \`alreadyExecutedAction.executed === true\`.
+- If the user corrects or replaces a meal (e.g. "normal rice", "make that 200g"), emit BOTH \`Delete food: "<previous item id or name>"\` AND \`Log meal: "<corrected description>"\` on separate lines.
+- If the user asks to delete the previous/last item (e.g. "delete the previous one"), inspect \`todayMeals\` and emit \`Delete food: "<exact name or previous>"\`.
+The application executes emitted action lines autonomously when permissions are enabled (or renders a 1-click confirmation card otherwise).
 CRITICAL DIRECTIVE: A NOTE is NOT a TASK. When a user asks to add or save a note (e.g. "add note 'fayaz'"), NEVER create a task for it. Always output \`Add note: "<Content>"\`.
 
 ${responseStyleGuidance ? `STYLE & INTENT GUIDANCE:\n${responseStyleGuidance}\n` : ''}

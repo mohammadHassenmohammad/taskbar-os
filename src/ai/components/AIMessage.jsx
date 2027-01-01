@@ -456,25 +456,28 @@ export default function AIMessage({ message, onDelete, onApproveAction, onSelect
           </div>
         )}
 
-        {/* Direct Autonomous Execution Confirmation Badge */}
-        {message.directExecution && (
-          <div style={{
-            marginTop: 8,
-            padding: '8px 12px',
-            borderRadius: 8,
-            background: 'rgba(16, 185, 129, 0.12)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            color: 'var(--accent-health, #72A99A)',
-            fontSize: 12,
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8
-          }}>
-            <CheckCircle2 size={14} />
-            <span>{message.directExecution.message}</span>
-          </div>
-        )}
+        {/* Direct Autonomous Execution Confirmation / Failure Badge */}
+        {message.directExecution && (() => {
+          const ok = message.directExecution.executed !== false;
+          return (
+            <div style={{
+              marginTop: 8,
+              padding: '8px 12px',
+              borderRadius: 8,
+              background: ok ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+              border: ok ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.35)',
+              color: ok ? 'var(--accent-health, #72A99A)' : 'var(--color-danger, #D47C69)',
+              fontSize: 12,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8
+            }}>
+              {ok ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+              <span>{message.directExecution.message}</span>
+            </div>
+          );
+        })()}
 
         {/* Action Proposal Card (Requires Explicit Approval) */}
         {actionProposal && !actionHandled && !message.directExecution && onApproveAction && (

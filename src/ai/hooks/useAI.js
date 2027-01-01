@@ -179,13 +179,13 @@ export function useAI() {
       const lowerText = trimmedText.toLowerCase();
 
       // Fast check: only run pre-execution command matcher when message actually looks like a command
-      const looksLikeCommand = /\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|reschedule|move|write|take|save|drink|ate|had|consumed|stop|reset|note)\b/i.test(lowerText);
+      const looksLikeCommand = /\b(create|add|schedule|log|start|begin|complete|finish|mark|check off|delete|remove|undo|clear|replace|switch|change|reschedule|move|write|take|save|drink|ate|had|consumed|stop|reset|note)\b/i.test(lowerText);
 
       // 1. Direct Autonomous Action Execution (only when relevant — avoids unnecessary latency on normal chat)
       let directExecution = null;
       if (looksLikeCommand) {
         try {
-          directExecution = await ActionExecutionService.detectAndExecuteDirectCommand(trimmedText);
+          directExecution = await ActionExecutionService.detectAndExecuteDirectCommand(trimmedText, { recentMessages: newHistory });
         } catch (execErr) {
           console.warn('[useAI] Pre-execution error:', execErr);
         }
@@ -209,6 +209,10 @@ export function useAI() {
             category: e.category,
             mood: e.mood
           }));
+        }
+        // Tell Gemini truthfully what ALREADY executed (or failed) before this turn
+        if (directExecution) {
+          context.recentActionResult = directExecution;
         }
       }
       const preferences = aiMemoryService.getPreferences();
@@ -257,16 +261,32 @@ export function useAI() {
             const currentStore = useStore.getState();
             const perms = currentStore.integrationPermissions || {};
 
-            // If autonomous actions enabled and proposal exists in contentToSave, auto-execute if not already done
-            if (perms.autonomousActions && !directExecution) {
-              const mealMatch = contentToSave.match(/Log meal[:\s]+"([^"]+)"/i) ||
-                                contentToSave.match(/Logging\s+([^\n.]+?)\s+to your nutrition tracker/i);
-              if (mealMatch) {
-                try {
-                  await ActionExecutionService.executeAction('log_meal', { description: mealMatch[1].trim() });
-                } catch (e) {
-                  console.warn('[useAI] Auto-executing meal proposal error:', e);
+            // If autonomous actions enabled, execute ALL emitted action directives in exact order (delete_food, log_meal, tasks, habits, notes, sleep, etc.)
+            let finalExecution = directExecution;
+            if (perms.autonomousActions !== false && !directExecution) {
+              const actionsToRun = ActionExecutionService.extractExecutableActions(contentToSave);
+              if (actionsToRun.length > 0) {
+                const results = [];
+                for (const act of actionsToRun) {
+                  try {
+                    const r = await ActionExecutionService.executeAction(act.type, act.payload);
+                    results.push(r);
+                  } catch (e) {
+                    console.warn(`[useAI] Auto-executing ${act.type} failed:`, e);
+                    results.push({ success: false, action: act.type, error: e.message });
+                  }
                 }
+                const allOk = results.every(r => r && r.success);
+                const summaryMsg = results
+                  .map(r => (r?.success ? r.message : `Failed: ${r?.error || 'Action error'}`))
+                  .filter(Boolean)
+                  .join(' • ');
+                finalExecution = {
+                  executed: allOk,
+                  action: results.map(r => r?.action).filter(Boolean).join(','),
+                  message: summaryMsg || 'Action processed.',
+                  results
+                };
               }
             }
 
@@ -278,7 +298,7 @@ export function useAI() {
               content: contentToSave,
               timestamp: new Date().toISOString(),
               mode: currentMode,
-              directExecution,
+              directExecution: finalExecution,
               metrics
             };
 

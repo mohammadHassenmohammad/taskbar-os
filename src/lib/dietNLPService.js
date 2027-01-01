@@ -54,7 +54,7 @@ const NUMBER_WORDS = {
 
 // Common unit tokens and canonical unit IDs
 const UNIT_MAP = {
-  'g': 'g', 'gram': 'g', 'grams': 'g', 'gm': 'g', 'gms': 'g',
+  'g': 'g', 'gram': 'g', 'grams': 'g', 'gm': 'g', 'gms': 'g', 'grm': 'g', 'grms': 'g',
   'kg': 'kg', 'kilo': 'kg', 'kilogram': 'kg', 'kilograms': 'kg', 'kgs': 'kg',
   'ml': 'ml', 'milliliter': 'ml', 'milliliters': 'ml',
   'l': 'glass', 'liter': 'glass', 'liters': 'glass', 'litre': 'glass', 'litres': 'glass',

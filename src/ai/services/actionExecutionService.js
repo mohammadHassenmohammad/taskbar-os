@@ -544,16 +544,43 @@ export class ActionExecutionService {
 
         case 'delete_food':
         case 'delete_food_entry': {
-          const query = payload.name || payload.foodName || payload.id;
+          const query = String(payload.id || payload.name || payload.foodName || '').trim();
           const dayEntries = store.dietEntries?.[targetDate] || [];
-          const entry = dayEntries.find(e => 
-            e.id === query || 
-            normStr(e.foodName || e.name).includes(normStr(query))
-          );
+          if (!dayEntries.length) {
+            throw new Error(`No food entries logged on ${targetDate} to delete.`);
+          }
+          const lowerQ = normStr(query);
+          let entry = null;
+
+          // Support deleting the most recent / previous entry ("previous", "last", "latest", "recent", "previous entry")
+          if (!lowerQ || /^(previous|last|latest|recent|prev|old|it|that|this)(\s+(one|entry|meal|food|item))?$/i.test(lowerQ)) {
+            entry = dayEntries[dayEntries.length - 1];
+          } else {
+            // 1. Exact ID match
+            entry = dayEntries.find(e => e.id === query);
+            // 2. Exact name match (prefer latest duplicate)
+            if (!entry) {
+              entry = [...dayEntries].reverse().find(e => normStr(e.foodName || e.name) === lowerQ);
+            }
+            // 3. Substring match (prefer latest duplicate)
+            if (!entry) {
+              entry = [...dayEntries].reverse().find(e =>
+                normStr(e.foodName || e.name).includes(lowerQ) ||
+                lowerQ.includes(normStr(e.foodName || e.name))
+              );
+            }
+          }
+
           if (!entry) throw new Error(`Could not find food entry matching "${query}" on ${targetDate}.`);
           store.deleteDietEntry(entry.id, targetDate);
-          toast.success(`Removed food entry: "${entry.foodName || entry.name}"`);
-          return { success: true, message: `Deleted food entry "${entry.foodName || entry.name}" for ${targetDate}.` };
+          const label = entry.foodName || entry.name || 'food item';
+          toast.success(`Removed food entry: "${label}"`);
+          store.recordToolExecution?.({
+            tool: 'delete_food',
+            payload: { query, deletedId: entry.id, deletedName: label, targetDate },
+            status: 'success'
+          });
+          return { success: true, action: 'delete_food', deletedId: entry.id, message: `Deleted "${label}" (${entry.quantity || ''} ${entry.unit || ''}) from ${targetDate}.`.replace(/\s+\)/g, ')') };
         }
 
         case 'create_custom_food': {
@@ -918,8 +945,83 @@ export class ActionExecutionService {
   }
 
   /**
+   * Extracts ALL executable action directives emitted by JARVIS in exact order
+   * (e.g., Delete food BEFORE Log meal when replacing an entry).
+   */
+  static extractExecutableActions(text = '') {
+    if (!text || typeof text !== 'string') return [];
+    const actions = [];
+
+    // 1. Structured ```action / ```json fenced blocks
+    const blockRegex = /```(?:action|json)\s*\n([\s\S]*?)\n```/gi;
+    let blockMatch;
+    while ((blockMatch = blockRegex.exec(text)) !== null) {
+      try {
+        const parsed = JSON.parse(blockMatch[1]);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of list) {
+          if (item && (item.action || item.type)) {
+            actions.push({
+              type: item.action || item.type,
+              payload: item.payload || item
+            });
+          }
+        }
+      } catch {}
+    }
+
+    // 2. Line-by-line directive parsing (preserves exact order!)
+    const linePatterns = [
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+food[:\s]+["']([^"']+)["']/gi, type: 'delete_food', map: (m) => ({ name: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+food[:\s]+([^\n`.,]+)/gi, type: 'delete_food', map: (m) => ({ name: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+task[:\s]+["']([^"']+)["']/gi, type: 'delete_task', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:complete|finish|mark)\s+task[:\s]+["']([^"']+)["']/gi, type: 'complete_task', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*create\s+task[:\s]+["']([^"']+)["']/gi, type: 'create_task', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:add|save)\s+note[:\s]+["']([^"']+)["']/gi, type: 'create_note', map: (m) => ({ text: m[1].trim(), title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+note[:\s]+["']([^"']+)["']/gi, type: 'delete_note', map: (m) => ({ text: m[1].trim(), title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*create\s+habit[:\s]+["']([^"']+)["']/gi, type: 'create_habit', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:mark habit complete|log habit|check off habit)[:\s]+["']([^"']+)["']/gi, type: 'log_habit', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+habit[:\s]+["']([^"']+)["']/gi, type: 'delete_habit', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*create\s+routine[:\s]+["']([^"']+)["']/gi, type: 'create_routine', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+routine[:\s]+["']([^"']+)["']/gi, type: 'delete_routine', map: (m) => ({ title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*log\s+meal[:\s]+["']([^"']+)["']/gi, type: 'log_meal', map: (m) => ({ description: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*log\s+food[:\s]+["']([^"']+)["']/gi, type: 'log_food', map: (m) => ({ name: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*start\s+focus\s+session[:\s]+(\d+)/gi, type: 'start_focus', map: (m) => ({ duration: parseInt(m[1], 10) || 25 }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*log\s+water[:\s]+(\d+)/gi, type: 'log_water', map: (m) => ({ amount: parseInt(m[1], 10) || 1 }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*log\s+sleep[:\s]+(\d+(?:\.\d+)?)/gi, type: 'log_sleep', map: (m) => ({ hours: parseFloat(m[1]) || 7.5 }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*log\s+walking[:\s]+(\d+)/gi, type: 'log_walking', map: (m) => ({ steps: parseInt(m[1], 10) || 5000 }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*create\s+diary\s+entry[:\s]+["']([^"']+)["']/gi, type: 'create_diary_entry', map: (m) => ({ title: m[1].trim(), text: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*(?:delete|remove)\s+diary\s+entry[:\s]+["']([^"']+)["']/gi, type: 'delete_diary_entry', map: (m) => ({ id: m[1].trim(), title: m[1].trim() }) },
+      { rx: /(?:^|\n)\s*[-*•`]?\s*complete\s+workout\b/gi, type: 'complete_workout', map: () => ({}) },
+    ];
+
+    const seen = new Set(actions.map(a => `${a.type}:${JSON.stringify(a.payload)}`));
+    const found = [];
+
+    for (const { rx, type, map } of linePatterns) {
+      let m;
+      while ((m = rx.exec(text)) !== null) {
+        const payload = map(m);
+        const key = `${type}:${JSON.stringify(payload)}`;
+        if (seen.has(key)) continue;
+        // Skip duplicate unquoted delete_food if exact quoted match already captured at same index
+        if (type === 'delete_food' && found.some(f => f.type === 'delete_food' && Math.abs(f.index - m.index) < 4)) continue;
+        seen.add(key);
+        found.push({ index: m.index, type, payload });
+      }
+    }
+
+    found.sort((a, b) => a.index - b.index);
+    for (const f of found) {
+      actions.push({ type: f.type, payload: f.payload });
+    }
+
+    return actions;
+  }
+
+  /**
    * Automatically detects and executes direct user commands (e.g. food logging,
-   * hydration, task creation, diary capture) autonomously when permissions allow.
+   * deletion, replacement, hydration, task creation, diary capture) autonomously when permissions allow.
    */
   static async detectAndExecuteDirectCommand(userText = '', options = {}) {
     const store = useStore.getState();
@@ -928,6 +1030,65 @@ export class ActionExecutionService {
 
     const trimmed = (userText || '').trim();
     if (!trimmed) return null;
+
+    // 0. Direct Delete / Undo Previous Food Entry (e.g. "delete the previous one", "remove basmati rice", "undo last meal")
+    const targetDateDefault = resolveNaturalDate(options.date || 'today');
+    const delFoodExplicit = trimmed.match(/^(?:delete|remove|undo|clear)\s+(?:the\s+)?(?:food|meal|entry|diet(?:\s+entry)?)\s*[:\s]+["']?([^"']+?)["']?$/i);
+    const delPrevFood = trimmed.match(/(?:delete|remove|undo)\s+(?:the\s+)?(?:previous|last|latest|earlier)\s+(?:one|food|meal|entry|item)\b/i);
+    const recentMsgs = Array.isArray(options.recentMessages) ? options.recentMessages : [];
+    const lastTopicWasFood = recentMsgs.slice(-4).some(m =>
+      /\b(log\s+meal|rice|egg|chicken|paneer|dal|roti|calories|protein|snack|breakfast|lunch|dinner|food|kcal)\b/i.test(m?.content || '')
+    );
+
+    if (delFoodExplicit || (delPrevFood && (lastTopicWasFood || (store.dietEntries?.[targetDateDefault] || []).length > 0))) {
+      const rawTarget = delFoodExplicit ? delFoodExplicit[1].trim() : 'previous';
+      const delRes = await this.executeAction('delete_food', { name: rawTarget, date: targetDateDefault });
+      return {
+        executed: Boolean(delRes?.success),
+        action: 'delete_food',
+        message: delRes?.success ? delRes.message : (delRes?.error || 'Could not find matching food entry to delete.'),
+        results: [delRes]
+      };
+    }
+
+    // 0B. Direct Task Complete / Delete
+    const delTaskCmd = trimmed.match(/^(?:delete|remove)\s+task[:\s]+["']?([^"']+?)["']?$/i);
+    if (delTaskCmd) {
+      const res = await this.executeAction('delete_task', { title: delTaskCmd[1].trim(), date: targetDateDefault });
+      return { executed: Boolean(res?.success), action: 'delete_task', message: res?.message || res?.error, results: [res] };
+    }
+    const compTaskCmd = trimmed.match(/^(?:complete|finish|mark)\s+task[:\s]+["']?([^"']+?)["']?(?:\s+done|\s+complete)?$/i);
+    if (compTaskCmd) {
+      const res = await this.executeAction('complete_task', { title: compTaskCmd[1].trim(), date: targetDateDefault });
+      return { executed: Boolean(res?.success), action: 'complete_task', message: res?.message || res?.error, results: [res] };
+    }
+
+    // 0C. Direct Delete Note
+    const delNoteCmd = trimmed.match(/^(?:delete|remove)\s+note[:\s]+["']?([^"']+?)["']?$/i);
+    if (delNoteCmd) {
+      const res = await this.executeAction('delete_note', { text: delNoteCmd[1].trim(), date: targetDateDefault });
+      return { executed: Boolean(res?.success), action: 'delete_note', message: res?.message || res?.error, results: [res] };
+    }
+
+    // 0D. Direct Habit Complete
+    const habitCmd = trimmed.match(/^(?:mark|complete|log|check off)\s+habit[:\s]+["']?([^"']+?)["']?(?:\s+done|\s+complete)?$/i);
+    if (habitCmd) {
+      const res = await this.executeAction('log_habit', { title: habitCmd[1].trim(), date: targetDateDefault });
+      return { executed: Boolean(res?.success), action: 'log_habit', message: res?.message || res?.error, results: [res] };
+    }
+
+    // 0E. Direct Sleep / Walking Log
+    const sleepCmd = trimmed.match(/\blog\s+(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hours?)\s+(?:of\s+)?sleep\b/i);
+    if (sleepCmd) {
+      const res = await this.executeAction('log_sleep', { hours: parseFloat(sleepCmd[1]), date: targetDateDefault });
+      return { executed: Boolean(res?.success), action: 'log_sleep', message: res?.message || res?.error, results: [res] };
+    }
+    const walkCmd = trimmed.match(/\blog\s+(\d[\d,]*)\s+steps?\b/i);
+    if (walkCmd) {
+      const steps = parseInt(walkCmd[1].replace(/,/g, ''), 10);
+      const res = await this.executeAction('log_walking', { steps, date: targetDateDefault });
+      return { executed: Boolean(res?.success), action: 'log_walking', message: res?.message || res?.error, results: [res] };
+    }
 
     // 1. Direct Meal / Food Logging Command
     const isQuestionOrInquiry = (
