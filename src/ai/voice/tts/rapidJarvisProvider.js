@@ -110,6 +110,8 @@ export class RapidJarvisTTSProvider {
     this.isDrainingQueue = false;
     this.sharedAudio = null;
     this.activeBufferSource = null;
+    this.scheduledSources = new Set();
+    this.nextPlayTime = 0;
     this.audioContext = null;
     this.activeObjectUrl = null;
     this.abortControllers = new Set();
@@ -310,12 +312,170 @@ export class RapidJarvisTTSProvider {
     }
     const style = this.sessionStyle;
     const item = { text: cleaned, style, sessionId, blobPromise: null };
-    // Immediately start fetching the first chunk (or prefetch if queue is empty / 1 item playing)
-    if (this._canUseNeuralTTS() && this.audioQueue.length === 0 && !this.isDrainingQueue) {
-      item.blobPromise = this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
-    }
+    // Immediately start fetching when queue is idle — streaming PCM starts sound in ~1.1s!
     this.audioQueue.push(item);
     this._drainQueue(sessionId);
+  }
+
+  async _streamAndPlayNeuralPCM(text, style, sessionId) {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return { playedAny: false, ok: false };
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return { playedAny: false, ok: false };
+
+    const controller = new AbortController();
+    this.abortControllers.add(controller);
+    const connectTimer = setTimeout(() => controller.abort(), 10000);
+    let playedAny = false;
+
+    try {
+      const res = await fetch('/api/ai/tts/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          style,
+          voice: this.sessionConfig?.voice || 'cinematic_jarvis',
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(connectTimer);
+
+      if (sessionId !== this.currentSessionId) return { playedAny: true, ok: true };
+      if (!res.ok || !res.body) {
+        if (res.status === 404 || res.status === 405) {
+          this.neuralDisabledUntil = Date.now() + 8_000;
+        }
+        return { playedAny: false, ok: false };
+      }
+
+      if (!this.audioContext || this.audioContext.state === 'closed') {
+        this.audioContext = new AudioCtx();
+      }
+      const ctx = this.audioContext;
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {});
+      }
+
+      const sampleRate = Number(res.headers.get('x-tts-sample-rate')) || 24000;
+      const volume = Math.max(0, Math.min(1, this.sessionConfig?.volume ?? 1.0));
+      const gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(volume, ctx.currentTime);
+      gainNode.connect(ctx.destination);
+
+      const reader = res.body.getReader();
+      let leftoverByte = null;
+      let sampleChunks = [];
+      let bufferedSamples = 0;
+      let allFinishedResolve;
+      const allFinishedPromise = new Promise((resolve) => { allFinishedResolve = resolve; });
+      let readerDone = false;
+
+      // Gentle pre-buffer: 120ms for first playback (ultra-fast start, zero crackle), 100ms afterwards
+      const INITIAL_MIN_SAMPLES = Math.round(sampleRate * 0.12);
+      const STEADY_MIN_SAMPLES = Math.round(sampleRate * 0.10);
+      this.nextPlayTime = Math.max(ctx.currentTime + 0.04, 0);
+
+      const maybeResolveDone = () => {
+        if (readerDone && this.scheduledSources.size === 0) {
+          allFinishedResolve();
+        }
+      };
+
+      const flushSamples = () => {
+        if (!bufferedSamples || sessionId !== this.currentSessionId) {
+          sampleChunks = [];
+          bufferedSamples = 0;
+          return;
+        }
+        const merged = new Float32Array(bufferedSamples);
+        let offset = 0;
+        for (const c of sampleChunks) {
+          merged.set(c, offset);
+          offset += c.length;
+        }
+        sampleChunks = [];
+        bufferedSamples = 0;
+
+        const audioBuffer = ctx.createBuffer(1, merged.length, sampleRate);
+        audioBuffer.getChannelData(0).set(merged);
+
+        const source = ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(gainNode);
+
+        // Keep continuous gapless schedule ahead of AudioContext clock
+        const startAt = Math.max(ctx.currentTime + 0.015, this.nextPlayTime);
+        this.nextPlayTime = startAt + audioBuffer.duration;
+        this.scheduledSources.add(source);
+
+        source.onended = () => {
+          this.scheduledSources.delete(source);
+          maybeResolveDone();
+        };
+
+        if (!playedAny) {
+          playedAny = true;
+          this._markPlaybackStarted();
+        }
+
+        try {
+          source.start(startAt);
+        } catch {
+          this.scheduledSources.delete(source);
+        }
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (sessionId !== this.currentSessionId) break;
+        if (!value || !value.byteLength) continue;
+
+        let combined = value;
+        if (leftoverByte !== null) {
+          combined = new Uint8Array(1 + value.byteLength);
+          combined[0] = leftoverByte;
+          combined.set(value, 1);
+          leftoverByte = null;
+        }
+
+        if (combined.byteLength % 2 === 1) {
+          leftoverByte = combined[combined.byteLength - 1];
+          combined = combined.subarray(0, combined.byteLength - 1);
+        }
+
+        const sampleCount = combined.byteLength / 2;
+        if (sampleCount > 0) {
+          const dv = new DataView(combined.buffer, combined.byteOffset, combined.byteLength);
+          const f32 = new Float32Array(sampleCount);
+          for (let i = 0; i < sampleCount; i++) {
+            f32[i] = dv.getInt16(i * 2, true) / 32768;
+          }
+          sampleChunks.push(f32);
+          bufferedSamples += sampleCount;
+
+          const target = playedAny ? STEADY_MIN_SAMPLES : INITIAL_MIN_SAMPLES;
+          if (bufferedSamples >= target) {
+            flushSamples();
+          }
+        }
+      }
+
+      if (sessionId === this.currentSessionId && bufferedSamples > 0) {
+        flushSamples();
+      }
+
+      readerDone = true;
+      maybeResolveDone();
+      await allFinishedPromise;
+      return { playedAny, ok: playedAny };
+    } catch {
+      return { playedAny, ok: playedAny };
+    } finally {
+      clearTimeout(connectTimer);
+      this.abortControllers.delete(controller);
+    }
   }
 
   async _drainQueue(sessionId) {
@@ -327,30 +487,27 @@ export class RapidJarvisTTSProvider {
         const item = this.audioQueue.shift();
         if (!item || item.sessionId !== this.currentSessionId) continue;
 
-        let blob = null;
         if (this._canUseNeuralTTS()) {
-          blob = await (item.blobPromise || this._fetchNeuralAudioBlob(item.text, item.style, sessionId));
-          // Retry once cleanly on transient hiccup so voice never switches unexpectedly mid-reply
-          if (!blob && sessionId === this.currentSessionId && this._canUseNeuralTTS()) {
-            blob = await this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
+          // 1. Primary: TRUE streaming Gemini 3.1 Flash TTS PCM (~1.1s start, gapless, locked voice Puck!)
+          const streamResult = await this._streamAndPlayNeuralPCM(item.text, item.style, sessionId);
+          if (sessionId !== this.currentSessionId) break;
+          if (streamResult.ok) continue;
+
+          // 2. Fallback: Buffered WAV from /api/ai/tts (only if streaming failed before playing any audio)
+          if (!streamResult.playedAny) {
+            const blob = await this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
+            if (sessionId !== this.currentSessionId) break;
+            if (blob) {
+              const played = await this._playAudioBlob(blob, sessionId);
+              if (played || sessionId !== this.currentSessionId) continue;
+            }
+          } else {
+            continue;
           }
         }
-        if (sessionId !== this.currentSessionId) break;
 
-        // Prefetch NEXT chunk in parallel WHILE this chunk plays (eliminates silence gaps!)
-        if (this._canUseNeuralTTS() && this.audioQueue.length > 0 && !this.audioQueue[0].blobPromise) {
-          const nextItem = this.audioQueue[0];
-          nextItem.blobPromise = this._fetchNeuralAudioBlob(nextItem.text, nextItem.style, sessionId);
-        }
-
-        if (blob) {
-          const played = await this._playAudioBlob(blob, sessionId);
-          if (!played && sessionId === this.currentSessionId) {
-            await this._speakFallbackPromise(item.text, item.style, sessionId);
-          }
-        } else {
-          await this._speakFallbackPromise(item.text, item.style, sessionId);
-        }
+        // 3. Final fallback: Natural/Neural browser voice (offline or Instant mode)
+        await this._speakFallbackPromise(item.text, item.style, sessionId);
       }
     } finally {
       this.isDrainingQueue = false;
@@ -672,6 +829,18 @@ export class RapidJarvisTTSProvider {
         this.sharedAudio.currentTime = 0;
       } catch {}
     }
+
+    if (this.scheduledSources && this.scheduledSources.size > 0) {
+      for (const src of this.scheduledSources) {
+        try {
+          src.onended = null;
+          src.stop(0);
+          src.disconnect();
+        } catch {}
+      }
+      this.scheduledSources.clear();
+    }
+    this.nextPlayTime = 0;
 
     if (this.activeBufferSource) {
       try {

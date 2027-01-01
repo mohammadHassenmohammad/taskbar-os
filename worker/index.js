@@ -128,8 +128,8 @@ async function handleGeminiTTS(request, env) {
   const voiceName = TTS_VOICE_MAP[requestedVoice] || TTS_VOICE_MAP.default;
 
   const models = [
-    env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts',
-    'gemini-3.1-flash-tts-preview',
+    env.GEMINI_TTS_MODEL || 'gemini-3.1-flash-tts-preview',
+    'gemini-2.5-flash-preview-tts',
   ];
 
   const startedAt = Date.now();
@@ -210,6 +210,183 @@ async function handleGeminiTTS(request, env) {
   return new Response(JSON.stringify({ error: lastErr }), {
     status: 503,
     headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+  });
+}
+
+async function handleGeminiTTSStream(request, env, ctx) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+      },
+    });
+  }
+
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Use POST' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return new Response(JSON.stringify({ error: 'GEMINI_API_KEY not configured' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const text = String(body.text || '').trim().slice(0, 2400);
+  if (!text) {
+    return new Response(JSON.stringify({ error: 'Missing text' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const styleKey = String(body.style || body.emotion || 'conversational').toLowerCase();
+  const direction = TTS_STYLE_DIRECTIONS[styleKey] || TTS_STYLE_DIRECTIONS.conversational;
+  const requestedVoice = String(body.voice || 'cinematic_jarvis');
+  const voiceName = TTS_VOICE_MAP[requestedVoice] || TTS_VOICE_MAP.default;
+  const model = env.GEMINI_TTS_STREAM_MODEL || 'gemini-3.1-flash-tts-preview';
+
+  let upstreamRes;
+  try {
+    upstreamRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}&alt=sse`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: `${direction}\nDo not read these instructions aloud. Read only the text below:\n\n${text}`,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName,
+                },
+              },
+            },
+          },
+        }),
+      }
+    );
+  } catch (err) {
+    return new Response(JSON.stringify({ error: err.message || 'Upstream TTS stream error' }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+    });
+  }
+
+  if (!upstreamRes.ok || !upstreamRes.body) {
+    const errBody = await upstreamRes.text().catch(() => '');
+    return new Response(
+      JSON.stringify({ error: `Gemini TTS stream HTTP ${upstreamRes.status}: ${errBody.slice(0, 180)}` }),
+      {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      }
+    );
+  }
+
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+
+  const pipeTask = (async () => {
+    const reader = upstreamRes.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let sseBuffer = '';
+    let leftoverByte = null;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sseBuffer += decoder.decode(value, { stream: true });
+        const lines = sseBuffer.split(/\r?\n/);
+        sseBuffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data: ')) continue;
+          const raw = trimmed.slice(6).trim();
+          if (!raw || raw === '[DONE]') continue;
+          let parsed;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            continue;
+          }
+          const inlineData = parsed?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+          if (!inlineData?.data) continue;
+
+          const chunkBytes = base64ToBytes(inlineData.data);
+          if (!chunkBytes.byteLength) continue;
+
+          let combined = chunkBytes;
+          if (leftoverByte !== null) {
+            combined = new Uint8Array(1 + chunkBytes.byteLength);
+            combined[0] = leftoverByte;
+            combined.set(chunkBytes, 1);
+            leftoverByte = null;
+          }
+
+          if (combined.byteLength % 2 === 1) {
+            leftoverByte = combined[combined.byteLength - 1];
+            combined = combined.subarray(0, combined.byteLength - 1);
+          }
+
+          if (combined.byteLength > 0) {
+            await writer.write(combined);
+          }
+        }
+      }
+    } catch {
+      // Upstream aborted or disconnected cleanly
+    } finally {
+      try { await writer.close(); } catch {}
+    }
+  })();
+
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(pipeTask);
+  }
+
+  return new Response(readable, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+      'X-TTS-Model': model,
+      'X-TTS-Voice': voiceName,
+      'X-TTS-Style': styleKey,
+      'X-TTS-Sample-Rate': '24000',
+      'X-TTS-Format': 'pcm-s16le-mono',
+    },
   });
 }
 
@@ -377,6 +554,10 @@ async function adaptAIRequest(request, urlPath, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/api/ai/tts/stream') {
+      return handleGeminiTTSStream(request, env, ctx);
+    }
 
     if (url.pathname === '/api/ai/tts' || url.pathname === '/api/tts/gemini') {
       return handleGeminiTTS(request, env);
