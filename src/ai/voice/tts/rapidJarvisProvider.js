@@ -356,20 +356,12 @@ export class RapidJarvisTTSProvider {
       let leftoverByte = null;
       let sampleChunks = [];
       let bufferedSamples = 0;
-      let allFinishedResolve;
-      const allFinishedPromise = new Promise((resolve) => { allFinishedResolve = resolve; });
-      let readerDone = false;
 
-      // Gentle pre-buffer: 120ms for first playback (ultra-fast start, zero crackle), 100ms afterwards
-      const INITIAL_MIN_SAMPLES = Math.round(sampleRate * 0.12);
+      // Fast ChatGPT-style pre-buffer: 80ms (2 chunks) for ultra-fast start, 100ms steady
+      const INITIAL_MIN_SAMPLES = Math.round(sampleRate * 0.08);
       const STEADY_MIN_SAMPLES = Math.round(sampleRate * 0.10);
-      this.nextPlayTime = Math.max(ctx.currentTime + 0.04, 0);
-
-      const maybeResolveDone = () => {
-        if (readerDone && this.scheduledSources.size === 0) {
-          allFinishedResolve();
-        }
-      };
+      // Preserve continuous gapless timeline across chained chunks of the same reply!
+      this.nextPlayTime = Math.max(ctx.currentTime + 0.02, this.nextPlayTime || 0);
 
       const flushSamples = () => {
         if (!bufferedSamples || sessionId !== this.currentSessionId) {
@@ -393,14 +385,14 @@ export class RapidJarvisTTSProvider {
         source.buffer = audioBuffer;
         source.connect(gainNode);
 
-        // Keep continuous gapless schedule ahead of AudioContext clock
+        // Schedule seamlessly at the exact end of the previous buffer (0ms gap!)
         const startAt = Math.max(ctx.currentTime + 0.015, this.nextPlayTime);
         this.nextPlayTime = startAt + audioBuffer.duration;
         this.scheduledSources.add(source);
 
         source.onended = () => {
           this.scheduledSources.delete(source);
-          maybeResolveDone();
+          this._checkPlaybackFinished(sessionId);
         };
 
         if (!playedAny) {
@@ -455,15 +447,29 @@ export class RapidJarvisTTSProvider {
         flushSamples();
       }
 
-      readerDone = true;
-      maybeResolveDone();
-      await allFinishedPromise;
+      // Return immediately once ALL network bytes are scheduled onto AudioContext timeline —
+      // so Chunk 2 begins fetching immediately in parallel while Chunk 1 plays (ZERO gap!)
       return { playedAny, ok: playedAny };
     } catch {
       return { playedAny, ok: playedAny };
     } finally {
       clearTimeout(connectTimer);
       this.abortControllers.delete(controller);
+    }
+  }
+
+  _checkPlaybackFinished(sessionId) {
+    if (
+      sessionId === this.currentSessionId &&
+      !this.isDrainingQueue &&
+      this.audioQueue.length === 0 &&
+      this.scheduledSources.size === 0 &&
+      (this.isStreamFinished || !this.isStreamingSessionActive)
+    ) {
+      this.isPlaying = false;
+      this.isStreamingSessionActive = false;
+      this.nextPlayTime = 0;
+      if (this.onPlaybackEnd) this.onPlaybackEnd();
     }
   }
 
@@ -477,12 +483,12 @@ export class RapidJarvisTTSProvider {
         if (!item || item.sessionId !== this.currentSessionId) continue;
 
         if (this._canUseNeuralTTS()) {
-          // 1. Primary: TRUE streaming Gemini 3.1 Flash TTS PCM (~1.1s start, gapless, locked voice Puck!)
+          // 1. Primary: TRUE streaming Gemini 3.1 Flash TTS PCM (~1.0s start, locked Sadaltager voice!)
           const streamResult = await this._streamAndPlayNeuralPCM(item.text, item.style, sessionId);
           if (sessionId !== this.currentSessionId) break;
           if (streamResult.ok) continue;
 
-          // 2. Fallback: Buffered WAV from /api/ai/tts (only if streaming failed before playing any audio)
+          // 2. Fallback: Buffered WAV from /api/ai/tts (same locked Sadaltager voice)
           if (!streamResult.playedAny) {
             const blob = await this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
             if (sessionId !== this.currentSessionId) break;
@@ -495,20 +501,12 @@ export class RapidJarvisTTSProvider {
           }
         }
 
-        // 3. Final fallback: Natural/Neural browser voice (offline or Instant mode)
+        // 3. Final fallback: Natural/Neural male UK/US browser voice (Instant mode or offline)
         await this._speakFallbackPromise(item.text, item.style, sessionId);
       }
     } finally {
       this.isDrainingQueue = false;
-      if (
-        sessionId === this.currentSessionId &&
-        this.audioQueue.length === 0 &&
-        (this.isStreamFinished || !this.isStreamingSessionActive)
-      ) {
-        this.isPlaying = false;
-        this.isStreamingSessionActive = false;
-        if (this.onPlaybackEnd) this.onPlaybackEnd();
-      }
+      this._checkPlaybackFinished(sessionId);
     }
   }
 
@@ -685,6 +683,7 @@ export class RapidJarvisTTSProvider {
     this.isStreamFinished = false;
     this.streamBuffer = '';
     this.sessionStyle = null;
+    this.didQueueFirstSentence = false;
     this.spokenKeys.clear();
 
     const now = performance.now();
@@ -724,9 +723,22 @@ export class RapidJarvisTTSProvider {
 
     this.streamBuffer += tokenChunk;
 
-    // Wait for complete reply on normal responses (<= MAX_CHUNK_CHARS) so Gemini Neural TTS
-    // synthesizes ONE single seamless, single-voice audio clip with ZERO mid-reply pauses or voice switches!
-    // Only split mid-stream for very long essays exceeding MAX_CHUNK_CHARS.
+    // ChatGPT/Gemini-style overlapped start: fire Sentence 1 to streaming PCM TTS
+    // the moment its punctuation arrives WHILE the LLM keeps typing the rest!
+    // Because _streamAndPlayNeuralPCM schedules onto one shared AudioContext timeline
+    // without blocking Chunk 2's fetch, there is ZERO gap and ONE locked Sadaltager voice.
+    if (!this.didQueueFirstSentence && this.streamBuffer.length >= 20) {
+      const firstMatch = this.streamBuffer.match(/^([\s\S]*?[.!?।]+)(\s+[\s\S]*)$/);
+      if (firstMatch && firstMatch[1].trim().length >= 12) {
+        const firstSentence = firstMatch[1];
+        this.streamBuffer = firstMatch[2].trimStart();
+        this.didQueueFirstSentence = true;
+        this._enqueueChunk(firstSentence, this.currentSessionId);
+        return;
+      }
+    }
+
+    // Only split subsequent mid-stream text for very long essays exceeding MAX_CHUNK_CHARS.
     if (this.streamBuffer.length >= MAX_CHUNK_CHARS) {
       const boundaryIdx = Math.max(
         this.streamBuffer.lastIndexOf('. '),
@@ -754,10 +766,8 @@ export class RapidJarvisTTSProvider {
       for (const chunk of chunks) {
         this._enqueueChunk(chunk, this.currentSessionId);
       }
-    } else if (!this.isDrainingQueue && this.audioQueue.length === 0) {
-      this.isPlaying = false;
-      this.isStreamingSessionActive = false;
-      if (this.onPlaybackEnd) this.onPlaybackEnd();
+    } else {
+      this._checkPlaybackFinished(this.currentSessionId);
     }
   }
 
@@ -854,6 +864,7 @@ export class RapidJarvisTTSProvider {
     this.isStreamFinished = true;
     this.streamBuffer = '';
     this.sessionStyle = null;
+    this.didQueueFirstSentence = false;
 
     if (dispatchInterrupted && this.onPlaybackInterrupted) {
       this.onPlaybackInterrupted();
