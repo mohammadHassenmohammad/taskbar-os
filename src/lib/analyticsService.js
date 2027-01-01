@@ -186,7 +186,7 @@ export const computeNutritionMetrics = (dietEntries = {}, waterCompletions = {},
     }
 
     const dayWater = waterCompletions[date] || {};
-    const dayDoneCount = Object.keys(dayWater).length;
+    const dayDoneCount = Object.values(dayWater).filter(Boolean).length;
     totalWaterSlots += targetSlotsPerDay;
     completedWaterSlots += dayDoneCount;
   });
@@ -232,21 +232,52 @@ export const computeNutritionMetrics = (dietEntries = {}, waterCompletions = {},
  * @returns {Object} Authoritative lifestyle aggregation
  */
 export const computeLifestyleMetrics = (sleepLogs = {}, energyLogs = {}, dateKeys = []) => {
+  const qualityLabelMap = { poor: 3, bad: 2, fair: 5, okay: 5, average: 5, good: 7, great: 9, excellent: 10, optimal: 10 };
   let loggedSleepDays = 0;
   let totalSleepQuality = 0;
+  let totalSleepMinutes = 0;
+  let sleepDurationDays = 0;
   let totalEnergyReadings = 0;
   let sumEnergyLevels = 0;
 
   dateKeys.forEach(date => {
     const sleep = sleepLogs[date];
-    if (sleep && typeof sleep.quality === 'number') {
-      loggedSleepDays++;
-      totalSleepQuality += sleep.quality;
+    if (sleep && typeof sleep === 'object') {
+      let q = null;
+      if (typeof sleep.quality === 'number' && Number.isFinite(sleep.quality)) {
+        q = sleep.quality;
+      } else if (typeof sleep.quality === 'string') {
+        const qNum = Number(sleep.quality);
+        q = Number.isFinite(qNum) ? qNum : (qualityLabelMap[sleep.quality.trim().toLowerCase()] ?? null);
+      }
+      if (q !== null) {
+        loggedSleepDays++;
+        totalSleepQuality += q;
+      }
+
+      let mins = 0;
+      if (Number.isFinite(Number(sleep.durationMinutes)) && Number(sleep.durationMinutes) > 0) {
+        mins = Number(sleep.durationMinutes);
+      } else if (Number.isFinite(Number(sleep.hours)) && Number(sleep.hours) > 0) {
+        mins = Number(sleep.hours) * 60;
+      } else if (typeof sleep.start === 'string' && typeof sleep.end === 'string' && sleep.start.includes(':') && sleep.end.includes(':')) {
+        const [sh, sm] = sleep.start.split(':').map(Number);
+        const [eh, em] = sleep.end.split(':').map(Number);
+        if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
+          let diff = (eh * 60 + em) - (sh * 60 + sm);
+          if (diff <= 0) diff += 24 * 60;
+          mins = diff;
+        }
+      }
+      if (mins > 0) {
+        sleepDurationDays++;
+        totalSleepMinutes += mins;
+      }
     }
 
-    const energyList = energyLogs[date] || [];
+    const energyList = Array.isArray(energyLogs[date]) ? energyLogs[date] : [];
     energyList.forEach(e => {
-      if (typeof e.level === 'number') {
+      if (e && typeof e.level === 'number' && Number.isFinite(e.level)) {
         totalEnergyReadings++;
         sumEnergyLevels += e.level;
       }
@@ -254,16 +285,19 @@ export const computeLifestyleMetrics = (sleepLogs = {}, energyLogs = {}, dateKey
   });
 
   const avgSleepQuality = loggedSleepDays > 0 ? parseFloat((totalSleepQuality / loggedSleepDays).toFixed(1)) : null;
+  const avgSleepDurationHours = sleepDurationDays > 0 ? parseFloat((totalSleepMinutes / sleepDurationDays / 60).toFixed(1)) : null;
   const avgEnergyLevel = totalEnergyReadings > 0 ? parseFloat((sumEnergyLevels / totalEnergyReadings).toFixed(1)) : null;
   const energyStabilityScore = avgEnergyLevel !== null ? Math.round((avgEnergyLevel / 10) * 100) : null;
 
   return {
     loggedSleepDays,
+    sleepDurationDays,
+    avgSleepDurationHours,
     avgSleepQuality,
     totalEnergyReadings,
     avgEnergyLevel,
     energyStabilityScore,
-    hasSleepData: loggedSleepDays > 0,
+    hasSleepData: loggedSleepDays > 0 || sleepDurationDays > 0,
     hasEnergyData: totalEnergyReadings > 0
   };
 };

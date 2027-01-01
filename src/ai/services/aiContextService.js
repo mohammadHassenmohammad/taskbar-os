@@ -189,7 +189,7 @@ export function prepareWellnessContext(state) {
   const waterCompletions = state.waterCompletions || {};
   const waterSchedule = state.waterSchedule || [];
   const waterGlasses = waterLogs[todayStr] || 0;
-  const scheduleDone = Object.keys(waterCompletions[todayStr] || {}).length;
+  const scheduleDone = Object.values(waterCompletions[todayStr] || {}).filter(Boolean).length;
   const waterGoal = state.waterGoal || 8;
 
   // Sleep (check today or last night)
@@ -218,8 +218,16 @@ export function prepareWellnessContext(state) {
       goalGlasses: waterGoal
     },
     sleep: sleepToday ? {
-      hours: sleepToday.hours,
+      date: sleepToday.date || (sleepLogs[todayStr] ? todayStr : yesterdayStr),
+      bedDate: sleepToday.bedDate || null,
+      start: sleepToday.start || null,
+      end: sleepToday.end || null,
+      hours: Number.isFinite(Number(sleepToday.hours))
+        ? Number(sleepToday.hours)
+        : (Number.isFinite(Number(sleepToday.durationMinutes)) ? Math.round((Number(sleepToday.durationMinutes) / 60) * 10) / 10 : null),
+      durationMinutes: Number(sleepToday.durationMinutes) || null,
       quality: sleepToday.quality,
+      notes: sleepToday.notes || '',
       deepSleepHours: sleepToday.deepSleepHours
     } : null,
     mood: todayMood ? todayMood.mood : null,
@@ -400,7 +408,7 @@ export function prepareFullContext(state) {
   // Calendar, Historical Intelligence & Full OS Access
   context.calendarEvents = state.calendarEvents || [];
   context.calendarSyncStatus = state.calendarSyncStatus || {};
-  context.notes = state.quickNotes || [];
+  context.notes = state.quickNotes || {};
   context.habitLogs = state.habitLogs || {};
   context.focusSessions = state.focusSessions || [];
 
@@ -435,7 +443,7 @@ export function getContextBadges(state) {
   const activeHabits = (state.habits || []).filter(h => !h.archived);
   const workoutsCount = Object.keys(state.workouts || {}).length;
   const dietCount = (state.dietEntries?.[todayStr] || []).length;
-  const hasWellness = (state.waterLogs?.[todayStr] || 0) > 0 || !!state.sleepLogs?.[todayStr];
+  const hasWellness = (state.waterLogs?.[todayStr] || 0) > 0 || Object.values(state.waterCompletions?.[todayStr] || {}).some(Boolean) || !!state.sleepLogs?.[todayStr];
 
   return [
     { label: `Tasks (${todayTasks.length})`, active: todayTasks.length > 0, type: 'tasks' },

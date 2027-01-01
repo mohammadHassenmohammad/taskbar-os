@@ -31,9 +31,8 @@ export default function AISuggestionCard({ suggestion, onDismiss }) {
         break;
 
       case 'log_water':
-        const nowTime = new Date().toTimeString().slice(0, 5);
-        logWater(todayStr, nowTime);
-        toast.success('Hydration logged (+250ml)');
+        logWater(todayStr);
+        toast.success('Hydration logged (+1 glass)');
         break;
 
       default:

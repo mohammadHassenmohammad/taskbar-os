@@ -123,7 +123,7 @@ export default function MonthlyReport() {
       fitnessFrequency: fit.trainingFrequencyPerWeek,
       categoryData,
       avgSleepQuality: life.avgSleepQuality,
-      energyScore: life.energyStabilityIndex,
+      energyScore: life.energyStabilityScore,
       avgDietCals: nut.avgCalories,
       avgDietProt: nut.avgProtein,
       dietDaysCount: nut.loggedDaysCount

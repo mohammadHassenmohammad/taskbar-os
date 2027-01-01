@@ -201,33 +201,49 @@ export default function Analytics() {
   
   // --- Sleep Intelligence ---
   const sleepData = useMemo(() => {
+    const qualityLabelMap = { poor: 3, bad: 2, fair: 5, okay: 5, average: 5, good: 7, great: 9, excellent: 10, optimal: 10 };
     const start = subDays(new Date(), 29);
     return eachDayOfInterval({ start, end: new Date() }).map(d => {
       const key = format(d, 'yyyy-MM-dd');
-      const log = sleepLogs[key];
-      const dayTasks = tasks[key] || [];
+      const log = sleepLogs?.[key];
+      const dayTasks = Array.isArray(tasks?.[key]) ? tasks[key] : [];
       const score = dayTasks.length > 0 ? (dayTasks.filter(t => t.completed).length / dayTasks.length) * 100 : 0;
-      
+
       let duration = 0;
-      if (log) {
-        const s = parse(log.start, 'HH:mm', d);
-        let e = parse(log.end, 'HH:mm', d);
-        if (e < s) e = new Date(e.getTime() + 24 * 60 * 60 * 1000);
-        duration = differenceInMinutes(e, s) / 60;
+      let quality = 0;
+      if (log && typeof log === 'object') {
+        if (Number.isFinite(Number(log.durationMinutes)) && Number(log.durationMinutes) > 0) {
+          duration = Number(log.durationMinutes) / 60;
+        } else if (Number.isFinite(Number(log.hours)) && Number(log.hours) > 0) {
+          duration = Number(log.hours);
+        } else if (typeof log.start === 'string' && typeof log.end === 'string' && /^\d{2}:\d{2}$/.test(log.start) && /^\d{2}:\d{2}$/.test(log.end)) {
+          const s = parse(log.start, 'HH:mm', d);
+          let e = parse(log.end, 'HH:mm', d);
+          if (e <= s) e = new Date(e.getTime() + 24 * 60 * 60 * 1000);
+          duration = Math.max(0, differenceInMinutes(e, s) / 60);
+        }
+
+        if (typeof log.quality === 'number' && Number.isFinite(log.quality)) {
+          quality = log.quality;
+        } else if (typeof log.quality === 'string') {
+          const qNum = Number(log.quality);
+          quality = Number.isFinite(qNum) ? qNum : (qualityLabelMap[log.quality.trim().toLowerCase()] ?? 0);
+        }
       }
-      
+
       return {
         label: format(d, 'MMM d'),
-        duration: parseFloat(duration.toFixed(1)),
-        quality: log?.quality || 0,
+        duration: Number.isFinite(duration) ? parseFloat(duration.toFixed(1)) : 0,
+        quality,
         score: Math.round(score)
       };
     });
   }, [sleepLogs, tasks, todayKey]);
 
   const sleepLogCount = sleepData.filter(d => d.duration > 0).length;
+  const sleepQualityCount = sleepData.filter(d => d.quality > 0).length;
   const avgSleepDuration = (sleepLogCount > 0 ? sleepData.reduce((s, d) => s + d.duration, 0) / sleepLogCount : 0).toFixed(1);
-  const avgSleepQuality = (sleepLogCount > 0 ? sleepData.reduce((s, d) => s + d.quality, 0) / sleepLogCount : 0).toFixed(1);
+  const avgSleepQuality = (sleepQualityCount > 0 ? sleepData.reduce((s, d) => s + (d.quality > 0 ? d.quality : 0), 0) / sleepQualityCount : 0).toFixed(1);
 
   const energyFlowData = useMemo(() => {
     // Group energy logs by hour across the last 30 days to see peak performance windows
@@ -237,9 +253,11 @@ export default function Analytics() {
       hourMap[h] = { count: 0, sum: 0 };
     }
 
-    Object.values(energyLogs).forEach(dayLogs => {
+    Object.values(energyLogs || {}).forEach(dayLogs => {
+      if (!Array.isArray(dayLogs)) return;
       dayLogs.forEach(log => {
-        const hour = log.time.split(':')[0] + ':00';
+        if (!log || typeof log.time !== 'string' || !log.time.includes(':') || typeof log.level !== 'number') return;
+        const hour = log.time.split(':')[0].padStart(2, '0') + ':00';
         if (hourMap[hour]) {
           hourMap[hour].count++;
           hourMap[hour].sum += log.level;

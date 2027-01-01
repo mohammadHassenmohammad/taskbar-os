@@ -39,9 +39,35 @@ export const checkAndUnlockAchievements = (state) => {
     });
   });
 
-  const walkingLogs = Object.values(state.walkingLogs || {});
-  const totalSteps = walkingLogs.reduce((acc, log) => acc + (Number(log.steps) || 0), 0);
-  const dietDaysCount = Object.keys(state.dietEntries || {}).length;
+  const totalSteps = Object.values(state.walkingLogs || {}).reduce((acc, entry) => {
+    const logs = Array.isArray(entry) ? entry : (entry && typeof entry === 'object' ? [entry] : []);
+    return acc + logs.reduce((sum, log) => sum + (Number(log?.steps) || 0), 0);
+  }, 0);
+  const dietDaysCount = Object.values(state.dietEntries || {}).filter(entries => Array.isArray(entries) && entries.length > 0).length;
+
+  // Consecutive protein target streak (latest logged days going backwards)
+  const proteinTarget = Number(state.dietGoals?.protein) || 120;
+  let proteinStreak = 0;
+  const dietDateKeys = Object.keys(state.dietEntries || {})
+    .filter(k => Array.isArray(state.dietEntries[k]) && state.dietEntries[k].length > 0)
+    .sort((a, b) => b.localeCompare(a));
+  for (let i = 0; i < dietDateKeys.length; i++) {
+    const entries = state.dietEntries[dietDateKeys[i]];
+    const dayProtein = entries.reduce((sum, e) => sum + (Number(e?.protein ?? e?.nutrients?.protein) || 0), 0);
+    if (dayProtein >= proteinTarget * 0.9) {
+      if (i === 0) {
+        proteinStreak = 1;
+      } else {
+        const prev = new Date(`${dietDateKeys[i - 1]}T12:00:00`);
+        const curr = new Date(`${dietDateKeys[i]}T12:00:00`);
+        const diffDays = Math.round((prev - curr) / (24 * 60 * 60 * 1000));
+        if (diffDays === 1) proteinStreak++;
+        else break;
+      }
+    } else {
+      break;
+    }
+  }
 
   ACHIEVEMENT_DEFINITIONS.forEach(def => {
     if (existingUnlocked.has(def.id)) return;
@@ -78,6 +104,9 @@ export const checkAndUnlockAchievements = (state) => {
         break;
       case 'ach_10_diet_days':
         if (dietDaysCount >= 10) unlocked = true;
+        break;
+      case 'ach_protein_streak_7':
+        if (proteinStreak >= 7) unlocked = true;
         break;
       default:
         break;

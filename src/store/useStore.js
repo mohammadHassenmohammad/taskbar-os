@@ -370,6 +370,7 @@ const defaultState = {
   activeDate: today(),
   currentPage: localStorage.getItem('NeuralOS_activePage') || 'dashboard',
   isSleeping: false,
+  sleepSession: null,
   sidebarCollapsed: false,
   navHistory: ['dashboard'],
   focusMode: false,
@@ -1209,24 +1210,165 @@ export const useStore = create(
       },
 
       // --- BIO-HACKING: SLEEP & ENERGY ---
-      logSleep: (date, data) => set((s) => {
-        if (!s.sleepLogs[date]) s.sleepLogs[date] = { start: '22:00', end: '06:00', quality: 5, notes: '' };
-        Object.assign(s.sleepLogs[date], data);
+      startSleepSession: (isoTime) => set((s) => {
+        const now = isoTime ? new Date(isoTime) : new Date();
+        const startDate = format(now, 'yyyy-MM-dd');
+        const startTime = format(now, 'HH:mm');
+        s.isSleeping = true;
+        s.sleepSession = {
+          startedAt: now.toISOString(),
+          startDate,
+          startTime,
+        };
+      }),
+      endSleepSession: (options = {}) => set((s) => {
+        const now = new Date();
+        const wakeDate = format(now, 'yyyy-MM-dd');
+        const wakeTime = format(now, 'HH:mm');
+        const session = s.sleepSession;
+        const startDate = session?.startDate || options.bedDate || wakeDate;
+        const startTime = session?.startTime || options.start || '22:30';
+        const startedAtMs = session?.startedAt ? new Date(session.startedAt).getTime() : NaN;
+        const computedMinutes = Number.isFinite(startedAtMs)
+          ? Math.max(0, Math.min(24 * 60, Math.round((now.getTime() - startedAtMs) / 60000)))
+          : null;
+
+        if (!s.sleepLogs || typeof s.sleepLogs !== 'object' || Array.isArray(s.sleepLogs)) {
+          s.sleepLogs = {};
+        }
+
+        const existing = s.sleepLogs[wakeDate] || {};
+        const parsedQuality = Number(options.quality ?? existing.quality);
+        const safeQuality = Number.isFinite(parsedQuality)
+          ? Math.max(1, Math.min(10, Math.round(parsedQuality)))
+          : 7;
+
+        let durationMinutes = computedMinutes;
+        if (durationMinutes === null) {
+          const [sh, sm] = String(startTime).split(':').map(Number);
+          const [eh, em] = String(wakeTime).split(':').map(Number);
+          if (Number.isFinite(sh) && Number.isFinite(sm) && Number.isFinite(eh) && Number.isFinite(em)) {
+            let diff = (eh * 60 + em) - (sh * 60 + sm);
+            if (diff <= 0) diff += 24 * 60;
+            durationMinutes = diff;
+          } else {
+            durationMinutes = 0;
+          }
+        }
+
+        s.sleepLogs[wakeDate] = {
+          ...existing,
+          date: wakeDate,
+          bedDate: startDate,
+          wakeDate,
+          start: startTime,
+          end: wakeTime,
+          durationMinutes,
+          hours: Math.round((durationMinutes / 60) * 10) / 10,
+          quality: safeQuality,
+          notes: options.notes !== undefined ? String(options.notes) : (existing.notes || ''),
+          updatedAt: now.toISOString(),
+        };
+        s.isSleeping = false;
+        s.sleepSession = null;
+      }),
+      logSleep: (date, data = {}) => set((s) => {
+        if (!s.sleepLogs || typeof s.sleepLogs !== 'object' || Array.isArray(s.sleepLogs)) {
+          s.sleepLogs = {};
+        }
+        const targetDate = date || today();
+        const existing = s.sleepLogs[targetDate] || { start: '22:30', end: '06:30', quality: 7, notes: '' };
+        const merged = { ...existing, ...data };
+
+        // Normalize quality labels ("Good", "Great", etc.) into numeric 1-10
+        const qualityMap = { poor: 3, bad: 2, fair: 5, okay: 5, average: 5, good: 7, great: 9, excellent: 10, optimal: 10 };
+        let quality = merged.quality;
+        if (typeof quality === 'string') {
+          const qNum = Number(quality);
+          quality = Number.isFinite(qNum) ? qNum : (qualityMap[quality.trim().toLowerCase()] ?? 7);
+        }
+        if (!Number.isFinite(Number(quality))) quality = 7;
+        quality = Math.max(1, Math.min(10, Math.round(Number(quality))));
+
+        const start = typeof merged.start === 'string' && /^\d{2}:\d{2}$/.test(merged.start) ? merged.start : '';
+        const end = typeof merged.end === 'string' && /^\d{2}:\d{2}$/.test(merged.end) ? merged.end : '';
+
+        let durationMinutes = 0;
+        let bedDate = merged.bedDate || targetDate;
+        const wakeDate = merged.wakeDate || targetDate;
+
+        if (start && end) {
+          const [sh, sm] = start.split(':').map(Number);
+          const [eh, em] = end.split(':').map(Number);
+          const startMins = sh * 60 + sm;
+          const endMins = eh * 60 + em;
+          let diff = endMins - startMins;
+          if (diff <= 0) {
+            diff += 24 * 60;
+            if (!data.bedDate) {
+              const prevDay = new Date(`${targetDate}T12:00:00`);
+              prevDay.setDate(prevDay.getDate() - 1);
+              bedDate = format(prevDay, 'yyyy-MM-dd');
+            }
+          }
+          durationMinutes = diff;
+        } else if (Number.isFinite(Number(merged.durationMinutes)) && Number(merged.durationMinutes) > 0) {
+          durationMinutes = Math.round(Number(merged.durationMinutes));
+        } else if (Number.isFinite(Number(merged.hours)) && Number(merged.hours) > 0) {
+          durationMinutes = Math.round(Number(merged.hours) * 60);
+        }
+
+        const hours = Math.round((durationMinutes / 60) * 10) / 10;
+
+        s.sleepLogs[targetDate] = {
+          ...merged,
+          date: targetDate,
+          bedDate,
+          wakeDate,
+          start,
+          end,
+          durationMinutes,
+          hours,
+          quality,
+          notes: typeof merged.notes === 'string' ? merged.notes : '',
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+      deleteSleepLog: (date) => set((s) => {
+        if (s.sleepLogs && s.sleepLogs[date]) {
+          delete s.sleepLogs[date];
+        }
       }),
       logEnergy: (date, time, level) => set((s) => {
-        if (!s.energyLogs[date]) s.energyLogs[date] = [];
-        // Keep only 12 logs per day to avoid bloating
-        const existingIdx = s.energyLogs[date].findIndex(l => l.time === time);
+        if (!s.energyLogs || typeof s.energyLogs !== 'object' || Array.isArray(s.energyLogs)) {
+          s.energyLogs = {};
+        }
+        if (!Array.isArray(s.energyLogs[date])) s.energyLogs[date] = [];
+        const safeLevel = Math.max(1, Math.min(10, Math.round(Number(level) || 5)));
+        const existingIdx = s.energyLogs[date].findIndex(l => l && l.time === time);
         if (existingIdx >= 0) {
-          s.energyLogs[date][existingIdx].level = level;
+          s.energyLogs[date][existingIdx].level = safeLevel;
         } else {
-          s.energyLogs[date].push({ time, level, timestamp: new Date().toISOString() });
-          s.energyLogs[date].sort((a, b) => a.time.localeCompare(b.time));
+          s.energyLogs[date].push({ time, level: safeLevel, timestamp: new Date().toISOString() });
+          s.energyLogs[date].sort((a, b) => String(a.time).localeCompare(String(b.time)));
         }
       }),
 
       logMood: (date, mood, note) => set((s) => { s.moodLogs[date] = { mood, note: note || '' }; }),
-      setQuickNote: (date, text) => set((s) => { s.quickNotes[date] = text; }),
+      setQuickNote: (date, text) => set((s) => {
+        const targetDate = date || today();
+        if (!s.quickNotes || typeof s.quickNotes !== 'object' || Array.isArray(s.quickNotes)) {
+          s.quickNotes = {};
+        }
+        if (!text || !String(text).trim()) {
+          s.quickNotes[targetDate] = [];
+          return;
+        }
+        const trimmed = String(text).trim();
+        s.quickNotes[targetDate] = [
+          { id: uuidv4(), text: trimmed, timestamp: new Date().toISOString(), color: 'var(--accent-primary)' }
+        ];
+      }),
       updateJournal: (date, data) => set((s) => {
         if (!s.journal[date]) s.journal[date] = { text: '', mood: 5, water: 0, sleep: 7 };
         Object.assign(s.journal[date], data);
@@ -1250,12 +1392,13 @@ export const useStore = create(
       }),
       deleteQuickNote: (date, id) => set((s) => {
         const targetDate = date || today();
-        if (s.quickNotes && s.quickNotes[targetDate]) {
-          s.quickNotes[targetDate] = s.quickNotes[targetDate].filter(n => n.id !== id && n.text?.toLowerCase() !== id?.toLowerCase());
+        if (s.quickNotes && Array.isArray(s.quickNotes[targetDate])) {
+          s.quickNotes[targetDate] = s.quickNotes[targetDate].filter(n => n && n.id !== id && n.text?.toLowerCase() !== String(id || '').toLowerCase());
         }
       }),
       updateQuickNote: (date, id, text) => set((s) => {
-        const note = s.quickNotes[date]?.find(n => n.id === id);
+        if (!s.quickNotes || !Array.isArray(s.quickNotes[date])) return;
+        const note = s.quickNotes[date].find(n => n && n.id === id);
         if (note) note.text = text;
       }),
 
@@ -1600,6 +1743,8 @@ export const useStore = create(
           waterCompletions: state.waterCompletions,
           moodLogs: state.moodLogs,
           sleepLogs: state.sleepLogs,
+          sleepSession: state.sleepSession,
+          isSleeping: state.isSleeping,
           energyLogs: state.energyLogs,
           walkingLogs: state.walkingLogs,
           bodyMetrics: state.bodyMetrics,
@@ -3112,6 +3257,8 @@ export const useStore = create(
           activeTimer: state.activeTimer,
           achievements: state.achievements,
           sleepLogs: state.sleepLogs,
+          sleepSession: state.sleepSession,
+          isSleeping: state.isSleeping,
           energyLogs: state.energyLogs,
           dietEntries: state.dietEntries,
           customFoods: state.customFoods,
@@ -3189,6 +3336,9 @@ export const useStore = create(
               if (Array.isArray(mergedState.bodyMetrics)) mergedState.bodyMetrics = {};
               if (Array.isArray(mergedState.missionNotes)) mergedState.missionNotes = {};
               if (typeof mergedState.dailyFocus === 'string') mergedState.dailyFocus = {};
+              if (!mergedState.sleepLogs || typeof mergedState.sleepLogs !== 'object' || Array.isArray(mergedState.sleepLogs)) mergedState.sleepLogs = {};
+              if (!mergedState.energyLogs || typeof mergedState.energyLogs !== 'object' || Array.isArray(mergedState.energyLogs)) mergedState.energyLogs = {};
+              if (!mergedState.quickNotes || typeof mergedState.quickNotes !== 'object' || Array.isArray(mergedState.quickNotes)) mergedState.quickNotes = {};
               
               // STALE TIMER GUARD: Clear activeTimer if older than 6 hours
               if (mergedState.activeTimer && mergedState.activeTimer.startTime) {
@@ -3292,6 +3442,7 @@ export const useStore = create(
         sidebarCollapsed: state.sidebarCollapsed,
         currentPage: state.currentPage,
         isSleeping: state.isSleeping,
+        sleepSession: state.sleepSession,
         // We persist these as a secondary safety layer, but cloud is primary
         tasks: state.tasks,
         routines: state.routines,

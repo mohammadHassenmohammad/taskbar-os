@@ -416,10 +416,24 @@ export class ActionExecutionService {
 
         case 'log_sleep': {
           const hours = parseFloat(payload.hours || 7.5);
-          const quality = payload.quality || 'Good';
-          store.logSleep(targetDate, { hours, quality, deepSleepHours: payload.deepSleepHours || 2.0 });
-          toast.success(`Sleep logged: ${hours} hrs (${quality})`);
-          return { success: true, message: `Recorded ${hours} hours of sleep (${quality}) for ${targetDate}.` };
+          const qualityRaw = payload.quality ?? 7;
+          const qualityMap = { poor: 3, bad: 2, fair: 5, okay: 5, average: 5, good: 7, great: 9, excellent: 10, optimal: 10 };
+          const qualityNum = typeof qualityRaw === 'number'
+            ? Math.max(1, Math.min(10, Math.round(qualityRaw)))
+            : (Number.isFinite(Number(qualityRaw))
+              ? Math.max(1, Math.min(10, Math.round(Number(qualityRaw))))
+              : (qualityMap[String(qualityRaw).trim().toLowerCase()] ?? 7));
+          store.logSleep(targetDate, {
+            hours,
+            durationMinutes: Math.round(hours * 60),
+            quality: qualityNum,
+            ...(payload.start ? { start: payload.start } : {}),
+            ...(payload.end ? { end: payload.end } : {}),
+            ...(payload.notes ? { notes: payload.notes } : {}),
+            deepSleepHours: payload.deepSleepHours || 2.0
+          });
+          toast.success(`Sleep logged: ${hours} hrs (${qualityNum}/10)`);
+          return { success: true, message: `Recorded ${hours} hours of sleep (${qualityNum}/10) for ${targetDate}.` };
         }
 
         case 'log_walking': {
