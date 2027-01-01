@@ -70,115 +70,202 @@ export const CATEGORIES = ['Work', 'Personal', 'Health', 'Learning', 'Creative',
 export const PRIORITY_XP = { Low: 10, Medium: 25, High: 50 };
 export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Cardio', 'Full Body'];
 export const NOTIFICATION_SOUNDS = ['Default Pulse', 'Neural Ping', 'Digital Alert', 'Success Chime', 'Ambient Bell'];
+export const GYM_PROGRAM_VERSION = 'thor_vol2_v1';
+
 export const EXERCISE_LIBRARY_DEFAULT = [
-  { id: 'ex1', name: 'Push-ups', muscle: 'Chest', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Full range, slow negatives.', purpose: 'Build chest strength and stability.' },
-  { id: 'ex2', name: 'Incline Push-ups', muscle: 'Chest', type: 'Repetition', equipment: 'Incline Surface', instructions: 'Hands on bench or wall.', purpose: 'Upper chest focus.' },
-  { id: 'ex3', name: 'Bench Dips', muscle: 'Arms', type: 'Repetition', equipment: 'Bench', instructions: 'Keep elbows close.', purpose: 'Triceps and lower chest.' },
-  { id: 'ex4', name: 'Diamond Push-ups', muscle: 'Chest', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Triceps focus, hands in diamond shape.', purpose: 'Inner chest and triceps.' },
-  { id: 'ex5', name: 'Jump Squats', muscle: 'Legs', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Land softly, explosive upward.', purpose: 'Power and leg strength.' },
-  { id: 'ex6', name: 'Forward Lunges', muscle: 'Legs', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Step fully forward, 90 deg knees.', purpose: 'Glutes and quads.' },
-  { id: 'ex7', name: 'Bulgarian Split Squats', muscle: 'Legs', type: 'Repetition', equipment: 'Elevated Surface', instructions: 'Rear foot elevated.', purpose: 'Unilateral leg strength.' },
-  { id: 'ex8', name: 'Calf Raises', muscle: 'Legs', type: 'Repetition', equipment: 'Step', instructions: 'Full range of motion.', purpose: 'Calf definition.' },
-  { id: 'ex9', name: 'Wall Sit', muscle: 'Legs', type: 'Timed', equipment: 'Wall', instructions: 'Back against wall, 90 deg.', purpose: 'Leg endurance.' },
-  { id: 'ex10', name: 'Wide-Grip Pull-ups', muscle: 'Back', type: 'Repetition', equipment: 'Pull-up Bar', instructions: 'Full extension, chin over bar.', purpose: 'Back width.' },
-  { id: 'ex11', name: 'Chin-ups', muscle: 'Back', type: 'Repetition', equipment: 'Pull-up Bar', instructions: 'Underhand grip, focus on biceps/lats.', purpose: 'Bicep and lat power.' },
-  { id: 'ex12', name: 'Inverted Rows', muscle: 'Back', type: 'Repetition', equipment: 'Bar', instructions: 'Squeeze back at top.', purpose: 'Mid-back thickness.' },
-  { id: 'ex13', name: 'Pull-up Ladder', muscle: 'Back', type: 'Repetition', equipment: 'Pull-up Bar', instructions: '1, 2, 3... steps up and down.', purpose: 'Volume and endurance.' },
-  { id: 'ex14', name: 'Neutral-Grip Pull-ups', muscle: 'Back', type: 'Repetition', equipment: 'Pull-up Bar', instructions: 'Palms facing each other.', purpose: 'Bicep and back.' },
-  { id: 'ex15', name: 'Crunches', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Controlled movement, squeeze abs.', purpose: 'Upper abs.' },
-  { id: 'ex16', name: 'Leg Raises', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Engage lower abs, don\'t arch back.', purpose: 'Lower abs.' },
-  { id: 'ex17', name: 'Plank', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight', instructions: 'Keep back straight, engage core.', purpose: 'Core stability.' },
-  { id: 'ex18', name: 'Mountain Climbers', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Fast pace, knees to chest.', purpose: 'Cardio core.' },
-  { id: 'ex19', name: 'Flutter Kicks', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Controlled core movement.', purpose: 'Lower abs.' },
-  { id: 'ex20', name: 'Hanging Leg Raises', muscle: 'Core', type: 'Repetition', equipment: 'Pull-up Bar', instructions: 'Keep legs straight.', purpose: 'Elite core strength.' },
-  { id: 'ex21', name: 'Superman Hold', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight', instructions: 'Strengthen lower back.', purpose: 'Posterior chain.' },
-  { id: 'ex22', name: 'Side Plank', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight', instructions: 'Obliques focus.', purpose: 'Lateral stability.' },
-  { id: 'ex23', name: 'Russian Twists', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Controlled rotation.', purpose: 'Obliques.' },
-  { id: 'ex24', name: 'Pike Push-ups', muscle: 'Shoulders', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Shoulders over wrists.', purpose: 'Shoulder power.' },
-  { id: 'ex25', name: 'Dumbbell Shoulder Press', muscle: 'Shoulders', type: 'Repetition', equipment: 'Dumbbells', instructions: 'Or backpack press.', purpose: 'Deltoid growth.' },
-  { id: 'ex26', name: 'Lateral Raises', muscle: 'Shoulders', type: 'Repetition', equipment: 'Dumbbells', instructions: 'Light weight, controlled.', purpose: 'Shoulder width.' },
-  { id: 'ex27', name: 'Front Raises', muscle: 'Shoulders', type: 'Repetition', equipment: 'Dumbbells', instructions: 'Keep arms straight.', purpose: 'Front delts.' },
-  { id: 'ex28', name: 'Bicep Curls', muscle: 'Arms', type: 'Repetition', equipment: 'Dumbbells', instructions: 'Dumbbells or backpack.', purpose: 'Bicep isolation.' },
-  { id: 'ex29', name: 'Hammer Curls', muscle: 'Arms', type: 'Repetition', equipment: 'Dumbbells', instructions: 'Neutral grip.', purpose: 'Brachialis focus.' },
-  { id: 'ex30', name: 'Tricep Dips', muscle: 'Arms', type: 'Repetition', equipment: 'Bench or Chair', instructions: 'Focus on lockout.', purpose: 'Tricep power.' },
-  { id: 'ex31', name: 'Close-Grip Push-ups', muscle: 'Arms', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Triceps focus.', purpose: 'Arm strength.' },
-  { id: 'ex32', name: 'Burpees', muscle: 'Full Body', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Explosive movement.', purpose: 'Full body burn.' },
-  { id: 'ex33', name: 'Jump Lunges', muscle: 'Legs', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Alternate legs, explosive.', purpose: 'Leg power.' },
-  { id: 'ex34', name: 'Hollow Body Hold', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight', instructions: 'Lower back pressed to floor, limbs hovering.', purpose: 'Core compression.' },
-  { id: 'ex35', name: 'V-Ups', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Meet hands and feet at top.', purpose: 'Explosive core strength.' },
-  { id: 'ex36', name: 'Dragon Flag (Negatives)', muscle: 'Core', type: 'Repetition', equipment: 'Bench/Bar', instructions: 'Lower body slowly as one unit.', purpose: 'Elite core stability.' },
-  { id: 'ex37', name: 'Archer Push-ups', muscle: 'Chest', type: 'Repetition', equipment: 'Bodyweight', instructions: 'One arm straight, one arm pushing.', purpose: 'Unilateral chest power.' },
-  { id: 'ex38', name: 'Superman Hold', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight', instructions: 'Lift chest and legs, hold.', purpose: 'Lower back strength.' },
+  // ── Monday · Upper A (Push Power) ──
+  { id: 'ex1', name: 'Barbell Floor Press', muscle: 'Chest', type: 'Repetition', equipment: '20 kg Bar (or 5 kg DBs + Band)', instructions: 'RPE 8 · 3s lower, 1s dead stop on floor, explode up cleanly. Warm up with 1 easy set first.', purpose: 'Horizontal pressing strength and mid/upper chest mass.' },
+  { id: 'ex2', name: 'Decline Push-Ups (Feet Elevated)', muscle: 'Chest', type: 'Repetition', equipment: 'BW + Bed/Chair Edge (18–30 in)', instructions: 'Feet elevated, hands under shoulders, glutes locked (no hip sag), elbows at 45°, lower chest gently till nose nears floor, press up. Avoid sagging hips or craning chin.', purpose: 'Upper pectoralis shelf and anterior delt development.' },
+  { id: 'ex3', name: 'Pike Push-Ups', muscle: 'Shoulders', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Form an inverted V with hips high and heels raised. Lower crown of head slightly forward of fingertips (triangle path) and drive forcefully back up. Do not drop head straight between thumbs.', purpose: 'Broad anterior & lateral deltoid strength and width.' },
+  { id: 'ex4', name: 'DB / Band Lateral Raises', muscle: 'Shoulders', type: 'Repetition', equipment: '2.5 kg DBs / Band', instructions: 'Slight forward lean, lift to shoulder height only, 2s slow controlled lower — zero shrugging.', purpose: 'Side-delt width for an athletic V-taper.' },
+  { id: 'ex5', name: 'Band Chest Press', muscle: 'Chest', type: 'Repetition', equipment: 'Resistance Band', instructions: 'Superset A1 · Squeeze inner chest 1s at full reach; zero recoil snap.', purpose: 'Constant peak inner-chest tension.' },
+  { id: 'ex6', name: 'Overhead DB Triceps Ext.', muscle: 'Arms', type: 'Repetition', equipment: '5 kg DB', instructions: 'Superset A2 · Keep elbows tucked narrow beside ears; deep controlled stretch.', purpose: 'Long-head triceps mass and lockout power.' },
+  { id: 'ex7', name: 'Close-Grip Push-Up Finisher', muscle: 'Arms', type: 'Repetition', equipment: 'Bodyweight', instructions: 'Stop 1 clean rep before form breaks (AMRAP−1); keep wrists comfortable and elbows tucked.', purpose: 'Triceps and inner-chest metabolic finisher.' },
+
+  // ── Tuesday · Lower A (Quads, Glutes & Core Rod Work) ──
+  { id: 'ex8', name: 'Bulgarian Split Squats (Rear Foot Up)', muscle: 'Legs', type: 'Repetition', equipment: '2×5 kg DBs / 20 kg Bar', instructions: 'Rear laces rest softly on chair/bed; front foot far enough for vertical shin. Drop straight down & slightly back till rear knee hovers near floor. Drive hard through full front foot. Avoid tightrope stance or knee cave.', purpose: 'Unilateral quad & glute hypertrophy plus balance.' },
+  { id: 'ex9', name: 'Front-Rack / Zercher 20 kg Squat', muscle: 'Legs', type: 'Repetition', equipment: '20 kg Bar / 2×5 kg DBs', instructions: 'Wrap a folded towel around the bar cradled snugly in elbow crooks (Zercher). Brace core tight, control depth, drive smoothly up.', purpose: 'Rack-free heavy quad, upper-back & core loading.' },
+  { id: 'ex10', name: 'Deficit Reverse Lunges', muscle: 'Legs', type: 'Repetition', equipment: '2×5 kg DBs + Thick Book/Plate', instructions: 'Front foot elevated on thick book/plate for extra depth. Step back smoothly, drive through front heel.', purpose: 'Deep glute and quad stretch under tension.' },
+  { id: 'ex11', name: 'Single-Leg Standing Calf Raises', muscle: 'Legs', type: 'Repetition', equipment: '5 kg DB + Step Edge', instructions: 'Full bottom stretch, 2s peak squeeze at top, zero bouncing.', purpose: 'Calf thickness and ankle stability.' },
+  { id: 'ex12', name: 'Hanging Knee / Leg Raises', muscle: 'Core', type: 'Repetition', equipment: 'Pull-Up Rod', instructions: 'Superset A1 · Keep shoulders subtly active (not limp). Exhale & curl pelvis gently upward toward chest — not just swinging thighs. Lower slowly to kill sway before next rep.', purpose: 'Lower abs, pelvic control & grip endurance.' },
+  { id: 'ex13', name: 'Forearm RKC Plank', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight (Mat)', instructions: 'Superset A2 · Pull elbows hard toward toes, squeeze glutes & quads maximally for crisp full-body tension.', purpose: 'Maximum anterior core armor and lumbar bracing.' },
+
+  // ── Wednesday · Upper B (V-Taper Back, Rear Delts & Biceps) ──
+  { id: 'ex14', name: 'Strict Pull-Ups (or Chin-Ups)', muscle: 'Back', type: 'Repetition', equipment: 'Pull-Up Rod', instructions: 'Depress shoulder blades down first before bending elbows. Pull chest high toward bar (avoid reaching chin wildly upward). Lower smoothly over 3 full seconds to straight controlled hang. No kipping or cutting bottom stretch.', purpose: 'Warrior V-taper lat width and upper-body pulling power.' },
+  { id: 'ex15', name: '20 kg Barbell Bent-Over Rows', muscle: 'Back', type: 'Repetition', equipment: '20 kg Bar', instructions: 'Hinge to ~40° flat back — zero lumbar rounding, core braced. Pull bar smoothly to lower ribs, pause 1s squeeze, 3s slow lower. Verify collars locked first. Avoid standing upright or heaving torso.', purpose: 'Lat, rhomboid & mid-trap thickness.' },
+  { id: 'ex16', name: 'One-Arm DB Row (Heavy Strict Pause)', muscle: 'Back', type: 'Repetition', equipment: '5 kg DB + Band', instructions: 'Stand on resistance band & grip with DB for extra peak load — pull smoothly to hip pocket with strict pause.', purpose: 'Unilateral lat thickness and anti-rotation core work.' },
+  { id: 'ex17', name: 'Resistance-Band Face Pulls', muscle: 'Shoulders', type: 'Repetition', equipment: 'Resistance Band (High Anchor)', instructions: 'Pull band toward forehead with thumbs pointing behind ears; hold 1.5s squeeze at peak.', purpose: 'Rear-delt cap, rotator cuff health & posture.' },
+  { id: 'ex18', name: 'Barbell / Dual-DB Biceps Curl', muscle: 'Arms', type: 'Repetition', equipment: '20 kg Bar / 2×5 kg DBs', instructions: 'Superset A1 · Elbows pinned to ribs; strict upright torso — zero hip swing.', purpose: 'Peak biceps mass and controlled eccentric tension.' },
+  { id: 'ex19', name: 'Hammer Curls', muscle: 'Arms', type: 'Repetition', equipment: '2×5 kg DBs', instructions: 'Superset A2 · Neutral grip, slow 3-sec descent.', purpose: 'Brachialis & forearm thickness.' },
+  { id: 'ex20', name: 'Towel Dead Hang / Max Active Hang', muscle: 'Back', type: 'Timed', equipment: 'Pull-Up Rod + Towel', instructions: 'Drape towel over rod and hold for max clean duration with depressed shoulders.', purpose: 'Forearm crush grip and spinal decompression.' },
+
+  // ── Thursday · Athletic Conditioning, Core & Mobility ──
+  { id: 'ex21', name: 'High-Knee March / Fast Step Jacks', muscle: 'Cardio', type: 'Timed', equipment: 'Bodyweight', instructions: 'Circuit · Drive knees briskly, soft landings, athletic arm pump. 40s work / 20s rest.', purpose: 'Low-impact metabolic elevation & aerobic warmup.' },
+  { id: 'ex22', name: 'Tempo Bodyweight Squats', muscle: 'Legs', type: 'Timed', equipment: 'Bodyweight', instructions: 'Circuit · Steady continuous rhythm — no lazy lockout. 40s work / 20s rest.', purpose: 'Quad conditioning and crisp squat patterning.' },
+  { id: 'ex23', name: 'Mountain Climbers (Controlled)', muscle: 'Core', type: 'Timed', equipment: 'Bodyweight', instructions: 'Circuit · Flat rigid plank back — drive knees smoothly toward elbows. 40s work / 20s rest.', purpose: 'Dynamic core endurance and fat-burning tempo.' },
+  { id: 'ex24', name: "Farmer's Carry / Suitcase Walk", muscle: 'Full Body', type: 'Timed', equipment: '2×5 kg DBs / 20 kg Bar', instructions: 'Circuit · Tall crown posture, anti-tilt core bracing, calm deliberate strides. 40s work / 90s rest per round.', purpose: 'Trap endurance, grip strength & anti-tilt core armor.' },
+  { id: 'ex25', name: 'Core Armor: Dead Bug + Side Plank + Rev. Crunch', muscle: 'Core', type: 'Repetition', equipment: 'Bodyweight (Mat)', instructions: '3 Rounds: 10/side Dead Bug · 30s/side Side Plank · 12 slow Reverse Crunches. Rest 45s between rounds.', purpose: '360° core stability, obliques & lower-ab control.' },
+  { id: 'ex26', name: 'Zone-2 Brisk Walk', muscle: 'Cardio', type: 'Timed', equipment: 'Shoes', instructions: 'Easy fat-oxidizing stride keeping conversation pace effortless (15–20 min optional lean bonus).', purpose: 'Active recovery & lean conditioning without joint stress.' },
+
+  // ── Friday · Upper C (Broad Shoulders, Chest & Arms) ──
+  { id: 'ex27', name: '20 kg Barbell Overhead Press (Strict)', muscle: 'Shoulders', type: 'Repetition', equipment: '20 kg Bar', instructions: 'Squeeze glutes & abs tight! Press cleanly vertically; head ducks slightly forward at top lockout.', purpose: 'Overhead shoulder strength, upper traps & torso bracing.' },
+  { id: 'ex28', name: 'Archer / Weighted Push-Up', muscle: 'Chest', type: 'Repetition', equipment: 'BW / Band / 5 kg', instructions: 'Peak horizontal chest tension · slow 3s lower, explode evenly up.', purpose: 'Unilateral chest overload & lockout strength.' },
+  { id: 'ex29', name: 'Chin-Ups (Underhand, Chest High)', muscle: 'Back', type: 'Repetition', equipment: 'Pull-Up Rod', instructions: 'Underhand grip, pull chest high to rod, controlled 3s descent.', purpose: 'Lower lats + heavy biceps hypertrophy.' },
+  { id: 'ex30', name: 'Lateral Raise Drop Set', muscle: 'Shoulders', type: 'Repetition', equipment: '5 kg → 2.5 kg → Band', instructions: 'Superset A1 · 10 + 12 + 15 drop set. Strict clean partials okay ONLY on last 3 band reps — zero shrugging.', purpose: 'High-volume lateral delt cap & width pump.' },
+  { id: 'ex31', name: 'Band Triceps Pushdowns', muscle: 'Arms', type: 'Repetition', equipment: 'Band on Pull-Up Rod', instructions: 'Superset A2 · Lock elbows firmly beside ribs, 1s hard squeeze at bottom.', purpose: 'Triceps lateral-head detail and peak contraction.' },
+  { id: 'ex32', name: 'Band-Resisted DB Biceps Curl', muscle: 'Arms', type: 'Repetition', equipment: '2×5 kg DBs + Band', instructions: 'Superset B1 · Massive peak contraction — control negative down slowly.', purpose: 'Biceps peak tension across full range of motion.' },
+  { id: 'ex33', name: 'Front Raise → 20s Hold', muscle: 'Shoulders', type: 'Repetition', equipment: '2.5 kg DB', instructions: 'Superset B2 · Neutral thumbs-up grip protects front shoulder capsule; finish with 20s isometric hold.', purpose: 'Anterior delt finish & shoulder capsule resilience.' },
+
+  // ── Saturday · Lower B (Posterior Chain, Glutes & Power) ──
+  { id: 'ex34', name: '20 kg Barbell Romanian Deadlift (RDL)', muscle: 'Legs', type: 'Repetition', equipment: '20 kg Bar', instructions: 'Laser-straight back, bar shaves shins, 3s slow descent, hard glute lockout. Add band under feet when 4×15 feels smooth.', purpose: 'Hamstring hypertrophy, glute power & spinal durability.' },
+  { id: 'ex35', name: 'B-Stance Single-Leg DB RDL', muscle: 'Legs', type: 'Repetition', equipment: '2×5 kg DBs', instructions: 'Rear toe lightly down like a kickstand — hinge hips back smoothly for huge hamstring & glute focus.', purpose: 'Unilateral posterior chain balance and hip strength.' },
+  { id: 'ex36', name: 'Barbell Hip Thrust / Glute Bridge', muscle: 'Legs', type: 'Repetition', equipment: '20 kg Bar (towel pad)', instructions: 'Shoulders on sturdy edge or floor; drive through heels for a 2s rock-solid squeeze at top.', purpose: 'Glute max strength & athletic hip extension.' },
+  { id: 'ex37', name: 'Goblet / Sumo Tempo Squat (3-1-1)', muscle: 'Legs', type: 'Repetition', equipment: '20 kg Bar / 2×5 kg DBs', instructions: 'Wider stance hits inner thighs + glutes; 3s lower, 1s pause at bottom depth, explode up.', purpose: 'Adductor, quad & glute tempo volume.' },
+  { id: 'ex38', name: 'Standing Calf Raise (Slow Stretch)', muscle: 'Legs', type: 'Repetition', equipment: '2×5 kg DBs / 20 kg Bar', instructions: 'Full top height, pause 2s, stretch calves cleanly on edge.', purpose: 'Gastrocnemius & soleus hypertrophy.' },
+  { id: 'ex39', name: 'Weighted Hollow Hold / Hang Knee Raise', muscle: 'Core', type: 'Timed', equipment: 'Pull-Up Rod / 2.5 kg DB', instructions: 'Lower back firmly anchored — elite core definition drill (30s hold or 12 strict hanging raises).', purpose: 'Core compression & midline stability.' },
+
+  // ── Sunday · Recovery & Mobility ──
+  { id: 'ex40', name: 'Comfortable Leisure Walk', muscle: 'Cardio', type: 'Timed', equipment: 'Shoes', instructions: '20–30 min easy pace to flush leg soreness, support mood & hit weekly cardio.', purpose: 'Active recovery & daily step baseline.' },
+  { id: 'ex41', name: 'Full-Body Mobility Flow', muscle: 'Full Body', type: 'Timed', equipment: 'Mat', instructions: '10 min · 30–45s per pose: Child’s pose, doorway chest, 90/90 hips, open-books, gentle hamstring.', purpose: 'Joint range, recovery & posture reset.' },
+  { id: 'ex42', name: 'Weekly Prep & Log Audit', muscle: 'Full Body', type: 'Timed', equipment: 'PDF Log', instructions: '10 min · Confirm eggs/soy/dal/fruits stocked, boil eggs if helpful, plan next PR targets & verify 7–8h sleep.', purpose: 'Consistency & progressive overload planning.' },
 ];
 
 export const DEFAULT_SCHEDULE = {
-  1: { name: 'Chest + Abs (Strength)', exercises: [
-    { id: 'ex1', name: 'Push-ups', targetSets: 4, targetReps: 15, muscle: 'Chest' },
-    { id: 'ex2', name: 'Incline Push-ups', targetSets: 3, targetReps: 12, muscle: 'Chest' },
-    { id: 'ex3', name: 'Bench Dips', targetSets: 3, targetReps: 10, muscle: 'Arms' },
-    { id: 'ex4', name: 'Diamond Push-ups', targetSets: 3, targetReps: 10, muscle: 'Chest' },
-    { id: 'ex15', name: 'Crunches', targetSets: 3, targetReps: 20, muscle: 'Core' },
-    { id: 'ex16', name: 'Leg Raises', targetSets: 3, targetReps: 15, muscle: 'Core' },
-    { id: 'ex17', name: 'Plank', targetSets: 3, targetReps: 45, muscle: 'Core' },
-  ]},
-  2: { name: 'Legs + Abs (Power)', exercises: [
-    { id: 'ex5', name: 'Jump Squats', targetSets: 4, targetReps: 15, muscle: 'Legs' },
-    { id: 'ex6', name: 'Forward Lunges', targetSets: 3, targetReps: 12, muscle: 'Legs' },
-    { id: 'ex7', name: 'Bulgarian Split Squats', targetSets: 3, targetReps: 10, muscle: 'Legs' },
-    { id: 'ex8', name: 'Calf Raises', targetSets: 3, targetReps: 20, muscle: 'Legs' },
-    { id: 'ex9', name: 'Wall Sit', targetSets: 3, targetReps: 60, muscle: 'Legs' },
-    { id: 'ex18', name: 'Mountain Climbers', targetSets: 3, targetReps: 30, muscle: 'Core' },
-    { id: 'ex19', name: 'Flutter Kicks', targetSets: 3, targetReps: 20, muscle: 'Core' },
-  ]},
-  3: { name: 'Back + Core (Pull-Up Day 1)', exercises: [
-    { id: 'ex10', name: 'Wide-Grip Pull-ups', targetSets: 4, targetReps: 8, muscle: 'Back' },
-    { id: 'ex11', name: 'Chin-ups', targetSets: 3, targetReps: 10, muscle: 'Back' },
-    { id: 'ex20', name: 'Hanging Leg Raises', targetSets: 3, targetReps: 12, muscle: 'Core' },
-    { id: 'ex12', name: 'Inverted Rows', targetSets: 3, targetReps: 12, muscle: 'Back' },
-    { id: 'ex21', name: 'Superman Hold', targetSets: 3, targetReps: 45, muscle: 'Core' },
-    { id: 'ex22', name: 'Side Plank', targetSets: 3, targetReps: 30, muscle: 'Core' },
-    { id: 'ex23', name: 'Russian Twists', targetSets: 3, targetReps: 20, muscle: 'Core' },
-  ]},
-  4: { name: 'Shoulders + Abs (Volume)', exercises: [
-    { id: 'ex24', name: 'Pike Push-ups', targetSets: 4, targetReps: 12, muscle: 'Shoulders' },
-    { id: 'ex25', name: 'Dumbbell Shoulder Press', targetSets: 3, targetReps: 12, muscle: 'Shoulders' },
-    { id: 'ex26', name: 'Lateral Raises', targetSets: 3, targetReps: 15, muscle: 'Shoulders' },
-    { id: 'ex27', name: 'Front Raises', targetSets: 3, targetReps: 15, muscle: 'Shoulders' },
-    { id: 'ex17', name: 'Plank Shoulder Taps', targetSets: 3, targetReps: 20, muscle: 'Core' },
-    { id: 'ex16', name: 'Lying Leg Raises', targetSets: 3, targetReps: 15, muscle: 'Core' },
-    { id: 'ex15', name: 'Sit-ups', targetSets: 3, targetReps: 20, muscle: 'Core' },
-  ]},
-  5: { name: 'Arms + Core (Detail)', exercises: [
-    { id: 'ex28', name: 'Bicep Curls', targetSets: 3, targetReps: 12, muscle: 'Arms' },
-    { id: 'ex29', name: 'Hammer Curls', targetSets: 3, targetReps: 12, muscle: 'Arms' },
-    { id: 'ex30', name: 'Tricep Dips', targetSets: 3, targetReps: 10, muscle: 'Arms' },
-    { id: 'ex31', name: 'Close-Grip Push-ups', targetSets: 3, targetReps: 10, muscle: 'Arms' },
-    { id: 'ex18', name: 'Toe Touches', targetSets: 3, targetReps: 20, muscle: 'Core' },
-    { id: 'ex23', name: 'Bicycle Crunches', targetSets: 3, targetReps: 25, muscle: 'Core' },
-    { id: 'ex17', name: 'Forearm Plank', targetSets: 3, targetReps: 60, muscle: 'Core' },
-  ]},
-  6: { name: 'Full Body + Pull-Up Volume (Day 2)', exercises: [
-    { id: 'ex13', name: 'Pull-up Ladder', targetSets: 6, targetReps: 1, muscle: 'Back' },
-    { id: 'ex14', name: 'Neutral-Grip Pull-ups', targetSets: 3, targetReps: 8, muscle: 'Back' },
-    { id: 'ex32', name: 'Burpees', targetSets: 3, targetReps: 15, muscle: 'Full Body' },
-    { id: 'ex33', name: 'Jump Lunges', targetSets: 3, targetReps: 12, muscle: 'Legs' },
-    { id: 'ex1', name: 'Push-ups', targetSets: 3, targetReps: 15, muscle: 'Chest' },
-    { id: 'ex5', name: 'Jump Squats', targetSets: 3, targetReps: 20, muscle: 'Legs' },
-    { id: 'ex20', name: 'Ab Circuit', targetSets: 2, targetReps: 1, muscle: 'Core' },
-  ]},
-  0: { name: 'Active Rest / Recovery', exercises: [
-    { id: 'ex34', name: 'Light Jog / Walk', targetSets: 1, targetReps: 45, muscle: 'Cardio' },
-    { id: 'ex35', name: 'Yoga / Stretching', targetSets: 1, targetReps: 30, muscle: 'Flexibility' },
-  ]}
+  1: {
+    name: 'Upper A · Chest, Shoulders & Triceps',
+    tag: 'PUSH',
+    duration: '45–55 min',
+    effort: 'RPE 8 (1–2 RIR)',
+    warmup: '5 min: Arm circles (30s), Band pull-aparts (2×15), Scapular push-ups (10), Light 2.5 kg lateral swing (12), 1 easy warm-up set floor press.',
+    cooldown: '3 min: Doorway chest opener (30s/side), Overhead triceps stretch (25s/side), Slow nasal breaths.',
+    tip: 'When you hit the top of the rep range on ALL sets cleanly, slow the lowering to 3 full seconds OR wrap a light resistance band behind the 20 kg bar/back.',
+    quote: 'Heavy controlled presses and decline tension build the upper-chest shelf.',
+    exercises: [
+      { id: 'ex1', name: 'Barbell Floor Press', targetSets: 4, targetReps: 10, repsLabel: '8–12', rest: '90–120s', restSec: 90, tempo: 'RPE 8 · 3s lower, 1s dead stop on floor, explode up cleanly', equipment: '20 kg Bar', muscle: 'Chest' },
+      { id: 'ex2', name: 'Decline Push-Ups (Feet Elevated)', targetSets: 3, targetReps: 12, repsLabel: '10–15', rest: '75s', restSec: 75, tempo: 'Upper-chest target · elbows 45°, rigid hips, chest grazes floor', equipment: 'BW + Edge', muscle: 'Chest' },
+      { id: 'ex3', name: 'Pike Push-Ups', targetSets: 3, targetReps: 10, repsLabel: '6–12', rest: '90s', restSec: 90, tempo: 'Broad deltoid builder · crown of head angles gently forward', equipment: 'Bodyweight', muscle: 'Shoulders' },
+      { id: 'ex4', name: 'DB / Band Lateral Raises', targetSets: 3, targetReps: 18, repsLabel: '15–20', rest: '60s', restSec: 60, tempo: 'Side-delt width · slight lean, stop shoulder height, 2s slow lower', equipment: '2.5 kg / Band', muscle: 'Shoulders' },
+      { id: 'ex5', name: 'Band Chest Press', targetSets: 3, targetReps: 15, repsLabel: '12–15', rest: '15s → A2', restSec: 15, tempo: 'Superset A1 · Squeeze inner chest 1s at full reach; zero recoil snap', equipment: 'Band', muscle: 'Chest' },
+      { id: 'ex6', name: 'Overhead DB Triceps Ext.', targetSets: 3, targetReps: 15, repsLabel: '12–15', rest: '60s', restSec: 60, tempo: 'Superset A2 · Elbows tucked narrow beside ears; deep controlled stretch', equipment: '5 kg DB', muscle: 'Arms' },
+      { id: 'ex7', name: 'Close-Grip Push-Up Finisher', targetSets: 2, targetReps: 15, repsLabel: 'AMRAP−1', rest: '60s', restSec: 60, tempo: 'Stop 1 clean rep before form breaks; wrists comfortable', equipment: 'Bodyweight', muscle: 'Arms' },
+    ],
+  },
+  2: {
+    name: 'Lower A · Quads, Glutes & Core Rod Work',
+    tag: 'LEGS',
+    duration: '45–50 min',
+    effort: 'RPE 8 (1–2 RIR)',
+    warmup: '6 min: High-knee march (60s), Leg swings (12/leg), Ankle rocks (10/side), Deep squat hold pry (20s), Glute bridges (12).',
+    cooldown: '4 min: Couch/kneeling quad stretch (30s/side), Wall calf stretch (30s/side), Supine spinal twist (30s/side).',
+    tip: 'Zercher squats (bar cradled snugly in folded towel across elbows) let you safely load the 20 kg bar at home without a rack — huge core, upper-back & quad builder!',
+    quote: 'Strong legs drive whole-body hormone & metabolic power. Never skip lower day.',
+    exercises: [
+      { id: 'ex8', name: 'Bulgarian Split Squats (Rear Foot Up)', targetSets: 4, targetReps: 10, repsLabel: '8–12 / leg', rest: '90s', restSec: 90, tempo: 'Deep controlled stretch · front heel glued', equipment: '2×5 kg / 20 kg*', muscle: 'Legs' },
+      { id: 'ex9', name: 'Front-Rack / Zercher 20 kg Squat', targetSets: 3, targetReps: 12, repsLabel: '10–15', rest: '90–120s', restSec: 90, tempo: 'Wrap towel around bar for elbow crook comfort — monster core + quad work', equipment: '20 kg Bar / 2×5', muscle: 'Legs' },
+      { id: 'ex10', name: 'Deficit Reverse Lunges', targetSets: 3, targetReps: 10, repsLabel: '10 / leg', rest: '75s', restSec: 75, tempo: 'Step off thick book/plate for extra glute & quad depth', equipment: '2×5 kg DBs', muscle: 'Legs' },
+      { id: 'ex11', name: 'Single-Leg Standing Calf Raises', targetSets: 4, targetReps: 14, repsLabel: '12–16 / leg', rest: '45s', restSec: 45, tempo: 'Full bottom stretch, 2s top squeeze, zero bouncing', equipment: '5 kg DB', muscle: 'Legs' },
+      { id: 'ex12', name: 'Hanging Knee / Leg Raises', targetSets: 3, targetReps: 12, repsLabel: '10–15', rest: '15s → A2', restSec: 15, tempo: 'Superset A1 · Curl pelvis up gently — NO swinging momentum', equipment: 'Pull-Up Rod', muscle: 'Core' },
+      { id: 'ex13', name: 'Forearm RKC Plank', targetSets: 3, targetReps: 35, repsLabel: '30–40s', rest: '60s', restSec: 60, tempo: 'Superset A2 · Pull elbows hard toward toes, squeeze glutes maximally', equipment: 'BW (Mat)', muscle: 'Core' },
+    ],
+  },
+  3: {
+    name: 'Upper B · V-Taper Back, Rear Delts & Biceps',
+    tag: 'PULL',
+    duration: '45–55 min',
+    effort: 'RPE 8 (1–2 RIR)',
+    warmup: '5 min: Dead hang (2×20s), Scapular pull-ups (10), Band face pulls (15), Cat-cow (8), 1 warm-up set 20 kg row (10 easy).',
+    cooldown: '3 min: Door-frame lat stretch (30s/side), Forearm flexor/extensor stretch (25s/side), Dead hang decompress (20s).',
+    tip: 'Building toward 10–12 dead-stop pull-ups? Add a 5 kg DB clipped between ankles/knees or pause 1 sec at the top with chin above bar.',
+    quote: 'Wide lats and sculpted rear delts create the unmistakable warrior V-taper.',
+    exercises: [
+      { id: 'ex14', name: 'Strict Pull-Ups (or Chin-Ups)', targetSets: 4, targetReps: 8, repsLabel: '5–10', rest: '120s', restSec: 120, tempo: 'Full stretch bottom, chest to bar; band only if <5 strict; 3s slow lower', equipment: 'Pull-Up Rod', muscle: 'Back' },
+      { id: 'ex15', name: '20 kg Barbell Bent-Over Rows', targetSets: 4, targetReps: 12, repsLabel: '10–12', rest: '90s', restSec: 90, tempo: '40° flat-back hinge, pull bar smoothly to lower ribs, pause 1s squeeze', equipment: '20 kg Bar', muscle: 'Back' },
+      { id: 'ex16', name: 'One-Arm DB Row (Heavy Strict Pause)', targetSets: 3, targetReps: 12, repsLabel: '12–15 / side', rest: '60s', restSec: 60, tempo: 'Stand on band & grip with DB for extra resistance — pull to hip pocket', equipment: '5 kg + Band', muscle: 'Back' },
+      { id: 'ex17', name: 'Resistance-Band Face Pulls', targetSets: 4, targetReps: 18, repsLabel: '15–20', rest: '45–60s', restSec: 45, tempo: 'Rear-delt cap & posture · thumbs point behind ears, hold 1.5s', equipment: 'Band (High)', muscle: 'Shoulders' },
+      { id: 'ex18', name: 'Barbell / Dual-DB Biceps Curl', targetSets: 3, targetReps: 12, repsLabel: '10–12', rest: '15s → A2', restSec: 15, tempo: 'Superset A1 · Elbows pinned to ribs; strict upright torso — zero hip swing', equipment: '20 kg / 2×5 kg', muscle: 'Arms' },
+      { id: 'ex19', name: 'Hammer Curls', targetSets: 3, targetReps: 14, repsLabel: '12–15', rest: '60s', restSec: 60, tempo: 'Superset A2 · Forearm & brachialis thickness · slow 3-sec descent', equipment: '2×5 kg DBs', muscle: 'Arms' },
+      { id: 'ex20', name: 'Towel Dead Hang / Max Active Hang', targetSets: 2, targetReps: 45, repsLabel: 'Max Clean', rest: '60s', restSec: 60, tempo: 'Drape towel over rod for brutal forearm & grip carryover', equipment: 'Pull-Up Rod', muscle: 'Back' },
+    ],
+  },
+  4: {
+    name: 'Athletic Conditioning, Core & Mobility',
+    tag: 'LEAN',
+    duration: '30–38 min',
+    effort: 'RPE 7 (crisp sweat)',
+    warmup: '4 min: Easy brisk walk/march (90s), World’s greatest stretch (4/side), 90/90 hip switches (8/side), Band pass-throughs (12).',
+    cooldown: '5 min: Slow pacing walk (2m), Gentle full-body static stretches (hip flexors, chest, hamstrings, calves).',
+    tip: 'Add 1 round (5 total) or tighten rest from 20s to 15s while keeping posture sharp and breathing composed.',
+    quote: 'Conditioning reveals the muscle you forged. Move crisp, breathe calm, stay lean.',
+    exercises: [
+      { id: 'ex21', name: 'High-Knee March / Fast Step Jacks', targetSets: 4, targetReps: 40, repsLabel: '40s', rest: '20s', restSec: 20, tempo: 'Circuit · Drive knees briskly, soft landings, athletic arm pump', equipment: 'Bodyweight', muscle: 'Cardio' },
+      { id: 'ex22', name: 'Tempo Bodyweight Squats', targetSets: 4, targetReps: 40, repsLabel: '40s', rest: '20s', restSec: 20, tempo: 'Circuit · Steady continuous rhythm — no locking out lazily', equipment: 'Bodyweight', muscle: 'Legs' },
+      { id: 'ex23', name: 'Mountain Climbers (Controlled)', targetSets: 4, targetReps: 40, repsLabel: '40s', rest: '20s', restSec: 20, tempo: 'Circuit · Flat rigid plank back — drive knees smoothly toward elbows', equipment: 'Bodyweight', muscle: 'Core' },
+      { id: 'ex24', name: "Farmer's Carry / Suitcase Walk", targetSets: 4, targetReps: 40, repsLabel: '40s', rest: '90s / rd', restSec: 90, tempo: 'Circuit · Tall crown posture, anti-tilt core bracing, calm strides', equipment: '2×5 kg / 20 kg', muscle: 'Full Body' },
+      { id: 'ex25', name: 'Core Armor: Dead Bug + Side Plank + Rev. Crunch', targetSets: 3, targetReps: 12, repsLabel: '10/s · 30s/s · 12', rest: '45s', restSec: 45, tempo: '10/side Dead Bug · 30s/side Side Plank · 12 slow Reverse Crunches', equipment: 'BW (Mat)', muscle: 'Core' },
+      { id: 'ex26', name: 'Zone-2 Brisk Walk', targetSets: 1, targetReps: 20, repsLabel: '15–20 min', rest: 'Continuous', restSec: 0, tempo: 'Optional lean bonus · Easy fat-oxidizing stride keeping conversation pace effortless', equipment: 'Shoes', muscle: 'Cardio' },
+    ],
+  },
+  5: {
+    name: 'Upper C · Broad Shoulders, Chest & Arms',
+    tag: 'PUMP',
+    duration: '45–55 min',
+    effort: 'RPE 8–9 (1 RIR)',
+    warmup: '5 min: Shoulder dislocates (12), Band face pulls (15), Easy push-ups (10), 2.5 kg lateral/front raises (10 ea).',
+    cooldown: '3 min: Cross-body delt stretch (30s/side), Doorway pec stretch (30s), Overhead triceps stretch (25s/side).',
+    tip: 'Classic V-taper + arm definition pump session. Log every rep total cleanly; aim to beat last Friday by +1 rep on two movements.',
+    quote: 'Capped shoulders and disciplined arms turn quiet work into unmistakable presence.',
+    exercises: [
+      { id: 'ex27', name: '20 kg Barbell Overhead Press (Strict)', targetSets: 4, targetReps: 8, repsLabel: '6–10', rest: '120s', restSec: 120, tempo: 'Squeeze glutes & abs tight! Press vertically; head ducks forward slightly at top', equipment: '20 kg Bar', muscle: 'Shoulders' },
+      { id: 'ex28', name: 'Archer / Weighted Push-Up', targetSets: 3, targetReps: 10, repsLabel: '8–12', rest: '90s', restSec: 90, tempo: 'Peak horizontal chest tension · slow 3s lower, explode evenly up', equipment: 'BW / Band', muscle: 'Chest' },
+      { id: 'ex29', name: 'Chin-Ups (Underhand, Chest High)', targetSets: 3, targetReps: 8, repsLabel: '6–10', rest: '90s', restSec: 90, tempo: 'Hits lower lats + huge biceps stimulus; controlled 3s descent', equipment: 'Pull-Up Rod', muscle: 'Back' },
+      { id: 'ex30', name: 'Lateral Raise Drop Set', targetSets: 3, targetReps: 12, repsLabel: '10+12+15', rest: '15s → A2', restSec: 15, tempo: 'Superset A1 · Strict clean partials ONLY on last 3 band reps — zero shrugging', equipment: '5→2.5→Band', muscle: 'Shoulders' },
+      { id: 'ex31', name: 'Band Triceps Pushdowns', targetSets: 3, targetReps: 18, repsLabel: '15–20', rest: '60s', restSec: 60, tempo: 'Superset A2 · Lock elbows firmly beside ribs, 1s hard squeeze at bottom', equipment: 'Band on Rod', muscle: 'Arms' },
+      { id: 'ex32', name: 'Band-Resisted DB Biceps Curl', targetSets: 3, targetReps: 12, repsLabel: '10–12', rest: '15s → B2', restSec: 15, tempo: 'Superset B1 · Massive peak contraction — control negative down slowly', equipment: '2×5 kg + Band', muscle: 'Arms' },
+      { id: 'ex33', name: 'Front Raise → 20s Hold', targetSets: 2, targetReps: 12, repsLabel: '12 + hold', rest: '60s', restSec: 60, tempo: 'Superset B2 · Neutral thumbs-up grip protects front shoulder capsule', equipment: '2.5 kg DB', muscle: 'Shoulders' },
+    ],
+  },
+  6: {
+    name: 'Lower B · Posterior Chain, Glutes & Power',
+    tag: 'HINGE',
+    duration: '45–50 min',
+    effort: 'RPE 8 (1–2 RIR)',
+    warmup: '6 min: Brisk march (60s), Hip hinge dowel/BW (12), Glute bridge march (10/leg), Lateral leg swings (10/side), Light 20 kg RDL (8 easy).',
+    cooldown: '4 min: Seated hamstring stretch (30s/side), Figure-4 glute stretch (30s/side), Calf stretch (30s/side), Deep breathing.',
+    tip: 'If 4×15 on 20 kg RDLs feels smooth with zero lower-back rounding, loop a resistance band under your feet and over the bar ends for heavy progressive tension!',
+    quote: 'A strong posterior chain protects your spine and powers every athletic move.',
+    exercises: [
+      { id: 'ex34', name: '20 kg Barbell Romanian Deadlift (RDL)', targetSets: 4, targetReps: 12, repsLabel: '10–15', rest: '90–120s', restSec: 90, tempo: 'Laser-straight back, bar shaves shins, 3s slow descent, hard glute lockout', equipment: '20 kg Bar', muscle: 'Legs' },
+      { id: 'ex35', name: 'B-Stance Single-Leg DB RDL', targetSets: 3, targetReps: 10, repsLabel: '10 / leg', rest: '75s', restSec: 75, tempo: 'Rear toe lightly down like kickstand — huge hamstring & glute focus', equipment: '2×5 kg DBs', muscle: 'Legs' },
+      { id: 'ex36', name: 'Barbell Hip Thrust / Glute Bridge', targetSets: 4, targetReps: 14, repsLabel: '12–15', rest: '75–90s', restSec: 75, tempo: 'Shoulders on sturdy edge or floor; 2s rock-solid squeeze at top', equipment: '20 kg (towel pad)', muscle: 'Legs' },
+      { id: 'ex37', name: 'Goblet / Sumo Tempo Squat (3-1-1)', targetSets: 3, targetReps: 12, repsLabel: '12 (3-1-1)', rest: '90s', restSec: 90, tempo: 'Wider stance hits inner thighs + glutes; pause 1s at bottom depth', equipment: '20 kg Bar / 2×5', muscle: 'Legs' },
+      { id: 'ex38', name: 'Standing Calf Raise (Slow Stretch)', targetSets: 3, targetReps: 18, repsLabel: '15–20', rest: '45s', restSec: 45, tempo: 'Full top height, pause 2s, stretch calves cleanly on edge', equipment: '2×5 kg / 20 kg', muscle: 'Legs' },
+      { id: 'ex39', name: 'Weighted Hollow Hold / Hang Knee Raise', targetSets: 3, targetReps: 30, repsLabel: '30s / 12', rest: '60s', restSec: 60, tempo: 'Lower back firmly anchored — elite core definition drill', equipment: 'Rod / 2.5 kg DB', muscle: 'Core' },
+    ],
+  },
+  0: {
+    name: 'Full Recovery, Mobility & Week Prep',
+    tag: 'REST',
+    duration: '15–25 min opt.',
+    effort: 'Easy / Restorative',
+    warmup: 'No intense warm-up. Enjoy daylight, relaxed movement, and family time.',
+    cooldown: 'Optional evening 8-min stretch (hips, chest, spine, hamstrings) + calm breathing.',
+    tip: 'Use Sunday to confirm you averaged 7–8+ hrs sleep and hit protein targets ≥6 of 7 days — muscles actually grow today!',
+    quote: 'Today you rebuild. Eat well, walk easy, sleep deep — come back stronger Monday.',
+    exercises: [
+      { id: 'ex40', name: 'Comfortable Leisure Walk', targetSets: 1, targetReps: 25, repsLabel: '20–30 min', rest: 'Easy', restSec: 0, tempo: 'Flush leg soreness, support mood & hit WHO weekly cardio easily', equipment: 'Shoes', muscle: 'Cardio' },
+      { id: 'ex41', name: 'Full-Body Mobility Flow', targetSets: 1, targetReps: 10, repsLabel: '10 min', rest: '30–45s/pose', restSec: 30, tempo: 'Child’s pose, doorway chest, 90/90 hips, open-books, gentle hamstring', equipment: 'Mat', muscle: 'Full Body' },
+      { id: 'ex42', name: 'Weekly Prep & Log Audit', targetSets: 1, targetReps: 10, repsLabel: '10 min', rest: '—', restSec: 0, tempo: 'Check eggs/soy/dal/fruits stocked, boil eggs if helpful, plan next PR targets', equipment: 'PDF Log', muscle: 'Full Body' },
+    ],
+  },
 };
 
 export const WORKOUT_TEMPLATES = [
-  { id: 't1', name: 'Push Day', emoji: '💪', exercises: ['Bench Press', 'Shoulder Press', 'Lateral Raise', 'Push Up', 'Tricep Dip'] },
-  { id: 't2', name: 'Pull Day', emoji: '🦾', exercises: ['Pull Up', 'Deadlift', 'Cable Row', 'Dumbbell Row', 'Bicep Curl'] },
-  { id: 't3', name: 'Leg Day', emoji: '🦵', exercises: ['Squat', 'Leg Press', 'Romanian Deadlift', 'Lunges', 'Crunches'] },
-  { id: 't4', name: 'Full Body', emoji: '🏋️', exercises: ['Squat', 'Bench Press', 'Deadlift', 'Shoulder Press', 'Pull Up'] },
-  { id: 't5', name: 'Cardio', emoji: '🏃', exercises: ['Running', 'Cycling', 'Plank', 'Crunches'] },
-  { id: 't6', name: 'Core Blast', emoji: '🔥', exercises: ['Plank', 'Crunches', 'Lunges', 'Push Up'] },
+  { id: 't1', name: 'Upper A · Push Power', emoji: '💪', exercises: DEFAULT_SCHEDULE[1].exercises },
+  { id: 't2', name: 'Lower A · Quads & Core', emoji: '🦵', exercises: DEFAULT_SCHEDULE[2].exercises },
+  { id: 't3', name: 'Upper B · V-Taper Pull', emoji: '🦾', exercises: DEFAULT_SCHEDULE[3].exercises },
+  { id: 't4', name: 'Conditioning & Core Armor', emoji: '🔥', exercises: DEFAULT_SCHEDULE[4].exercises },
+  { id: 't5', name: 'Upper C · Shoulders & Arms', emoji: '🏋️', exercises: DEFAULT_SCHEDULE[5].exercises },
+  { id: 't6', name: 'Lower B · Hinge & Power', emoji: '⚡', exercises: DEFAULT_SCHEDULE[6].exercises },
 ];
 
 export const calculateLevel = (xp) => calculateLevelInfo(xp);
@@ -271,6 +358,7 @@ const defaultState = {
   gymActiveDate: today(),
   gymSchedule: DEFAULT_SCHEDULE,
   gymScheduleEnabled: true,
+  gymProgramVersion: GYM_PROGRAM_VERSION,
   activeGymTab: 'workout',
   restTimer: { duration: 60, timeLeft: 0, running: false, sound: true },
 
@@ -1467,6 +1555,8 @@ export const useStore = create(
           bodyMetrics: state.bodyMetrics,
           personalRecords: state.personalRecords,
           exerciseLibrary: state.exerciseLibrary,
+        gymProgramVersion: state.gymProgramVersion,
+        gymSchedule: state.gymSchedule,
           dietEntries: state.dietEntries,
           customFoods: state.customFoods,
           savedMeals: state.savedMeals,
@@ -1765,9 +1855,12 @@ export const useStore = create(
         if (st) {
           st.completed = !st.completed;
           if (st.completed) {
-            s.restTimer.duration = 60;
-            s.restTimer.timeLeft = 60;
-            s.restTimer.running = true;
+            const restSeconds = typeof ex.restSec === 'number' ? ex.restSec : 60;
+            if (restSeconds > 0) {
+              s.restTimer.duration = restSeconds;
+              s.restTimer.timeLeft = restSeconds;
+              s.restTimer.running = true;
+            }
 
             // Anti-Farming XP Award per Completed Set (+5 XP)
             if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
@@ -2661,6 +2754,8 @@ export const useStore = create(
             studySessions: state.studySessions,
             workouts: state.workouts,
             exerciseLibrary: state.exerciseLibrary,
+        gymProgramVersion: state.gymProgramVersion,
+        gymSchedule: state.gymSchedule,
             dietEntries: state.dietEntries,
             customFoods: state.customFoods,
             waterLogs: state.waterLogs,
@@ -2938,6 +3033,7 @@ export const useStore = create(
           bodyMetrics: state.bodyMetrics,
           gymSchedule: state.gymSchedule,
           gymScheduleEnabled: state.gymScheduleEnabled,
+          gymProgramVersion: state.gymProgramVersion,
           activeTimer: state.activeTimer,
           achievements: state.achievements,
           sleepLogs: state.sleepLogs,
@@ -3029,6 +3125,16 @@ export const useStore = create(
                 }
               }
 
+              // THOR VOL. 2 PROGRAM MIGRATION: Upgrade old persisted schedule & default library once, preserving custom exercises & logged history
+              if (mergedState.gymProgramVersion !== GYM_PROGRAM_VERSION) {
+                const customExercises = Array.isArray(mergedState.exerciseLibrary)
+                  ? mergedState.exerciseLibrary.filter((ex) => ex && ex.custom)
+                  : [];
+                mergedState.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
+                mergedState.gymSchedule = DEFAULT_SCHEDULE;
+                mergedState.gymProgramVersion = GYM_PROGRAM_VERSION;
+              }
+
               Object.assign(s, mergedState); 
             });
           } else {
@@ -3117,6 +3223,8 @@ export const useStore = create(
         gamification: state.gamification,
         waterSchedule: state.waterSchedule,
         exerciseLibrary: state.exerciseLibrary,
+        gymProgramVersion: state.gymProgramVersion,
+        gymSchedule: state.gymSchedule,
         sleepLogs: state.sleepLogs,
         energyLogs: state.energyLogs,
         bodyMetrics: state.bodyMetrics,
@@ -3153,6 +3261,16 @@ export const useStore = create(
         lastSyncTimestamp: state.lastSyncTimestamp
       }),
       onRehydrateStorage: () => (state) => {
+        if (state && state.gymProgramVersion !== GYM_PROGRAM_VERSION) {
+          useStore.setState((s) => {
+            const customExercises = Array.isArray(s.exerciseLibrary)
+              ? s.exerciseLibrary.filter((ex) => ex && ex.custom)
+              : [];
+            s.exerciseLibrary = [...EXERCISE_LIBRARY_DEFAULT, ...customExercises];
+            s.gymSchedule = DEFAULT_SCHEDULE;
+            s.gymProgramVersion = GYM_PROGRAM_VERSION;
+          });
+        }
         state.setHasHydrated(true);
       },
     }

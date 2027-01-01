@@ -74,7 +74,7 @@ const HELP_SECTIONS = [
       },
       {
         q: 'How does the Exercise Library work?',
-        a: 'Fitness OS includes a catalog of 38 standard exercises categorized by muscle groups (Chest, Back, Legs, Arms, Core, Shoulders). You can add exercises from the library directly to your workout schedule.'
+        a: 'Fitness OS includes the 42-exercise THOR Vol. 2 Lean & Muscular catalog categorized by muscle groups (Chest, Back, Legs, Arms, Core, Shoulders, Cardio, Full Body). You can add exercises from the library directly to your workout schedule.'
       }
     ]
   },

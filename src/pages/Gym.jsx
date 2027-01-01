@@ -314,7 +314,7 @@ export default function Gym() {
 
         {/* ── ADRENALINE HERO CARD ── */}
         {(() => {
-          const quote = getWorkoutQuote(sched.name);
+          const quote = sched.quote || getWorkoutQuote(sched.name);
           const levelInfo = calculateLevel(gamification.xp || 0);
 
           // Live session stats
@@ -349,8 +349,11 @@ export default function Gym() {
               <div className="gym-hero-inner">
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:12 }}>
                   <div style={{ flex:1, minWidth: 0 }}>
-                    <div style={{ fontSize:10, fontWeight:900, color:heroColor, textTransform:'uppercase', letterSpacing:2.5, marginBottom:6 }}>
-                      {isToday ? "Today's Mission" : `📅 ${format(new Date(gymActiveDate+'T12:00:00'),'EEEE')}`}
+                    <div style={{ fontSize:10, fontWeight:900, color:heroColor, textTransform:'uppercase', letterSpacing:2.5, marginBottom:6, display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+                      <span>{isToday ? "Today's Mission" : `📅 ${format(new Date(gymActiveDate+'T12:00:00'),'EEEE')}`}</span>
+                      {sched.tag && <span style={{ padding:'2px 8px', borderRadius:'var(--radius-full)', background:heroColor+'22', border:`1px solid ${heroColor}55`, letterSpacing:1.2 }}>{sched.tag}</span>}
+                      {sched.duration && <span style={{ color:'var(--text-muted)', letterSpacing:1 }}>{sched.duration}</span>}
+                      {sched.effort && <span style={{ color:'var(--text-muted)', letterSpacing:1 }}>· {sched.effort}</span>}
                     </div>
                     <div style={{ fontSize:'clamp(1.125rem, 4.5vw, 1.375rem)', fontWeight:800, color:'var(--text-primary)', letterSpacing:-0.4, lineHeight:1.25 }}>{sched.name}</div>
                     <div style={{ fontSize:12, color:'var(--text-muted)', marginTop:6, fontStyle:'italic', lineHeight:1.5, maxWidth:440 }}>
@@ -424,6 +427,40 @@ export default function Gym() {
           );
         })()}
 
+        {/* ── THOR Day Briefing (Warm-Up / Cool-Down / Progression Tip) ── */}
+        {(sched.warmup || sched.tip) && (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+            gap: 10,
+            padding: '12px 16px',
+            borderRadius: 'var(--radius-lg)',
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+            fontSize: 12,
+            lineHeight: 1.45
+          }}>
+            {sched.warmup && (
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 2 }}>Warm-Up</div>
+                <div style={{ color: 'var(--text-secondary)' }}>{sched.warmup}</div>
+              </div>
+            )}
+            {sched.cooldown && (
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--color-info, #60a5fa)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 2 }}>Cool-Down</div>
+                <div style={{ color: 'var(--text-secondary)' }}>{sched.cooldown}</div>
+              </div>
+            )}
+            {sched.tip && (
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--color-warning, #f59e0b)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 2 }}>Fast-Progress Tip</div>
+                <div style={{ color: 'var(--text-secondary)' }}>{sched.tip}</div>
+              </div>
+            )}
+          </div>
+        )}
+
         <div key={`${gymActiveDate}-${currentWorkout?.lastReset || '0'}`} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {exercises.map((ex, exIdx) => {
             const numSets = currentWorkout ? ex.sets?.length : (parseInt(ex.targetSets) || 3);
@@ -488,10 +525,17 @@ export default function Gym() {
                       </button>
                       <span style={{ fontSize: 8, fontWeight: 900, background: tagColor, color: 'white', padding: '2px 8px', borderRadius: 'var(--radius-full)', textTransform: 'uppercase', letterSpacing: 0.5 }}>{ex.muscle}</span>
                     </div>
-                    <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Target size={13}/> {ex.targetSets} × {ex.targetReps}</span>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Target size={13}/> {ex.targetSets} × {ex.repsLabel || ex.targetReps}</span>
+                      {ex.rest && <span style={{ padding: '1px 7px', borderRadius: 'var(--radius-full)', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', fontSize: 11 }}>Rest: {ex.rest}</span>}
+                      {ex.equipment && <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>· {ex.equipment}</span>}
                       {ex.timeTaken > 0 && <span style={{ color: tagColor, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 5 }}>⏱ {formatTime(ex.timeTaken)}</span>}
                     </div>
+                    {ex.tempo && (
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.35 }}>
+                        {ex.tempo}
+                      </div>
+                    )}
                   </div>
                   
                   {/* Timer Control */}
@@ -627,11 +671,11 @@ export default function Gym() {
                         )}
                         <div>
                           <div style={{ fontSize: 10, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>Equipment</div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>{libEx?.equipment || 'Bodyweight'}</div>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>{ex.equipment || libEx?.equipment || 'Bodyweight'}</div>
                         </div>
                         <div>
                           <div style={{ fontSize: 10, fontWeight: 900, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 4 }}>Instructions</div>
-                          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{libEx?.instructions || 'Focus on controlled movement.'}</div>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ex.tempo || libEx?.instructions || 'Focus on controlled movement.'}</div>
                         </div>
                       </div>
                     );
@@ -695,11 +739,11 @@ export default function Gym() {
         <div className="card-glass" style={{ padding: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <div className="section-title" style={{ fontSize: 20 }}>Master Schedule</div>
-            <div className="section-sub">30-Day Six-Pack & Pull-Up Plan — tap any day to edit</div>
+            <div className="section-sub">THOR Vol. 2 · Lean & Muscular Accelerated Program — tap any day to edit</div>
           </div>
           <button className="btn btn-primary btn-sm" onClick={() => {
-            if(confirm('Restore the 30-Day Six-Pack & Pull-Up Plan? This overwrites current schedule.')) { resetGymSchedule(); toast.success('Schedule restored! 💪'); }
-          }}>↺ Reset to 30-Day Plan</button>
+            if(confirm('Restore the THOR Vol. 2 Lean & Muscular Plan? This overwrites current schedule.')) { resetGymSchedule(); toast.success('THOR Vol. 2 schedule restored! 💪'); }
+          }}>↺ Reset to THOR Vol. 2</button>
         </div>
 
         <div className="grid-2">
@@ -1443,9 +1487,10 @@ export default function Gym() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                   <div>
                     <div style={{ fontFamily: 'var(--font-display)', fontSize: 19, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>{ex.name}</div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 10, fontWeight: 800, background: col, color: 'white', padding: '2px 8px', borderRadius: 'var(--radius-full)', textTransform: 'uppercase' }}>{ex.muscle}</span>
-                      <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600, background: 'var(--bg-elevated)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>{libEx.equipment || 'Bodyweight'}</span>
+                      <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 600, background: 'var(--bg-elevated)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>{ex.equipment || libEx.equipment || 'Bodyweight'}</span>
+                      {ex.rest && <span style={{ fontSize: 10, color: 'var(--accent-primary)', fontWeight: 700, background: 'rgba(var(--accent-primary-rgb),0.1)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>Rest {ex.rest}</span>}
                     </div>
                   </div>
                   <button onClick={() => setShowExDetailModal(null)} className="btn btn-ghost btn-icon btn-sm"><X size={18}/></button>
