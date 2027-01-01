@@ -58,8 +58,8 @@ const VOICE_RANK_PATTERNS = [
   /\b(Daniel|Samantha|Karen|Moira|Oliver|Arthur|Serena|Tessa|Rishi)\b/i,
 ];
 
-const MAX_CHUNK_CHARS = 520;
-const NEURAL_FETCH_TIMEOUT_MS = 20000;
+const MAX_CHUNK_CHARS = 1200;
+const NEURAL_FETCH_TIMEOUT_MS = 22000;
 
 function normalizeSpeechKey(text) {
   return String(text || '')
@@ -113,6 +113,7 @@ export class RapidJarvisTTSProvider {
     this.audioContext = null;
     this.activeObjectUrl = null;
     this.abortControllers = new Set();
+    this.sessionStyle = null;
     this.neuralDisabledUntil = 0;
     this.audioUnlocked = false;
     this.sessionConfig = {};
@@ -248,6 +249,7 @@ export class RapidJarvisTTSProvider {
 
   _canUseNeuralTTS() {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+    if (this.sessionConfig?.mode === 'instant') return false;
     return Date.now() >= this.neuralDisabledUntil;
   }
 
@@ -302,8 +304,17 @@ export class RapidJarvisTTSProvider {
     if (!key || this.spokenKeys.has(key)) return;
     this.spokenKeys.add(key);
 
-    const style = this._resolveDynamicStyle(cleaned, this.sessionConfig?.style, this.sessionConfig?.userPrompt);
-    this.audioQueue.push({ text: cleaned, style, sessionId });
+    // Lock ONE consistent emotion style for the entire reply so tone/voice never shifts mid-sentence
+    if (!this.sessionStyle) {
+      this.sessionStyle = this._resolveDynamicStyle(cleaned, this.sessionConfig?.style, this.sessionConfig?.userPrompt);
+    }
+    const style = this.sessionStyle;
+    const item = { text: cleaned, style, sessionId, blobPromise: null };
+    // Immediately start fetching the first chunk (or prefetch if queue is empty / 1 item playing)
+    if (this._canUseNeuralTTS() && this.audioQueue.length === 0 && !this.isDrainingQueue) {
+      item.blobPromise = this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
+    }
+    this.audioQueue.push(item);
     this._drainQueue(sessionId);
   }
 
@@ -318,13 +329,22 @@ export class RapidJarvisTTSProvider {
 
         let blob = null;
         if (this._canUseNeuralTTS()) {
-          blob = await this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
+          blob = await (item.blobPromise || this._fetchNeuralAudioBlob(item.text, item.style, sessionId));
+          // Retry once cleanly on transient hiccup so voice never switches unexpectedly mid-reply
+          if (!blob && sessionId === this.currentSessionId && this._canUseNeuralTTS()) {
+            blob = await this._fetchNeuralAudioBlob(item.text, item.style, sessionId);
+          }
         }
         if (sessionId !== this.currentSessionId) break;
 
+        // Prefetch NEXT chunk in parallel WHILE this chunk plays (eliminates silence gaps!)
+        if (this._canUseNeuralTTS() && this.audioQueue.length > 0 && !this.audioQueue[0].blobPromise) {
+          const nextItem = this.audioQueue[0];
+          nextItem.blobPromise = this._fetchNeuralAudioBlob(nextItem.text, nextItem.style, sessionId);
+        }
+
         if (blob) {
           const played = await this._playAudioBlob(blob, sessionId);
-          // Only fall back to browser voice if playback itself was completely impossible
           if (!played && sessionId === this.currentSessionId) {
             await this._speakFallbackPromise(item.text, item.style, sessionId);
           }
@@ -518,7 +538,7 @@ export class RapidJarvisTTSProvider {
     this.isStreamingSessionActive = true;
     this.isStreamFinished = false;
     this.streamBuffer = '';
-    this.didQueueFirstSentence = false;
+    this.sessionStyle = null;
     this.spokenKeys.clear();
 
     const now = performance.now();
@@ -540,6 +560,7 @@ export class RapidJarvisTTSProvider {
       pitch: options.pitch ?? 1.0,
       volume: options.volume ?? 1.0,
       expressiveness: options.expressiveness ?? 1.15,
+      mode: options.mode || 'neural',
     };
 
     return this.currentSessionId;
@@ -557,20 +578,9 @@ export class RapidJarvisTTSProvider {
 
     this.streamBuffer += tokenChunk;
 
-    // Fast Time-To-First-Audio: immediately start synthesizing the FIRST complete sentence
-    // while the rest of the reply streams in parallel, then group the remainder into one cohesive call!
-    if (!this.didQueueFirstSentence && this.streamBuffer.length >= 24) {
-      const firstMatch = this.streamBuffer.match(/^([\s\S]*?[.!?।]+)(\s+[\s\S]*)$/);
-      if (firstMatch && firstMatch[1].trim().length >= 12) {
-        const firstSentence = firstMatch[1];
-        this.streamBuffer = firstMatch[2].trimStart();
-        this.didQueueFirstSentence = true;
-        this._enqueueChunk(firstSentence, this.currentSessionId);
-        return;
-      }
-    }
-
-    // Only split subsequent mid-stream text for very long responses (> MAX_CHUNK_CHARS)
+    // Wait for complete reply on normal responses (<= MAX_CHUNK_CHARS) so Gemini Neural TTS
+    // synthesizes ONE single seamless, single-voice audio clip with ZERO mid-reply pauses or voice switches!
+    // Only split mid-stream for very long essays exceeding MAX_CHUNK_CHARS.
     if (this.streamBuffer.length >= MAX_CHUNK_CHARS) {
       const boundaryIdx = Math.max(
         this.streamBuffer.lastIndexOf('. '),
@@ -578,7 +588,7 @@ export class RapidJarvisTTSProvider {
         this.streamBuffer.lastIndexOf('? '),
         this.streamBuffer.lastIndexOf('\n')
       );
-      if (boundaryIdx > 120) {
+      if (boundaryIdx > 300) {
         const ready = this.streamBuffer.slice(0, boundaryIdx + 1);
         this.streamBuffer = this.streamBuffer.slice(boundaryIdx + 1).trimStart();
         this._enqueueChunk(ready, this.currentSessionId);
@@ -613,6 +623,7 @@ export class RapidJarvisTTSProvider {
     const sessionId = ++this.currentSessionId;
     this.isStreamingSessionActive = false;
     this.isStreamFinished = true;
+    this.sessionStyle = null;
     this.spokenKeys.clear();
 
     const now = performance.now();
@@ -634,6 +645,7 @@ export class RapidJarvisTTSProvider {
       pitch: options.pitch ?? 1.0,
       volume: options.volume ?? 1.0,
       expressiveness: options.expressiveness ?? 1.15,
+      mode: options.mode || 'neural',
     };
 
     for (const chunk of chunks) {
@@ -683,7 +695,7 @@ export class RapidJarvisTTSProvider {
     this.isStreamingSessionActive = false;
     this.isStreamFinished = true;
     this.streamBuffer = '';
-    this.didQueueFirstSentence = false;
+    this.sessionStyle = null;
 
     if (dispatchInterrupted && this.onPlaybackInterrupted) {
       this.onPlaybackInterrupted();

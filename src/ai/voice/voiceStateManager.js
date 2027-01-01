@@ -385,6 +385,15 @@ export class VoiceStateManager {
     return rapidJarvisTTS;
   }
 
+  setVoiceOutput(enabled) {
+    this.voiceOutputEnabled = Boolean(enabled);
+    if (!this.voiceOutputEnabled) {
+      this.stopSpeaking();
+    }
+    this.notify();
+    return this.voiceOutputEnabled;
+  }
+
   /**
    * Initializes real-time streaming speech generation for an incoming LLM token stream
    */
@@ -407,7 +416,8 @@ export class VoiceStateManager {
       volume: voiceConfig.volume ?? 1.0,
       speed: voiceConfig.speed ?? 1.08,
       pitch: voiceConfig.pitch ?? 1.0,
-      expressiveness: voiceConfig.expressiveness ?? 1.15
+      expressiveness: voiceConfig.expressiveness ?? 1.15,
+      mode: voiceConfig.voiceMode || 'neural'
     });
   }
 
@@ -454,7 +464,8 @@ export class VoiceStateManager {
       volume: voiceConfig.volume ?? 1.0,
       speed: voiceConfig.speed ?? 1.08,
       pitch: voiceConfig.pitch ?? 1.0,
-      expressiveness: voiceConfig.expressiveness ?? 1.15
+      expressiveness: voiceConfig.expressiveness ?? 1.15,
+      mode: voiceConfig.voiceMode || 'neural'
     });
   }
 

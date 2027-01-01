@@ -1,6 +1,7 @@
 import { handleAIRequest } from '../server/ai/handler.js';
 
 const TTS_VOICE_MAP = {
+  cinematic_jarvis: 'Puck',
   sarcastic_british: 'Fenrir',
   empathetic_male: 'Charon',
   hindi_conversational: 'Orus',
@@ -10,34 +11,6 @@ const TTS_VOICE_MAP = {
   divya: 'Aoede',
   priya: 'Kore',
   default: 'Puck',
-};
-
-const TTS_EMOTION_VOICE_MAP = {
-  excited: 'Puck',
-  happy: 'Puck',
-  motivational: 'Puck',
-  inspirational: 'Puck',
-  funny: 'Puck',
-  playful: 'Puck',
-  curious: 'Puck',
-  surprised: 'Puck',
-  conversational: 'Puck',
-  witty: 'Fenrir',
-  sarcastic: 'Fenrir',
-  dry_humour: 'Fenrir',
-  authoritative: 'Orus',
-  tactical: 'Orus',
-  serious: 'Orus',
-  professional: 'Orus',
-  confident: 'Puck',
-  calm: 'Charon',
-  empathetic: 'Charon',
-  reassuring: 'Charon',
-  sad: 'Charon',
-  storytelling: 'Charon',
-  dramatic: 'Charon',
-  cinematic: 'Charon',
-  thoughtful: 'Charon',
 };
 
 const TTS_STYLE_DIRECTIONS = {
@@ -151,10 +124,8 @@ async function handleGeminiTTS(request, env) {
   const styleKey = String(body.style || body.emotion || 'conversational').toLowerCase();
   const direction = TTS_STYLE_DIRECTIONS[styleKey] || TTS_STYLE_DIRECTIONS.conversational;
   const requestedVoice = String(body.voice || 'cinematic_jarvis');
-  const voiceName =
-    TTS_VOICE_MAP[requestedVoice] ||
-    TTS_EMOTION_VOICE_MAP[styleKey] ||
-    TTS_VOICE_MAP.default;
+  // Always lock to ONE consistent voice identity so JARVIS never switches voice mid-reply or across turns
+  const voiceName = TTS_VOICE_MAP[requestedVoice] || TTS_VOICE_MAP.default;
 
   const models = [
     env.GEMINI_TTS_MODEL || 'gemini-2.5-flash-preview-tts',

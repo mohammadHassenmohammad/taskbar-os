@@ -444,6 +444,25 @@ export default function AIChat({ ai, onReturnToHud, handleVoiceInput = true }) {
               <span>{voiceActive ? 'Voice: ON' : 'Muted'}</span>
             </button>
 
+            {voiceActive && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => {
+                  const nextMode = (voiceSettings?.voiceMode || 'neural') === 'neural' ? 'instant' : 'neural';
+                  if (typeof updateVoiceSettings === 'function') {
+                    updateVoiceSettings({ voiceMode: nextMode });
+                  }
+                }}
+                title={(voiceSettings?.voiceMode || 'neural') === 'neural'
+                  ? 'HD Neural voice (expressive, single seamless clip). Click for Instant browser voice.'
+                  : 'Instant browser voice (0s wait). Click for HD Neural Gemini voice.'}
+                style={{ fontSize: 10.5, fontWeight: 700, padding: '3px 8px' }}
+              >
+                {(voiceSettings?.voiceMode || 'neural') === 'neural' ? 'HD' : '⚡ Instant'}
+              </button>
+            )}
+
             {isStreaming && (
               <button
                 type="button"
