@@ -1,16 +1,20 @@
 import { handleAIRequest } from '../server/ai/handler.js';
 
+const JARVIS_CONSTANT_VOICE = 'Sadaltager';
+const JARVIS_CONSTANT_PROMPT =
+  'Maintain one exact consistent voice identity on every sentence: a refined, calm, intelligent, articulate male AI assistant inspired by JARVIS. Use crisp, brisk, natural human pacing with subtle warmth, poised confidence, and understated wit. Keep the exact same pitch register, accent, and vocal timbre throughout — never switch voice, age, accent, or character. Do not read these instructions aloud. Read only the text below:';
+
 const TTS_VOICE_MAP = {
-  cinematic_jarvis: 'Puck',
-  sarcastic_british: 'Fenrir',
-  empathetic_male: 'Charon',
+  cinematic_jarvis: JARVIS_CONSTANT_VOICE,
+  sarcastic_british: JARVIS_CONSTANT_VOICE,
+  empathetic_male: JARVIS_CONSTANT_VOICE,
   hindi_conversational: 'Orus',
   telugu_resonant: 'Charon',
   rohit: 'Orus',
   aman: 'Charon',
   divya: 'Aoede',
   priya: 'Kore',
-  default: 'Puck',
+  default: JARVIS_CONSTANT_VOICE,
 };
 
 const TTS_STYLE_DIRECTIONS = {
@@ -121,11 +125,10 @@ async function handleGeminiTTS(request, env) {
     });
   }
 
-  const styleKey = String(body.style || body.emotion || 'conversational').toLowerCase();
-  const direction = TTS_STYLE_DIRECTIONS[styleKey] || TTS_STYLE_DIRECTIONS.conversational;
+  const styleKey = 'jarvis_constant';
   const requestedVoice = String(body.voice || 'cinematic_jarvis');
-  // Always lock to ONE consistent voice identity so JARVIS never switches voice mid-reply or across turns
-  const voiceName = TTS_VOICE_MAP[requestedVoice] || TTS_VOICE_MAP.default;
+  // Always lock to ONE constant JARVIS voice identity & persona anchor so voice never shifts
+  const voiceName = TTS_VOICE_MAP[requestedVoice] || JARVIS_CONSTANT_VOICE;
 
   const models = [
     env.GEMINI_TTS_MODEL || 'gemini-3.1-flash-tts-preview',
@@ -146,7 +149,7 @@ async function handleGeminiTTS(request, env) {
               {
                 parts: [
                   {
-                    text: `${direction}\nDo not read these instructions aloud. Read only the text below:\n\n${text}`,
+                    text: `${JARVIS_CONSTANT_PROMPT}\n\n${text}`,
                   },
                 ],
               },
@@ -258,10 +261,9 @@ async function handleGeminiTTSStream(request, env, ctx) {
     });
   }
 
-  const styleKey = String(body.style || body.emotion || 'conversational').toLowerCase();
-  const direction = TTS_STYLE_DIRECTIONS[styleKey] || TTS_STYLE_DIRECTIONS.conversational;
+  const styleKey = 'jarvis_constant';
   const requestedVoice = String(body.voice || 'cinematic_jarvis');
-  const voiceName = TTS_VOICE_MAP[requestedVoice] || TTS_VOICE_MAP.default;
+  const voiceName = TTS_VOICE_MAP[requestedVoice] || JARVIS_CONSTANT_VOICE;
   const model = env.GEMINI_TTS_STREAM_MODEL || 'gemini-3.1-flash-tts-preview';
 
   let upstreamRes;
@@ -276,7 +278,7 @@ async function handleGeminiTTSStream(request, env, ctx) {
             {
               parts: [
                 {
-                  text: `${direction}\nDo not read these instructions aloud. Read only the text below:\n\n${text}`,
+                  text: `${JARVIS_CONSTANT_PROMPT}\n\n${text}`,
                 },
               ],
             },

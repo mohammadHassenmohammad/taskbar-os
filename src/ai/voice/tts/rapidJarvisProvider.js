@@ -49,13 +49,14 @@ const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 const VOICE_RANK_PATTERNS = [
+  /Microsoft Ryan Online \(Natural\)/i,
+  /Google UK English Male/i,
+  /Daniel/i,
+  /Oliver|Arthur/i,
+  /Microsoft (Andrew|Brian|Guy).*Natural/i,
   /Natural/i,
   /Neural/i,
-  /Online \(Natural\)/i,
-  /Google UK English/i,
   /Google US English/i,
-  /Microsoft (Ryan|Libby|Sonia|Aria|Guy|Andrew|Brian|Emma|Ava)/i,
-  /\b(Daniel|Samantha|Karen|Moira|Oliver|Arthur|Serena|Tessa|Rishi)\b/i,
 ];
 
 const MAX_CHUNK_CHARS = 1200;
@@ -232,21 +233,9 @@ export class RapidJarvisTTSProvider {
     return this._pickBestVoice(this.voices, langCode) || this.selectedVoice || this.voices[0] || null;
   }
 
-  _resolveDynamicStyle(text, sessionStyle, userPrompt) {
-    if (sessionStyle && sessionStyle !== 'auto' && sessionStyle !== 'conversational') {
-      return sessionStyle;
-    }
-    try {
-      const detected = EmotionDetectionService.detectDeliveryStyle(userPrompt || '', text || '');
-      if (detected) {
-        const lower = String(detected).toLowerCase();
-        // Prefer 'conversational' over slow 'cinematic' for default everyday replies
-        return lower === 'cinematic' ? 'conversational' : lower;
-      }
-    } catch {
-      // Fallback cleanly
-    }
-    return 'conversational';
+  _resolveDynamicStyle() {
+    // Always maintain one constant JARVIS voice identity & tone across every message
+    return 'jarvis_constant';
   }
 
   _canUseNeuralTTS() {
