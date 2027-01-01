@@ -1205,13 +1205,7 @@ export default function Gym() {
                           </div>
                           <div style={{ textAlign: 'right' }}>
                             {(() => {
-                              // Fallback calculation if store XP is 0
-                              let displayXP = w.xpEarned || 0;
-                              if (displayXP === 0 && w.completed) {
-                                const cSets = w.exercises?.flatMap(e => e.sets || []).filter(s => s.completed).length || 0;
-                                displayXP = Math.round(cSets * 15 + (w.exercises?.length || 0) * 10);
-                                if (displayXP < 50) displayXP = 50;
-                              }
+                              const displayXP = Number(w.xpEarned) || 0;
                               return <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--accent-primary)' }}>+{displayXP} XP</div>;
                             })()}
                             <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 800 }}>{w.exercises?.length || 0} OBJECTIVES</div>

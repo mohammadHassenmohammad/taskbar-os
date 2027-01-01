@@ -33,7 +33,8 @@ import {
   calculateLevelInfo, 
   processXpAward,
   processXpReversal,
-  reconcileLifetimeXp
+  reconcileLifetimeXp,
+  getActiveSourceIdsByPrefix
 } from "../lib/xpService";
 import { 
   estimateStrengthWorkoutCalories
@@ -57,6 +58,156 @@ import {
 } from "../lib/achievementService";
 
 export const today = () => format(new Date(), 'yyyy-MM-dd');
+
+let syncTimeout = null;
+const cancelPendingSync = () => {
+  if (syncTimeout) {
+    clearTimeout(syncTimeout);
+    syncTimeout = null;
+  }
+};
+
+const createFreshGamification = () => ({
+  xp: 0,
+  level: 1,
+  rank: 'Recruit',
+  streak: 0,
+  lastActiveDate: null,
+  achievements: [],
+  gymStreak: 0,
+  lastGymDate: null,
+  xpTransactions: [],
+});
+
+const ensureGamification = (s) => {
+  if (!s.gamification || typeof s.gamification !== 'object') {
+    s.gamification = createFreshGamification();
+  }
+  if (!Array.isArray(s.gamification.xpTransactions)) {
+    s.gamification.xpTransactions = [];
+  }
+  if (!Array.isArray(s.gamification.achievements)) {
+    s.gamification.achievements = [];
+  }
+  if (!Array.isArray(s.achievements)) {
+    s.achievements = [];
+  }
+  return s.gamification;
+};
+
+const syncGamificationMeta = (s) => {
+  const g = ensureGamification(s);
+  g.xp = Math.max(0, Math.round(Number(g.xp) || 0));
+  const lvlInfo = calculateLevelInfo(g.xp);
+  g.level = lvlInfo.level;
+  g.rank = lvlInfo.rank;
+  return lvlInfo;
+};
+
+const reconcileStateGamification = (s) => {
+  const g = ensureGamification(s);
+  if (g.xpTransactions.length > 0) {
+    const res = reconcileLifetimeXp(g.xp, g.xpTransactions);
+    g.xp = res.finalXp;
+  }
+  return syncGamificationMeta(s);
+};
+
+const reverseXpBySourceId = (s, sourceId, reason = 'Action Reversed') => {
+  const g = ensureGamification(s);
+  const rev = processXpReversal(g.xpTransactions, sourceId, reason);
+  if (rev.allowed && rev.transaction) {
+    g.xpTransactions.unshift(rev.transaction);
+    g.xp = Math.max(0, (Number(g.xp) || 0) - rev.amount);
+    syncGamificationMeta(s);
+  }
+  return rev;
+};
+
+const pushUniqueAchievement = (s, achObj) => {
+  const g = ensureGamification(s);
+  if (!achObj || !achObj.id) return false;
+  const hasTop = s.achievements.some((a) => (typeof a === 'string' ? a : a?.id) === achObj.id);
+  const hasNested = g.achievements.some((a) => (typeof a === 'string' ? a : a?.id) === achObj.id);
+  if (!hasTop) s.achievements.unshift(achObj);
+  if (!hasNested) g.achievements.unshift(achObj);
+  return !hasTop && !hasNested;
+};
+
+const syncAchievementsCollections = (s) => {
+  const g = ensureGamification(s);
+  const seen = new Set();
+  const merged = [];
+  [...g.achievements, ...s.achievements].forEach((a) => {
+    const id = typeof a === 'string' ? a : a?.id;
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    merged.push(a);
+  });
+  s.achievements = merged;
+  g.achievements = merged.map((a) => a);
+};
+
+const resetUserDataToFresh = (s) => {
+  Object.assign(s, {
+    ...defaultState,
+    gamification: createFreshGamification(),
+    tasks: {},
+    submittedDays: {},
+    analytics: {},
+    walkingLogs: {},
+    journal: {},
+    routines: [],
+    appliedRoutines: {},
+    dismissedRoutines: {},
+    waterLogs: {},
+    waterCompletions: {},
+    moodLogs: {},
+    quickNotes: {},
+    dailyFocus: {},
+    missionNotes: {},
+    workouts: {},
+    personalRecords: [],
+    bodyMetrics: {},
+    achievements: [],
+    sleepLogs: {},
+    sleepSession: null,
+    isSleeping: false,
+    energyLogs: {},
+    dietEntries: {},
+    customFoods: [],
+    savedMeals: [],
+    recipes: [],
+    favoriteFoods: [],
+    habits: [],
+    habitLogs: {},
+    projects: [],
+    goals: [],
+    secondBrain: [],
+    jarvisLongTermMemory: [],
+    courses: [],
+    studySessions: [],
+    diaryEntries: [],
+    diaryDraft: null,
+    calendarEvents: [],
+    toolExecutionHistory: [],
+    activeTimer: null,
+    lastSyncTimestamp: null,
+    pendingSync: false,
+    syncError: null,
+    pomodoro: {
+      running: false,
+      mode: 'focus',
+      timeLeft: 25 * 60,
+      totalDuration: 25 * 60,
+      targetEndTime: null,
+      sessions: 0,
+      linkedTaskId: null,
+      history: [],
+      totalFocusSeconds: 0,
+    },
+  });
+};
 
 const INITIAL_WATER_SCHEDULE = [
   { id: 'w1', time: '08:00 AM', amount: '500ml' },
@@ -336,10 +487,11 @@ const createSet = (overrides = {}) => ({ id: uuidv4(), weight: '', reps: '', com
 
 const defaultState = {
   theme: 'dark',
+  ownerUid: null,
   tasks: {},
   submittedDays: {},
   analytics: {},
-  gamification: { xp: 0, streak: 0, lastActiveDate: null, achievements: [], gymStreak: 0, lastGymDate: null, xpTransactions: [] },
+  gamification: createFreshGamification(),
   walkingLogs: {},
   pomodoro: { 
     running: false, 
@@ -690,75 +842,104 @@ export const useStore = create(
       },
       dismissWelcome: () => set((s) => { s.isNewUser = false; }),
       logout: () => {
+        cancelPendingSync();
         signOut(auth);
         set((s) => { 
-          Object.assign(s, defaultState);
+          resetUserDataToFresh(s);
+          s.ownerUid = null;
           s.user = null;
           s.authLoading = false;
           s.isNewUser = false;
+          s.isDataLoaded = false;
+          s.syncLocked = false;
         });
       },
-      loginGuest: (guestName = 'Operative') => set((s) => {
-        s.user = {
-          uid: 'guest_local_user',
-          email: 'operative@taskbar.local',
-          username: guestName.toLowerCase().replace(/\s+/g, '_'),
-          fullName: guestName,
-          isGuest: true,
-          role: 'user',
-          customClaims: {}
-        };
-        s.isDataLoaded = true;
-        s.syncLocked = true;
-        s.authLoading = false;
-        s.syncError = null;
-      }),
-      loginAsTestAccount: (role = 'admin') => set((s) => {
-        const testProfiles = {
-          admin: {
-            uid: 'test_admin',
-            email: 'admin@taskbar.local',
-            username: 'administrator',
-            fullName: 'Platform Administrator',
-            role: 'admin',
-            customClaims: { admin: true, role: 'ADMIN' },
-            isGuest: true
-          },
-          user: {
-            uid: 'test_standard_user',
-            email: 'user@taskbar.local',
-            username: 'standard_user',
-            fullName: 'Standard User',
-            role: 'user',
-            customClaims: { admin: false, role: 'USER' },
-            isGuest: true
+      loginGuest: (guestName = 'Operative') => {
+        cancelPendingSync();
+        set((s) => {
+          if (s.ownerUid !== 'guest_local_user') {
+            resetUserDataToFresh(s);
           }
-        };
+          s.ownerUid = 'guest_local_user';
+          s.user = {
+            uid: 'guest_local_user',
+            email: 'operative@taskbar.local',
+            username: guestName.toLowerCase().replace(/\s+/g, '_'),
+            fullName: guestName,
+            isGuest: true,
+            role: 'user',
+            customClaims: {}
+          };
+          syncGamificationMeta(s);
+          s.isDataLoaded = true;
+          s.syncLocked = true;
+          s.authLoading = false;
+          s.syncError = null;
+        });
+      },
+      loginAsTestAccount: (role = 'admin') => {
+        cancelPendingSync();
+        set((s) => {
+          const testProfiles = {
+            admin: {
+              uid: 'test_admin',
+              email: 'admin@taskbar.local',
+              username: 'administrator',
+              fullName: 'Platform Administrator',
+              role: 'admin',
+              customClaims: { admin: true, role: 'ADMIN' },
+              isGuest: true
+            },
+            user: {
+              uid: 'test_standard_user',
+              email: 'user@taskbar.local',
+              username: 'standard_user',
+              fullName: 'Standard User',
+              role: 'user',
+              customClaims: { admin: false, role: 'USER' },
+              isGuest: true
+            }
+          };
 
-        const targetProfile = (role === 'admin' || role === 'super_admin') ? testProfiles.admin : testProfiles.user;
-        Object.assign(s, defaultState);
-        s.user = targetProfile;
-        s.isDataLoaded = true;
-        s.syncLocked = true;
-        s.authLoading = false;
-        s.syncError = null;
-        s.currentPage = role === 'user' ? 'dashboard' : 'admin';
-      }),
-      wipeDatabaseAndReset: () => set((s) => {
-        Object.assign(s, defaultState);
-        s.user = null;
-        s.isDataLoaded = true;
-        s.syncLocked = false;
-        s.authLoading = false;
-        s.currentPage = 'dashboard';
-      }),
-      setUser: (user) => set((s) => { 
-        if (user && s.user?.uid !== user.uid) {
-          Object.assign(s, { ...defaultState, syncLocked: true, isDataLoaded: false });
-        }
-        s.user = user; 
-        s.authLoading = false; 
-      }),
+          const targetProfile = (role === 'admin' || role === 'super_admin') ? testProfiles.admin : testProfiles.user;
+          resetUserDataToFresh(s);
+          s.ownerUid = targetProfile.uid;
+          s.user = targetProfile;
+          s.isDataLoaded = true;
+          s.syncLocked = true;
+          s.authLoading = false;
+          s.syncError = null;
+          s.currentPage = role === 'user' ? 'dashboard' : 'admin';
+        });
+      },
+      wipeDatabaseAndReset: () => {
+        cancelPendingSync();
+        set((s) => {
+          resetUserDataToFresh(s);
+          s.ownerUid = null;
+          s.user = null;
+          s.isDataLoaded = true;
+          s.syncLocked = false;
+          s.authLoading = false;
+          s.currentPage = 'dashboard';
+        });
+      },
+      setUser: (user) => {
+        cancelPendingSync();
+        set((s) => { 
+          if (user && s.ownerUid !== user.uid) {
+            resetUserDataToFresh(s);
+            s.ownerUid = user.uid;
+            s.syncLocked = true;
+            s.isDataLoaded = false;
+          } else if (!user && s.ownerUid && !s.user?.isGuest) {
+            resetUserDataToFresh(s);
+            s.ownerUid = null;
+          }
+          s.user = user; 
+          s.authLoading = false; 
+        });
+      },
       updateUserPassword: async (newPassword) => {
         if (!auth.currentUser) throw new Error('No active operative found');
         await updatePassword(auth.currentUser, newPassword);
@@ -797,7 +978,7 @@ export const useStore = create(
       setActiveDate: (date) => set((s) => { s.activeDate = date; }),
       addAchievement: (title, icon, color) => set((s) => {
         const ach = { id: uuidv4(), date: today(), title, icon, color };
-        s.achievements.unshift(ach);
+        pushUniqueAchievement(s, ach);
         toast.success(`Achievement Unlocked: ${title} 🏆`, {
           style: { background: 'var(--bg-card)', color: 'var(--text-primary)', border: '1px solid var(--accent-primary)', fontWeight: 900 }
         });
@@ -840,11 +1021,11 @@ export const useStore = create(
 
         // If the task was completed, reverse its awarded XP to prevent orphaned rewards
         if (taskToDelete?.completed) {
-          const sourceId = `task:${taskToDelete.id}`;
-          const rev = processXpReversal(s.gamification.xpTransactions || [], sourceId, 'Task Deleted');
-          if (rev.allowed && rev.transaction) {
-            s.gamification.xpTransactions.unshift(rev.transaction);
-            s.gamification.xp = Math.max(0, s.gamification.xp - rev.amount);
+          const datedSourceId = `task:${taskToDelete.id}:${targetDate}`;
+          const rev = reverseXpBySourceId(s, datedSourceId, 'Task Deleted');
+          if (!rev.allowed) {
+            // Legacy fallback for tasks awarded before date-scoped sourceIds
+            reverseXpBySourceId(s, `task:${taskToDelete.id}`, 'Task Deleted');
           }
         }
 
@@ -894,7 +1075,7 @@ export const useStore = create(
 
         // Idempotent XP logic with Streak Multiplier via Authoritative Engine
         const sourceId = `task:${task.id}:${targetDate}`;
-        if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+        ensureGamification(s);
 
         if (task.completed) {
           const streak = s.gamification.streak || 0;
@@ -907,14 +1088,14 @@ export const useStore = create(
             category: task.category || 'Work',
             description: `Completed task: ${task.title || task.text || 'Mission'}`,
             sourceId,
-            date
+            date: targetDate
           });
 
           if (res.allowed && res.transaction) {
             const prevLvl = calculateLevelInfo(s.gamification.xp || 0).level;
             s.gamification.xpTransactions.unshift(res.transaction);
             s.gamification.xp = (s.gamification.xp || 0) + res.transaction.amount;
-            const newLvl = calculateLevelInfo(s.gamification.xp).level;
+            const newLvl = syncGamificationMeta(s).level;
 
             if (multiplier > 1) {
               toast.success(`Discipline Multiplier (${multiplier}x)! +${xpDelta} XP`, { icon: '🔥' });
@@ -931,10 +1112,8 @@ export const useStore = create(
           }
         } else {
           // Reopening task: audit reversal in ledger
-          const rev = processXpReversal(s.gamification.xpTransactions, sourceId, 'Task Reopened');
-          if (rev.allowed && rev.transaction) {
-            s.gamification.xpTransactions.unshift(rev.transaction);
-            s.gamification.xp = Math.max(0, (s.gamification.xp || 0) - rev.amount);
+          const rev = reverseXpBySourceId(s, sourceId, 'Task Reopened');
+          if (rev.allowed) {
             toast('Task reopened — XP reversed.', { icon: '↩️' });
           }
         }
@@ -945,9 +1124,14 @@ export const useStore = create(
             const last = s.gamification.lastActiveDate;
             if (last) {
               const diff = differenceInDays(parseISO(todayStr), parseISO(last));
-              s.gamification.streak = diff === 1 ? s.gamification.streak + 1 : diff === 0 ? s.gamification.streak : 1;
-            } else { s.gamification.streak = 1; }
-            s.gamification.lastActiveDate = todayStr;
+              if (diff > 0) {
+                s.gamification.streak = diff === 1 ? (s.gamification.streak || 0) + 1 : 1;
+                s.gamification.lastActiveDate = todayStr;
+              }
+            } else {
+              s.gamification.streak = 1;
+              s.gamification.lastActiveDate = todayStr;
+            }
           }
         }
       }),
@@ -1000,6 +1184,7 @@ export const useStore = create(
             if (awardRes.allowed && awardRes.transaction) {
               s.gamification.xpTransactions.unshift(awardRes.transaction);
               s.gamification.xp = (s.gamification.xp || 0) + awardRes.transaction.amount;
+              syncGamificationMeta(s);
               if (multiplier > 1) {
                 toast.success(`Discipline Multiplier Active (${multiplier}x)! +${xpDelta} XP`, { icon: '🔥' });
               }
@@ -1406,14 +1591,17 @@ export const useStore = create(
       submitDay: (date) => set((s) => {
         const tasks = s.tasks[date] || [];
         const total = tasks.length, completed = tasks.filter(t => t.completed).length;
-        const isPerfect = total > 0 && completed === total;
+        const isPerfect = total >= 3 && completed === total;
+        const todayStr = today();
+        const daysFromToday = differenceInDays(parseISO(todayStr), parseISO(date));
+        const isEligibleDate = daysFromToday >= 0 && daysFromToday <= 7;
         
         s.submittedDays[date] = true;
         s.analytics[date] = { score: total > 0 ? Math.round((completed / total) * 100) : 0, total, completed, submittedAt: new Date().toISOString() };
         
-        // Perfect Mission Bonus
-        if (isPerfect) {
-          if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+        // Perfect Mission Bonus (requires at least 3 tasks & recent/current date to prevent farming)
+        if (isPerfect && isEligibleDate) {
+          ensureGamification(s);
           const bonusSourceId = `perfect_day_${date}`;
           const bonusRes = processXpAward(s.gamification.xpTransactions, {
             amount: 250,
@@ -1423,28 +1611,51 @@ export const useStore = create(
             date
           });
           if (bonusRes.allowed && bonusRes.transaction) {
+            const prevLvl = calculateLevelInfo(s.gamification.xp || 0).level;
             s.gamification.xpTransactions.unshift(bonusRes.transaction);
             s.gamification.xp = (s.gamification.xp || 0) + bonusRes.transaction.amount;
+            const newLvl = syncGamificationMeta(s).level;
             toast.success(`MISSION MASTERED: 100% Completion Bonus! +250 XP`, { icon: '🏆', duration: 5000 });
+            if (newLvl > prevLvl) {
+              toast.success(`RANK PROMOTION! Level ${newLvl} achieved 🎉`, {
+                duration: 5000,
+                style: { background: '#10b981', color: '#fff', fontWeight: 900 }
+              });
+            }
           }
         }
 
-        // Streak Management
-        const last = s.gamification.lastActiveDate;
-        if (last) {
-          const diff = differenceInDays(parseISO(date), parseISO(last));
-          if (diff === 1) s.gamification.streak += 1;
-          else if (diff > 1) s.gamification.streak = 1;
-        } else {
-          s.gamification.streak = 1;
+        // Streak Management (never let past date submissions overwrite a newer streak date)
+        if (daysFromToday >= 0) {
+          const last = s.gamification.lastActiveDate;
+          if (last) {
+            const diff = differenceInDays(parseISO(date), parseISO(last));
+            if (diff === 1) {
+              s.gamification.streak = (s.gamification.streak || 0) + 1;
+              s.gamification.lastActiveDate = date;
+            } else if (diff > 1) {
+              s.gamification.streak = 1;
+              s.gamification.lastActiveDate = date;
+            }
+          } else {
+            s.gamification.streak = 1;
+            s.gamification.lastActiveDate = date;
+          }
         }
-        s.gamification.lastActiveDate = date;
       }),
-      unlockDay: (date) => set((s) => { delete s.submittedDays[date]; }),
+      unlockDay: (date) => set((s) => {
+        delete s.submittedDays[date];
+        reverseXpBySourceId(s, `perfect_day_${date}`, 'Day Unlocked');
+      }),
       resetDayTasks: (date) => set((s) => {
         const tasks = s.tasks[date] || [];
+        reverseXpBySourceId(s, `perfect_day_${date}`, 'Day Tasks Reset');
         tasks.forEach(t => {
+          if (t.completed) {
+            reverseXpBySourceId(s, `task:${t.id}:${date}`, 'Day Tasks Reset');
+          }
           t.completed = false;
+          t.completedAt = null;
           t.timeTaken = 0;
           t.progress = 0;
         });
@@ -1580,6 +1791,7 @@ export const useStore = create(
       }),
 
       completePomodoroSession: (sessionId) => set((s) => {
+        if (!s.pomodoro.running && !sessionId) return;
         s.pomodoro.running = false;
         s.pomodoro.targetEndTime = null;
         s.pomodoro.timeLeft = 0;
@@ -1602,7 +1814,7 @@ export const useStore = create(
 
           // Anti-farming idempotent XP award (+25 XP)
           const sid = sessionId || `focus_${today()}_${Date.now()}`;
-          if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+          ensureGamification(s);
           const awardRes = processXpAward(s.gamification.xpTransactions, {
             amount: 25,
             category: 'Focus',
@@ -1612,6 +1824,7 @@ export const useStore = create(
           if (awardRes.allowed && awardRes.transaction) {
             s.gamification.xpTransactions.unshift(awardRes.transaction);
             s.gamification.xp = (s.gamification.xp || 0) + awardRes.transaction.amount;
+            syncGamificationMeta(s);
           }
 
           if (!s.pomodoro.history) s.pomodoro.history = [];
@@ -1654,6 +1867,10 @@ export const useStore = create(
 
       deleteHabit: (id) => set((s) => {
         if (!s.habits) return;
+        ensureGamification(s);
+        // Reverse any active XP earned from this habit so deleting & recreating cannot farm XP
+        const activeHabitAwards = getActiveSourceIdsByPrefix(s.gamification.xpTransactions, `habit:${id}:`);
+        activeHabitAwards.forEach((srcId) => reverseXpBySourceId(s, srcId, 'Habit Deleted'));
         s.habits = s.habits.filter(h => h.id !== id);
         if (s.habitLogs) {
           Object.keys(s.habitLogs).forEach(dateKey => {
@@ -1682,7 +1899,7 @@ export const useStore = create(
         const habit = (s.habits || []).find(h => h.id === habitId);
         const habitName = habit?.name || 'Habit';
         const sourceId = `habit:${habitId}:${d}`;
-        if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+        ensureGamification(s);
 
         if (nextDone && !prevDone) {
           const awardRes = processXpAward(s.gamification.xpTransactions, {
@@ -1695,13 +1912,10 @@ export const useStore = create(
           if (awardRes.allowed && awardRes.transaction) {
             s.gamification.xpTransactions.unshift(awardRes.transaction);
             s.gamification.xp = (s.gamification.xp || 0) + awardRes.transaction.amount;
+            syncGamificationMeta(s);
           }
         } else if (!nextDone && prevDone) {
-          const revRes = processXpReversal(s.gamification.xpTransactions, sourceId, 'Habit Unchecked');
-          if (revRes.allowed && revRes.transaction) {
-            s.gamification.xpTransactions.unshift(revRes.transaction);
-            s.gamification.xp = Math.max(0, (s.gamification.xp || 0) - revRes.amount);
-          }
+          reverseXpBySourceId(s, sourceId, 'Habit Unchecked');
         }
       }),
 
@@ -1863,6 +2077,8 @@ export const useStore = create(
             keys.forEach(key => {
               if (data[key] !== undefined) s[key] = data[key];
             });
+            syncAchievementsCollections(s);
+            reconcileStateGamification(s);
           });
           toast.success('Intelligence synchronized from backup! 🧠');
           return { success: true };
@@ -1937,21 +2153,26 @@ export const useStore = create(
       resetWorkout: (date) => set((s) => { 
         const w = s.workouts[date];
         if (!w) return;
+        ensureGamification(s);
 
         if (w.completed) {
           const workoutSourceId = `workout_${w.id || date}_${date}`;
-          const revRes = processXpReversal(s.gamification.xpTransactions || [], workoutSourceId, 'Workout Reset');
-          if (revRes.allowed && revRes.transaction) {
-            s.gamification.xpTransactions.unshift(revRes.transaction);
-            s.gamification.xp = Math.max(0, (s.gamification.xp || 0) - revRes.amount);
-          } else if (w.xpEarned) {
-            s.gamification.xp = Math.max(0, (s.gamification.xp || 0) - w.xpEarned);
-          }
+          reverseXpBySourceId(s, workoutSourceId, 'Workout Reset');
           if (s.gamification.lastGymDate === date) {
-            s.gamification.gymStreak = Math.max(0, s.gamification.gymStreak - 1);
+            s.gamification.gymStreak = Math.max(0, (s.gamification.gymStreak || 0) - 1);
             s.gamification.lastGymDate = null; 
           }
         }
+
+        // Reverse all active set XP for this workout date so reset cannot farm sets
+        (w.exercises || []).forEach(ex => {
+          (ex.sets || []).forEach(st => {
+            if (st.completed) {
+              reverseXpBySourceId(s, `set_${st.id}_${date}`, 'Workout Reset');
+              reverseXpBySourceId(s, `gym:${date}:${ex.id}:${st.id}`, 'Workout Reset');
+            }
+          });
+        });
 
         // In-place reset
         w.completed = false;
@@ -1976,6 +2197,15 @@ export const useStore = create(
       }),
       removeExerciseFromWorkout: (date, exId) => set((s) => {
         if (!s.workouts[date]) return;
+        const ex = s.workouts[date].exercises.find(e => e.id === exId);
+        if (ex) {
+          (ex.sets || []).forEach(st => {
+            if (st.completed) {
+              reverseXpBySourceId(s, `set_${st.id}_${date}`, 'Exercise Removed');
+              reverseXpBySourceId(s, `gym:${date}:${exId}:${st.id}`, 'Exercise Removed');
+            }
+          });
+        }
         s.workouts[date].exercises = s.workouts[date].exercises.filter(e => e.id !== exId);
       }),
 
@@ -1985,7 +2215,14 @@ export const useStore = create(
       }),
       removeSet: (date, exId, setId) => set((s) => {
         const ex = s.workouts[date]?.exercises.find(e => e.id === exId);
-        if (ex) ex.sets = ex.sets.filter(st => st.id !== setId);
+        if (ex) {
+          const st = ex.sets.find(item => item.id === setId);
+          if (st?.completed) {
+            reverseXpBySourceId(s, `set_${setId}_${date}`, 'Set Deleted');
+            reverseXpBySourceId(s, `gym:${date}:${exId}:${setId}`, 'Set Deleted');
+          }
+          ex.sets = ex.sets.filter(item => item.id !== setId);
+        }
       }),
       updateSet: (date, exId, setId, updates) => set((s) => {
         const ex = s.workouts[date]?.exercises.find(e => e.id === exId);
@@ -1997,10 +2234,10 @@ export const useStore = create(
         const st = ex?.sets.find(s => s.id === setId);
         if (st && !st.completed) {
           st.completed = true;
-          const sourceId = `gym:${date}:${exerciseId}:${setId}`;
-          if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+          const sourceId = `set_${setId}_${date}`;
+          ensureGamification(s);
           const res = processXpAward(s.gamification.xpTransactions, {
-            amount: 10,
+            amount: 5,
             category: 'Fitness',
             description: `Set Completed: ${ex.name}`,
             sourceId,
@@ -2009,6 +2246,7 @@ export const useStore = create(
           if (res.allowed && res.transaction) {
             s.gamification.xpTransactions.unshift(res.transaction);
             s.gamification.xp = (s.gamification.xp || 0) + res.transaction.amount;
+            syncGamificationMeta(s);
           }
         }
       }),
@@ -2017,26 +2255,29 @@ export const useStore = create(
         const st = ex?.sets.find(s => s.id === setId);
         if (st && st.completed) {
           st.completed = false;
-          const sourceId = `gym:${date}:${exerciseId}:${setId}`;
-          const rev = processXpReversal(s.gamification.xpTransactions || [], sourceId, 'Set Reopened');
-          if (rev.allowed && rev.transaction) {
-            s.gamification.xpTransactions.unshift(rev.transaction);
-            s.gamification.xp = Math.max(0, (s.gamification.xp || 0) - rev.amount);
-          }
+          reverseXpBySourceId(s, `set_${setId}_${date}`, 'Set Reopened');
+          reverseXpBySourceId(s, `gym:${date}:${exerciseId}:${setId}`, 'Set Reopened');
         }
       }),
       deleteGymSet: (date, exerciseId, setId) => set((s) => {
         const ex = s.workouts[date]?.exercises.find(e => e.id === exerciseId);
-        if (ex) ex.sets = ex.sets.filter(s => s.id !== setId);
+        if (ex) {
+          const st = ex.sets.find(item => item.id === setId);
+          if (st?.completed) {
+            reverseXpBySourceId(s, `set_${setId}_${date}`, 'Set Deleted');
+            reverseXpBySourceId(s, `gym:${date}:${exerciseId}:${setId}`, 'Set Deleted');
+          }
+          ex.sets = ex.sets.filter(item => item.id !== setId);
+        }
       }),
       awardXP: (payload) => set((s) => {
-        if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+        ensureGamification(s);
         const prevLvl = calculateLevelInfo(s.gamification.xp).level;
         const res = processXpAward(s.gamification.xpTransactions, payload);
         if (res.allowed && res.transaction) {
           s.gamification.xpTransactions.unshift(res.transaction);
           s.gamification.xp += res.transaction.amount;
-          const newLvl = calculateLevelInfo(s.gamification.xp).level;
+          const newLvl = syncGamificationMeta(s).level;
           if (newLvl > prevLvl) {
             toast.success(`LEVEL UP! Operative reached Level ${newLvl} 🎉`, {
               duration: 6000,
@@ -2047,12 +2288,10 @@ export const useStore = create(
       }),
 
       reconcileXP: () => set((s) => {
-        if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
+        ensureGamification(s);
         const res = reconcileLifetimeXp(s.gamification.xp, s.gamification.xpTransactions);
         s.gamification.xp = res.finalXp;
-        const lvlInfo = calculateLevelInfo(res.finalXp);
-        s.gamification.level = lvlInfo.level;
-        s.gamification.rank = lvlInfo.rank;
+        syncGamificationMeta(s);
       }),
 
       toggleSetComplete: (date, exId, setId) => set((s) => {
@@ -2073,6 +2312,7 @@ export const useStore = create(
         const ex = s.workouts[date]?.exercises.find(e => e.id === exId);
         const st = ex?.sets.find(s => s.id === setId);
         if (st) {
+          ensureGamification(s);
           st.completed = !st.completed;
           if (st.completed) {
             const restSeconds = typeof ex.restSec === 'number' ? ex.restSec : 60;
@@ -2083,40 +2323,46 @@ export const useStore = create(
             }
 
             // Anti-Farming XP Award per Completed Set (+5 XP)
-            if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
             const setRes = processXpAward(s.gamification.xpTransactions, {
               amount: 5,
               category: 'Workout',
               description: `Completed set (${ex.name}: ${st.weight || 0}kg × ${st.reps || 0} reps)`,
-              sourceId: `set_${setId}_${date}`
+              sourceId: `set_${setId}_${date}`,
+              date
             });
             if (setRes.allowed && setRes.transaction) {
               s.gamification.xpTransactions.unshift(setRes.transaction);
               s.gamification.xp += setRes.transaction.amount;
+              syncGamificationMeta(s);
             }
 
-            // Automatic PR Detection
-            if (st.weight && st.reps) {
+            // Automatic PR Detection (max 1 PR bonus per exercise per day to prevent delete/re-add farming)
+            const numWeight = Number(st.weight) || 0;
+            const numReps = Number(st.reps) || 0;
+            if (numWeight > 0 && numReps > 0) {
               const prResult = detectPersonalRecords({
                 exerciseName: ex.name,
-                setWeight: st.weight,
-                setReps: st.reps,
+                setWeight: numWeight,
+                setReps: numReps,
                 existingPRs: s.personalRecords || []
               });
               if (prResult.isPR && prResult.prRecord) {
                 if (!s.personalRecords) s.personalRecords = [];
                 s.personalRecords.unshift(prResult.prRecord);
                 
-                // PR Bonus XP (+50 XP)
+                const normEx = String(ex.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                const prSourceId = `pr:${normEx}:${date}`;
                 const prRes = processXpAward(s.gamification.xpTransactions, {
                   amount: 50,
                   category: 'Personal Record',
                   description: prResult.message,
-                  sourceId: prResult.prRecord.id
+                  sourceId: prSourceId,
+                  date
                 });
                 if (prRes.allowed && prRes.transaction) {
                   s.gamification.xpTransactions.unshift(prRes.transaction);
                   s.gamification.xp += prRes.transaction.amount;
+                  syncGamificationMeta(s);
                 }
 
                 toast.success(prResult.message, { 
@@ -2126,6 +2372,10 @@ export const useStore = create(
                 });
               }
             }
+          } else {
+            // Reversing set completion cleanly restores XP ledger
+            reverseXpBySourceId(s, `set_${setId}_${date}`, 'Set Unchecked');
+            reverseXpBySourceId(s, `gym:${date}:${exId}:${setId}`, 'Set Unchecked');
           }
         }
       }),
@@ -2133,6 +2383,7 @@ export const useStore = create(
       completeWorkout: async (date) => {
         set((s) => {
           const w = s.workouts[date]; if (!w) return;
+          ensureGamification(s);
           const completedSets = w.exercises.flatMap(e => e.sets).filter(st => st.completed);
           
           let totalVolumeKg = 0;
@@ -2155,43 +2406,55 @@ export const useStore = create(
           w.completedSetsCount = completedSets.length;
 
           // Anti-Farming XP Award for Workout Completion (+50 XP)
-          if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
           const sourceId = `workout_${w.id || date}_${date}`;
           const xpRes = processXpAward(s.gamification.xpTransactions, {
             amount: 50,
             category: 'Workout',
             description: `Workout completed: ${w.name} (${completedSets.length} sets, ~${estCalories.estimatedCalories} kcal)`,
-            sourceId
+            sourceId,
+            date
           });
 
           if (xpRes.allowed && xpRes.transaction) {
             s.gamification.xpTransactions.unshift(xpRes.transaction);
             s.gamification.xp += xpRes.transaction.amount;
             w.xpEarned = xpRes.transaction.amount;
+            syncGamificationMeta(s);
           }
 
-          // Streak Management
+          // Streak Management (guard against past date overwriting newer gymStreak)
           const last = s.gamification.lastGymDate;
           if (last) {
             const diff = differenceInDays(parseISO(date), parseISO(last));
-            s.gamification.gymStreak = diff === 1 ? s.gamification.gymStreak + 1 : diff === 0 ? (s.gamification.gymStreak || 1) : 1;
-          } else { s.gamification.gymStreak = 1; }
-          s.gamification.lastGymDate = date;
+            if (diff === 1) {
+              s.gamification.gymStreak = (s.gamification.gymStreak || 0) + 1;
+              s.gamification.lastGymDate = date;
+            } else if (diff > 1) {
+              s.gamification.gymStreak = 1;
+              s.gamification.lastGymDate = date;
+            }
+          } else {
+            s.gamification.gymStreak = 1;
+            s.gamification.lastGymDate = date;
+          }
 
-          // Check and unlock verified achievements
+          // Check and unlock verified achievements (writes to both slices & deduplicates)
           const unlocked = checkAndUnlockAchievements(s);
           if (unlocked.length > 0) {
             unlocked.forEach(ach => {
-              s.achievements.unshift({ id: ach.id, title: ach.title, icon: ach.icon, color: ach.color, date });
+              const achRecord = { id: ach.id, title: ach.title, icon: ach.icon, color: ach.color, date };
+              pushUniqueAchievement(s, achRecord);
               const achXpRes = processXpAward(s.gamification.xpTransactions, {
                 amount: ach.xp,
                 category: 'Achievement',
                 description: `Unlocked Achievement: ${ach.title}`,
-                sourceId: `ach_${ach.id}`
+                sourceId: `ach_${ach.id}`,
+                date
               });
               if (achXpRes.allowed && achXpRes.transaction) {
                 s.gamification.xpTransactions.unshift(achXpRes.transaction);
                 s.gamification.xp += achXpRes.transaction.amount;
+                syncGamificationMeta(s);
               }
               toast.success(`Achievement Unlocked: ${ach.title} 🏆 (+${ach.xp} XP)`, { duration: 5000 });
             });
@@ -2512,19 +2775,24 @@ export const useStore = create(
 
         s.walkingLogs[d] = deduplicateWalkingActivity(s.walkingLogs[d], logEntry);
 
-        // Anti-Farming XP Award for Walking Activity (+15 XP for >3000 steps or >20 min walk)
-        if (calcResult.steps >= 3000 || calcResult.durationMinutes >= 20) {
-          if (!s.gamification.xpTransactions) s.gamification.xpTransactions = [];
-          const sourceId = `walk_${logEntry.id}_${d}`;
+        // Daily Walking Milestone XP (+15 XP once per day when daily total >= 3000 steps or >= 20 min)
+        const dailyLogs = Array.isArray(s.walkingLogs[d]) ? s.walkingLogs[d] : [];
+        const totalSteps = dailyLogs.reduce((sum, l) => sum + (Number(l?.steps) || 0), 0);
+        const totalDuration = dailyLogs.reduce((sum, l) => sum + (Number(l?.durationMinutes) || 0), 0);
+        if (totalSteps >= 3000 || totalDuration >= 20) {
+          ensureGamification(s);
+          const sourceId = `walk_daily:${d}`;
           const xpRes = processXpAward(s.gamification.xpTransactions, {
             amount: 15,
             category: 'Walking',
-            description: `Logged Walking: ${calcResult.steps} steps (~${calcResult.estimatedCalories} kcal)`,
-            sourceId
+            description: `Daily Walking Milestone: ${totalSteps.toLocaleString()} steps (~${Math.round(totalDuration)} min)`,
+            sourceId,
+            date: d
           });
           if (xpRes.allowed && xpRes.transaction) {
             s.gamification.xpTransactions.unshift(xpRes.transaction);
             s.gamification.xp += xpRes.transaction.amount;
+            syncGamificationMeta(s);
           }
         }
 
@@ -2534,6 +2802,15 @@ export const useStore = create(
       deleteWalkingLog: (date, logId) => set((s) => {
         if (s.walkingLogs && s.walkingLogs[date]) {
           s.walkingLogs[date] = s.walkingLogs[date].filter(l => l.id !== logId);
+          // Reverse legacy per-log XP if any
+          reverseXpBySourceId(s, `walk_${logId}_${date}`, 'Walking Log Deleted');
+          // Reverse daily milestone XP if remaining total falls below threshold
+          const remaining = Array.isArray(s.walkingLogs[date]) ? s.walkingLogs[date] : [];
+          const totalSteps = remaining.reduce((sum, l) => sum + (Number(l?.steps) || 0), 0);
+          const totalDuration = remaining.reduce((sum, l) => sum + (Number(l?.durationMinutes) || 0), 0);
+          if (totalSteps < 3000 && totalDuration < 20) {
+            reverseXpBySourceId(s, `walk_daily:${date}`, 'Daily Walking Below Milestone');
+          }
           toast.success('Activity log removed', { icon: '🗑️' });
         }
       }),
@@ -3207,8 +3484,9 @@ export const useStore = create(
       }),
 
       syncFirestore: async () => {
-        const { user, syncLocked, isDataLoaded } = get();
+        const { user, ownerUid, syncLocked, isDataLoaded } = get();
         if (!user || syncLocked || !isDataLoaded) return;
+        if (ownerUid && ownerUid !== user.uid) return;
         
         const state = get();
         
@@ -3365,12 +3643,22 @@ export const useStore = create(
                 mergedState.workouts = nextWorkouts;
               }
 
+              // Keep user-scoped ownership pinned to this Firebase UID
+              mergedState.ownerUid = uid;
+              // Reconcile XP ledger & sync achievements across both slices
+              const tmpState = mergedState;
+              ensureGamification(tmpState);
+              syncAchievementsCollections(tmpState);
+              reconcileStateGamification(tmpState);
+
               Object.assign(s, mergedState); 
             });
           } else {
-            // First time user or fresh state
+            // First time user or fresh account: NEVER leak previous user's localStorage data!
             set((s) => {
-              s.user = { ...s.user, ...profile };
+              resetUserDataToFresh(s);
+              s.ownerUid = uid;
+              s.user = { ...s.user, ...profile, uid };
               s.syncLocked = false;
               s.isDataLoaded = true;
               s.authLoading = false;
@@ -3379,8 +3667,14 @@ export const useStore = create(
           }
         } catch (err) {
           console.warn("Load User Data fallback to local:", err.message);
-          // Release loading lock so user is not stuck on a loading screen
+          // Only keep local cache if it explicitly belongs to THIS user UID
           set((s) => {
+            if (s.ownerUid !== uid) {
+              resetUserDataToFresh(s);
+              s.ownerUid = uid;
+            } else {
+              reconcileStateGamification(s);
+            }
             s.authLoading = false;
             s.isDataLoaded = true;
             s.syncLocked = false;
@@ -3420,15 +3714,19 @@ export const useStore = create(
       }),
 
       resetAccount: async () => {
+        cancelPendingSync();
         set((s) => {
-          s.gamification = { xp: 0, streak: 0, lastActiveDate: null, achievements: [], gymStreak: 0, lastGymDate: null };
-          s.tasks = {};
-          s.workouts = {};
-          s.analytics = {};
-          s.submittedDays = {};
-          s.waterLogs = {};
-          s.moodLogs = {};
-          s.missionNotes = {};
+          const keepUser = s.user;
+          const keepOwnerUid = s.ownerUid;
+          const keepTheme = s.theme;
+          const keepSettings = s.settings;
+          resetUserDataToFresh(s);
+          s.user = keepUser;
+          s.ownerUid = keepOwnerUid;
+          s.theme = keepTheme;
+          s.settings = keepSettings;
+          s.isDataLoaded = true;
+          s.syncLocked = false;
         });
         await get().syncFirestore();
       },
@@ -3437,6 +3735,7 @@ export const useStore = create(
       name: 'taskbar-os-storage-v4',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ 
+        ownerUid: state.ownerUid,
         theme: state.theme,
         settings: state.settings,
         sidebarCollapsed: state.sidebarCollapsed,
@@ -3451,6 +3750,8 @@ export const useStore = create(
         habits: state.habits,
         habitLogs: state.habitLogs,
         workouts: state.workouts,
+        achievements: state.achievements,
+        personalRecords: state.personalRecords,
         gamification: state.gamification,
         waterSchedule: state.waterSchedule,
         exerciseLibrary: state.exerciseLibrary,
@@ -3504,6 +3805,8 @@ export const useStore = create(
               s.gymProgramVersion = GYM_PROGRAM_VERSION;
             }
             upgradeStaleWorkoutsInState(s.workouts, s.gymSchedule || DEFAULT_SCHEDULE);
+            syncAchievementsCollections(s);
+            reconcileStateGamification(s);
           });
           useStore.getState().setHasHydrated(true);
         };
@@ -3518,9 +3821,9 @@ export const useStore = create(
 );
 
 // --- NEURAL PULSE: GLOBAL SYNC OBSERVER ---
-let syncTimeout = null;
 useStore.subscribe((state) => {
   if (!state.user || state.syncLocked || !state.isDataLoaded) return;
+  if (state.ownerUid && state.ownerUid !== state.user.uid) return;
   if (syncTimeout) clearTimeout(syncTimeout);
   syncTimeout = setTimeout(() => {
     state.syncFirestore();

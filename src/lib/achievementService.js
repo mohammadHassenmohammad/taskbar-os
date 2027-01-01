@@ -19,7 +19,14 @@ export const ACHIEVEMENT_DEFINITIONS = [
 ];
 
 export const checkAndUnlockAchievements = (state) => {
-  const existingUnlocked = new Set((state.gamification?.achievements || []).map(a => typeof a === 'string' ? a : a.id));
+  const nestedAch = Array.isArray(state.gamification?.achievements) ? state.gamification.achievements : [];
+  const topLevelAch = Array.isArray(state.achievements) ? state.achievements : [];
+  const existingUnlocked = new Set(
+    [...nestedAch, ...topLevelAch]
+      .filter(Boolean)
+      .map(a => typeof a === 'string' ? a : a.id)
+      .filter(Boolean)
+  );
   const newUnlocks = [];
 
   // Compute stats from verified store data

@@ -215,6 +215,34 @@ export const getXpCategoryBreakdown = (transactions = []) => {
 };
 
 /**
+ * Computes active (unreversed) sourceIds matching a given prefix.
+ */
+export const getActiveSourceIdsByPrefix = (transactions = [], prefix = '') => {
+  if (!Array.isArray(transactions) || !prefix) return [];
+  const awards = new Map();
+  const reversals = new Map();
+  transactions.forEach((t) => {
+    if (!t || typeof t.sourceId !== 'string') return;
+    if (t.isReversal && t.sourceId.startsWith(`reversal:${prefix}`)) {
+      const rest = t.sourceId.slice('reversal:'.length);
+      const baseId = rest.replace(/:\d+$/, '');
+      if (awards.has(baseId) || baseId.startsWith(prefix)) {
+        reversals.set(baseId, (reversals.get(baseId) || 0) + 1);
+      }
+    } else if (!t.isReversal && t.sourceId.startsWith(prefix)) {
+      awards.set(t.sourceId, (awards.get(t.sourceId) || 0) + 1);
+    }
+  });
+  const active = [];
+  awards.forEach((count, sourceId) => {
+    if (count > (reversals.get(sourceId) || 0)) {
+      active.push(sourceId);
+    }
+  });
+  return active;
+};
+
+/**
  * Reconciles stored total XP against the ledger of transactions.
  * Returns self-healing diagnostics without destructive resets.
  * Corrects totals in both directions (increase or decrease).
@@ -226,18 +254,21 @@ export const getXpCategoryBreakdown = (transactions = []) => {
 export const reconcileXpLedger = (firstArg = 0, secondArg = []) => {
   const isObj = typeof firstArg === 'object' && firstArg !== null;
   const currentLifetimeXp = isObj ? (firstArg.xp ?? firstArg.lifetimeXp ?? 0) : (Number(firstArg) || 0);
-  const transactions = isObj 
+  const rawTransactions = isObj 
     ? (firstArg.xpTransactions ?? firstArg.auditLedger ?? firstArg.transactions ?? []) 
     : (Array.isArray(secondArg) ? secondArg : []);
+  const transactions = Array.isArray(rawTransactions) ? rawTransactions : [];
 
   const ledgerSum = transactions.reduce((sum, t) => {
-    const rawAmt = Number(t.amount) || 0;
+    if (!t || typeof t !== 'object') return sum;
+    const rawAmt = Number(t.amount);
+    if (!Number.isFinite(rawAmt)) return sum;
     const signedAmt = t.isReversal ? -Math.abs(rawAmt) : Math.abs(rawAmt);
     return sum + signedAmt;
   }, 0);
 
-  const currentTotal = Math.max(0, Number(currentLifetimeXp) || 0);
-  const normalizedLedgerSum = Math.max(0, ledgerSum);
+  const currentTotal = Math.max(0, Math.round(Number(currentLifetimeXp) || 0));
+  const normalizedLedgerSum = Math.max(0, Math.round(ledgerSum));
   const diff = normalizedLedgerSum - currentTotal;
 
   return {

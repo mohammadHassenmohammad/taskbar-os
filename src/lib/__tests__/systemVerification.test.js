@@ -15,8 +15,11 @@ import {
   getRankForLevel, 
   processXpAward, 
   processXpReversal, 
-  reconcileXpLedger 
+  reconcileXpLedger,
+  getActiveSourceIdsByPrefix
 } from '../xpService.js';
+
+import { checkAndUnlockAchievements } from '../achievementService.js';
 
 import { 
   computeProductivityMetrics, 
@@ -333,6 +336,42 @@ function runSuite() {
   const normStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   assert(normStr('Leet code') === normStr('LeetCode'), 'Normalized string matches "Leet code" with "LeetCode"');
   assert(normStr('Leet-Code') === normStr('leetcode'), 'Normalized string matches "Leet-Code" with "leetcode"');
+
+  // --- 11. LEVEL SYSTEM LOOPHOLE & EDGE-CASE REGRESSIONS ---
+  console.log('\n--- 11. LEVEL SYSTEM LOOPHOLE & EDGE-CASE REGRESSIONS ---');
+  let habitLedger = [];
+  const h1 = processXpAward(habitLedger, { amount: 15, sourceId: 'habit:h1:2026-12-30', description: 'Habit Day 1' });
+  const h2 = processXpAward(habitLedger, { amount: 15, sourceId: 'habit:h1:2026-12-31', description: 'Habit Day 2' });
+  const hOther = processXpAward(habitLedger, { amount: 15, sourceId: 'habit:h2:2026-12-30', description: 'Other Habit' });
+  habitLedger.push(h1.transaction, h2.transaction, hOther.transaction);
+  const h1Rev = processXpReversal(habitLedger, 'habit:h1:2026-12-30', 'Habit Unchecked');
+  habitLedger.push(h1Rev.transaction);
+  const activeH1 = getActiveSourceIdsByPrefix(habitLedger, 'habit:h1:');
+  assert(activeH1.length === 1 && activeH1[0] === 'habit:h1:2026-12-31', 'Prefix lookup isolates only active unreversed awards for deleted habit');
+
+  // Re-award after reversal must remain active in prefix lookup
+  const h1Reaward = processXpAward(habitLedger, { amount: 15, sourceId: 'habit:h1:2026-12-30', description: 'Habit Day 1 Again' });
+  habitLedger.push(h1Reaward.transaction);
+  const activeH1After = getActiveSourceIdsByPrefix(habitLedger, 'habit:h1:');
+  assert(activeH1After.length === 2, 'Prefix lookup catches re-awarded entries after prior reversal');
+
+  // Corrupt ledger safety
+  const corruptRecon = reconcileXpLedger({ xp: 600, xpTransactions: [null, { amount: NaN, isReversal: false }, { sourceId: 'ok', amount: 50, isReversal: false }] });
+  assert(corruptRecon.finalXp === 50 && corruptRecon.reconciled === true, 'Reconcile ignores corrupt/NaN entries and clamps to genuine ledger sum');
+  const freshLevel = calculateLevelInfo(corruptRecon.finalXp);
+  assert(freshLevel.level === 1 && freshLevel.rank === 'Recruit', '50 XP stays Level 1 Recruit (not Level 2)');
+
+  // Split-brain achievement deduplication check
+  const splitState = {
+    workouts: { '2026-12-30': { completed: true, exercises: [] } },
+    gamification: { achievements: [], gymStreak: 1 },
+    achievements: [{ id: 'ach_first_workout', title: 'First Mission' }],
+    personalRecords: [],
+    walkingLogs: {},
+    dietEntries: {}
+  };
+  const dupUnlocks = checkAndUnlockAchievements(splitState);
+  assert(!dupUnlocks.some(a => a.id === 'ach_first_workout'), 'Achievement check inspects top-level & nested slices to prevent duplicate unlocks');
 
   console.log(`\n\x1b[32m[SUCCESS]\x1b[0m All ${passedTests} / ${totalTests} verification tests passed successfully!`);
 }
